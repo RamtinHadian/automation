@@ -13,6 +13,9 @@ import { useAppContext } from '../../context/AppContext';
 import { CustomerForm } from './CustomerForm';
 import { askConfirm } from '../../lib/confirmDialog';
 
+// one fixed set of columns for every row, so names, types, kinds, numbers and buttons line up in straight columns
+const GRID = 'grid grid-cols-[minmax(0,1fr)_92px_84px_150px_32px_32px_32px] items-center gap-2.5';
+
 type Row = { key: string; customer: Customer; number: string; kind: 'mobile' | 'landline' | 'fax'; main: boolean; line: string };
 
 const KIND: Record<Row['kind'], { label: string; icon: React.ElementType; cls: string }> = {
@@ -138,8 +141,8 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
               return (
                 <React.Fragment key={r.customer.id}>
                   {head && <div className="px-4 py-1 bg-[#FAF5F1] text-[11px] font-black text-violet-700 sticky top-0">{head}</div>}
-                  <div className="px-3 py-2.5 flex items-center gap-2.5" data-phonebook-group>
-                    <button type="button" onClick={() => toggleOpen(r.customer.id)} className="min-w-0 flex-1 text-right cursor-pointer flex items-center gap-2" aria-expanded={isOpen} data-phonebook-row>
+                  <div className={`px-3 py-2.5 ${GRID}`} data-phonebook-group>
+                    <button type="button" onClick={() => toggleOpen(r.customer.id)} className="min-w-0 text-right cursor-pointer flex items-center gap-2" aria-expanded={isOpen} data-phonebook-row>
                       <ChevronDown className={`w-4 h-4 shrink-0 text-violet-600 transition-transform ${isOpen ? '' : '-rotate-90'}`} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-xs font-black text-[#3A241F] truncate">{r.customer.name}</span>
@@ -147,25 +150,29 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
                       </span>
                     </button>
                     {r.customer.contactType ? (
-                      <span className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full border ${CONTACT_TYPES.find((t) => t.id === contactTypeOf(r.customer))?.cls || ''}`}>{CONTACT_TYPES.find((t) => t.id === contactTypeOf(r.customer))?.label}</span>
+                      <span className={`justify-self-start text-[10px] font-black px-2 py-0.5 rounded-full border ${CONTACT_TYPES.find((t) => t.id === contactTypeOf(r.customer))?.cls || ''}`}>{CONTACT_TYPES.find((t) => t.id === contactTypeOf(r.customer))?.label}</span>
                     ) : (
-                      <span className="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full border text-violet-700 bg-violet-50 border-violet-200">مشتری</span>
+                      <span className="justify-self-start text-[10px] font-black px-2 py-0.5 rounded-full border text-violet-700 bg-violet-50 border-violet-200">مشتری</span>
                     )}
-                    <button type="button" onClick={() => toggleOpen(r.customer.id)} className="shrink-0 flex items-center gap-1 text-[10px] font-black px-2.5 py-1 rounded-full border border-amber-300 bg-amber-50 text-amber-800 cursor-pointer" data-phonebook-count>
+                    <button type="button" onClick={() => toggleOpen(r.customer.id)} className="col-span-2 justify-self-start flex items-center gap-1 text-[10px] font-black px-2.5 py-1 rounded-full border border-amber-300 bg-amber-50 text-amber-800 cursor-pointer" data-phonebook-count>
                       <Phone className="w-3 h-3" />
                       {toPersianDigits(g.length)} شماره
                     </button>
                     <button type="button" onClick={() => (r.customer.contactType ? setEditing(r.customer) : onOpenCustomer(r.customer.id))} title={r.customer.contactType ? 'ویرایش' : 'باز کردن پروندهٔ مشتری'} className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-[#8C6F66] hover:bg-[#FAF5F1] cursor-pointer" data-phonebook-edit>
                       <Pencil className="w-4 h-4" />
                     </button>
+                    <span />
+                    <span />
                   </div>
                   {isOpen && g.map((x) => {
                     const KK = KIND[x.kind];
                     return (
-                      <div key={x.key} className="pr-10 pl-3 py-2 flex items-center gap-2.5 bg-[#FDFAF7]" data-phonebook-number>
-                        <span className="min-w-0 flex-1 flex items-center gap-1 text-[11px] font-bold text-[#8C6F66]">{x.main && <Star className="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />}{x.main ? 'شمارهٔ اصلی' : ''}</span>
-                        <span className={`shrink-0 flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full border ${KK.cls}`}><KK.icon className="w-3 h-3" />{KK.label}</span>
+                      <div key={x.key} className={`px-3 py-2 ${GRID} bg-[#FDFAF7]`} data-phonebook-number>
+                        <span className="min-w-0 pr-6 flex items-center gap-1 text-[11px] font-bold text-[#8C6F66]">{x.main && <Star className="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />}{x.main ? 'شمارهٔ اصلی' : ''}</span>
+                        <span />
+                        <span className={`justify-self-start flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full border ${KK.cls}`}><KK.icon className="w-3 h-3" />{KK.label}</span>
                         <span className="shrink-0 text-xs font-black text-[#3A241F]" dir="ltr">{toPersianDigits(x.number)}</span>
+                        <span />
                         <button type="button" onClick={() => copy(x.number)} title="کپی شماره" className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-[#8C6F66] hover:bg-[#FAF5F1] cursor-pointer">
                           {copied === x.number ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                         </button>
@@ -183,8 +190,8 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
             return (
               <React.Fragment key={r.key}>
                 {head && <div className="px-4 py-1 bg-[#FAF5F1] text-[11px] font-black text-violet-700 sticky top-0">{head}</div>}
-                <div className="px-3 py-2.5 flex items-center gap-2.5">
-                  <button type="button" onClick={() => (r.customer.contactType ? setEditing(r.customer) : onOpenCustomer(r.customer.id))} className="min-w-0 flex-1 text-right cursor-pointer" data-phonebook-row>
+                <div className={`px-3 py-2.5 ${GRID}`}>
+                  <button type="button" onClick={() => (r.customer.contactType ? setEditing(r.customer) : onOpenCustomer(r.customer.id))} className="min-w-0 text-right cursor-pointer" data-phonebook-row>
                     <div className="text-xs font-black text-[#3A241F] truncate flex items-center gap-1">
                       {r.main && <Star className="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />}
                       {r.customer.name}
@@ -192,13 +199,13 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
                     <div className="text-[10px] font-bold text-[#8C6F66] truncate">{[r.customer.company && r.customer.company !== r.customer.name ? r.customer.company : '', r.customer.city].filter(Boolean).join(' · ')}</div>
                   </button>
                   {r.customer.contactType ? (
-                    <select value={contactTypeOf(r.customer)} onChange={(e) => setCustomers((prev) => prev.map((x) => (x.id === r.customer.id ? { ...x, contactType: e.target.value === 'CUSTOMER' ? undefined : (e.target.value as Customer['contactType']), updatedAt: new Date().toISOString() } : x)))} className={`shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded-full border ${CONTACT_TYPES.find((t) => t.id === contactTypeOf(r.customer))?.cls || ''}`} data-contact-type-select>
+                    <select value={contactTypeOf(r.customer)} onChange={(e) => setCustomers((prev) => prev.map((x) => (x.id === r.customer.id ? { ...x, contactType: e.target.value === 'CUSTOMER' ? undefined : (e.target.value as Customer['contactType']), updatedAt: new Date().toISOString() } : x)))} className={`justify-self-start max-w-full text-[10px] font-black px-1.5 py-0.5 rounded-full border ${CONTACT_TYPES.find((t) => t.id === contactTypeOf(r.customer))?.cls || ''}`} data-contact-type-select>
                       {CONTACT_TYPES.map((t) => (<option key={t.id} value={t.id}>{t.label}</option>))}
                     </select>
                   ) : (
-                    <span className="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full border text-violet-700 bg-violet-50 border-violet-200">مشتری</span>
+                    <span className="justify-self-start text-[10px] font-black px-2 py-0.5 rounded-full border text-violet-700 bg-violet-50 border-violet-200">مشتری</span>
                   )}
-                  <span className={`shrink-0 flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full border ${K.cls}`}><K.icon className="w-3 h-3" />{K.label}</span>
+                  <span className={`justify-self-start flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full border ${K.cls}`}><K.icon className="w-3 h-3" />{K.label}</span>
                   <span className="shrink-0 text-xs font-black text-[#3A241F]" dir="ltr">{toPersianDigits(r.number)}</span>
                   <button type="button" onClick={() => (r.customer.contactType ? setEditing(r.customer) : onOpenCustomer(r.customer.id))} title={r.customer.contactType ? 'ویرایش' : 'باز کردن پروندهٔ مشتری'} className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-[#8C6F66] hover:bg-[#FAF5F1] cursor-pointer" data-phonebook-edit>
                     <Pencil className="w-4 h-4" />
