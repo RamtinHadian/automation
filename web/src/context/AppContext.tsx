@@ -465,17 +465,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const uploadedCheck = useRef(new Set<string>());
   useEffect(() => {
     if (!syncReady) return;
-    const mine = transfers.filter((t) => t.sender.id === sessionUserId.current && !uploadedCheck.current.has(t.id));
+    // a transfer found on the server once is remembered in this browser, so the check (one request per file) is not repeated at every page load
+    const doneKey = 'hoormand_files_checked_v1';
+    let done = new Set<string>();
+    try { done = new Set<string>(JSON.parse(localStorage.getItem(doneKey) || '[]')); } catch { /* storage unavailable */ }
+    const mine = transfers.filter((t) => t.sender.id === sessionUserId.current && !uploadedCheck.current.has(t.id) && !done.has(t.id));
     if (!mine.length) return;
     mine.forEach((t) => uploadedCheck.current.add(t.id));
     (async () => {
       for (const t of mine) {
+        let ok = true;
         for (const kind of ['main', 'att'] as const) {
           if (kind === 'att' && !t.attachmentFileName) continue;
           const local = await getLocalFile(kind === 'att' ? `att:${t.id}` : t.id).catch(() => null);
-          if (local && !(await hasServerFile(t.id, kind))) await uploadServerFile(t.id, kind, local).catch(() => {});
+          if (!local) continue;
+          if (await hasServerFile(t.id, kind)) continue;
+          ok = false;
+          await uploadServerFile(t.id, kind, local).then(() => { ok = true; }).catch(() => {});
         }
+        if (ok) done.add(t.id);
       }
+      try { localStorage.setItem(doneKey, JSON.stringify([...done].slice(-3000))); } catch { /* storage unavailable */ }
     })();
   }, [transfers, syncReady]);
 
