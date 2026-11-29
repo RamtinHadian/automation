@@ -499,8 +499,22 @@ export interface ServerState {
 }
 
 export interface StatsData { staff: User[]; transfers: FileTransfer[]; tasks: Task[]; reports: DailyReport[]; customers: Customer[]; deals: Deal[]; missing?: CrmActivity[]; activities?: CrmActivity[]; warranties?: Warranty[]; warrantyClaims?: WarrantyClaim[]; supportSubs?: SupportSub[]; supportTickets?: SupportTicket[] }
-let statsMemo: { token: string | null; tag: string; data: StatsData } | null = null;
-let stateMemo: { token: string | null; tag: string; data: ServerState } | null = null;
+
+// the big answers that are asked for again and again (the state, the reports' numbers, the Sepidar page): the server tags each answer, and asking again with the same tag
+// brings «not changed» (no body) instead of the megabytes; the same object is handed back, so nothing is compared or drawn again. Tags and answers live in memory only.
+const taggedMemo = new Map<string, { token: string | null; tag: string; data: unknown }>();
+async function tagged<T>(url: string): Promise<T> {
+  const token = getToken();
+  const m = taggedMemo.get(url);
+  const keep = m && m.token === token ? m : null;
+  let tag = '';
+  const out = await request<T | undefined>('GET', url, undefined, { headers: keep ? { 'If-None-Match': keep.tag } : {}, onRes: (r) => { tag = r.headers.get('ETag') || ''; } });
+  if (out === undefined && keep) return keep.data as T;
+  if (!out) throw new ApiError(0, 'پاسخ سرور خالی بود.');
+  if (tag) taggedMemo.set(url, { token, tag, data: out });
+  else taggedMemo.delete(url);
+  return out;
+}
 
 export const api = {
   login: (identifier: string, password: string, adminOnly = false, code = '') =>
@@ -515,17 +529,7 @@ export const api = {
   logout: () => request<{ ok: true }>('POST', '/api/auth/logout'),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<{ ok: true }>('POST', '/api/auth/change-password', { currentPassword, newPassword }),
-  state: async (): Promise<ServerState> => {
-    // the server gives the state a tag; asking again with the same tag brings «not changed» instead of megabytes (the tag and the answer live in memory only)
-    const token = getToken();
-    const keep = stateMemo && stateMemo.token === token ? stateMemo : null;
-    let tag = '';
-    const out = await request<ServerState | undefined>('GET', '/api/state', undefined, { headers: keep ? { 'If-None-Match': keep.tag } : {}, onRes: (r) => { tag = r.headers.get('ETag') || ''; } });
-    if (out === undefined && keep) return keep.data;
-    if (!out) throw new ApiError(0, 'پاسخ سرور خالی بود.');
-    stateMemo = tag ? { token, tag, data: out } : null;
-    return out;
-  },
+  state: (): Promise<ServerState> => tagged<ServerState>('/api/state'),
   upsert: (collection: CollectionName, id: string, data: unknown) =>
     request<{ ok: true }>('PUT', `/api/${collection}/${encodeURIComponent(id)}`, { data }),
   pushKey: () => request<{ publicKey: string }>('GET', '/api/push/key'),
@@ -690,17 +694,8 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   smsTest: (to: string) => request<{ ok: true }>('POST', '/api/sms/test', { to }),
   smsSend: (b: { to: string; templateKey: string; customerId: string }) => request<{ ok: true }>('POST', '/api/sms/send', b),
   /** The whole company's numbers for the reports; asked again with the tag of the last answer, so an unchanged answer costs nothing (the last answer stays in memory: see statsDataLast). */
-  statsData: async (): Promise<StatsData> => {
-    const token = getToken();
-    const keep = statsMemo && statsMemo.token === token ? statsMemo : null;
-    let tag = '';
-    const out = await request<StatsData | undefined>('GET', '/api/stats-data', undefined, { headers: keep ? { 'If-None-Match': keep.tag } : {}, onRes: (r) => { tag = r.headers.get('ETag') || ''; } });
-    if (out === undefined && keep) return keep.data;
-    if (!out) throw new ApiError(0, 'پاسخ سرور خالی بود.');
-    statsMemo = tag ? { token, tag, data: out } : null;
-    return out;
-  },
-  statsDataLast: (): StatsData | null => (statsMemo && statsMemo.token === getToken() ? statsMemo.data : null),
+  statsData: (): Promise<StatsData> => tagged<StatsData>('/api/stats-data'),
+  statsDataLast: (): StatsData | null => (taggedMemo.get('/api/stats-data')?.token === getToken() ? (taggedMemo.get('/api/stats-data')?.data as StatsData) : null),
   backups: () => request<BackupInfo>('GET', '/api/backups'),
   backupSettings: () => request<BackupSettings>('GET', '/api/backups/settings'),
   backupSaveSettings: (b: BackupSettings & { netPassword: string; cloudToken?: string }) => request<BackupSettings>('PUT', '/api/backups/settings', b),
@@ -754,7 +749,7 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   reminderDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/reminders/${encodeURIComponent(id)}`),
   reminderDone: (id: string) => request<{ ok: true }>('POST', `/api/reminders/${encodeURIComponent(id)}/done`, {}),
   reminderSnooze: (id: string, minutes: number) => request<{ ok: true }>('POST', `/api/reminders/${encodeURIComponent(id)}/snooze`, { minutes }),
-  sepidar: () => request<Record<string, unknown>>('GET', '/api/sepidar'),
+  sepidar: () => tagged<Record<string, unknown>>('/api/sepidar'),
   sepidarFinance: (customerId: string, forCall = false) =>
     request<{
       linked: boolean;
