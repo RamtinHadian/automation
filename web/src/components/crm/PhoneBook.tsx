@@ -164,26 +164,28 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
                     <span />
                     <span />
                   </div>
-                  {isOpen && g.map((x) => {
-                    const KK = KIND[x.kind];
-                    return (
-                      <div key={x.key} className={`px-3 py-2 ${GRID} bg-[#FDFAF7]`} data-phonebook-number>
-                        <span className="min-w-0 pr-6 flex items-center gap-1 text-[11px] font-bold text-[#8C6F66]">{x.main && <Star className="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />}{x.main ? 'شمارهٔ اصلی' : ''}</span>
-                        <span />
-                        <span className={`justify-self-start flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full border ${KK.cls}`}><KK.icon className="w-3 h-3" />{KK.label}</span>
-                        <span className="shrink-0 text-xs font-black text-[#3A241F]" dir="ltr">{toPersianDigits(x.number)}</span>
-                        <span />
-                        <button type="button" onClick={() => copy(x.number)} title="کپی شماره" className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-[#8C6F66] hover:bg-[#FAF5F1] cursor-pointer">
-                          {copied === x.number ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-                        </button>
-                        {canCall && x.kind !== 'fax' && (
-                          <button type="button" onClick={() => onCall(x.number, x.customer.name)} title="تماس با یک کلیک" className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-emerald-700 hover:bg-emerald-50 cursor-pointer">
-                            <PhoneCall className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
+                  {isOpen && (
+                    <div className="px-3 py-2.5 bg-[#FDFAF7] flex flex-wrap gap-2" data-phonebook-numbers>
+                      {g.map((x) => {
+                        const KK = KIND[x.kind];
+                        return (
+                          <div key={x.key} className="flex items-center gap-1.5 rounded-xl border border-[#EBDBCE] bg-white pl-1 pr-2.5 py-1" data-phonebook-number>
+                            {x.main && <Star className="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />}
+                            <span className={`shrink-0 flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full border ${KK.cls}`}><KK.icon className="w-3 h-3" />{KK.label}</span>
+                            <span className="text-xs font-black text-[#3A241F]" dir="ltr">{toPersianDigits(x.number)}</span>
+                            <button type="button" onClick={() => copy(x.number)} title="کپی شماره" className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg text-[#8C6F66] hover:bg-[#FAF5F1] cursor-pointer">
+                              {copied === x.number ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                            </button>
+                            {canCall && x.kind !== 'fax' && (
+                              <button type="button" onClick={() => onCall(x.number, x.customer.name)} title="تماس با یک کلیک" className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg text-emerald-700 hover:bg-emerald-50 cursor-pointer">
+                                <PhoneCall className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </React.Fragment>
               );
             }
