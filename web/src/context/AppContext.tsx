@@ -357,6 +357,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
   });
 
+  const lastRawState = useRef<ServerState | null>(null);
   const applyServerState = useCallback(
     (raw: ServerState, force = false) => {
       // the text of every letter is cleaned of anything that could run code before the app uses it (a letter may come from anybody)
@@ -364,6 +365,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...raw,
         transfers: (raw.transfers || []).map((t) => (t.letterContentHtml ? { ...t, letterContentHtml: sanitizeHtml(t.letterContentHtml) } : t)),
       };
+      if (!force && raw === lastRawState.current) return; // the same answer again («not changed»): nothing to compare
+      lastRawState.current = raw;
       const json = JSON.stringify(s);
       if (!force && json === lastStateJson.current) return;
       lastStateJson.current = json;

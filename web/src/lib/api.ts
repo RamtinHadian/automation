@@ -438,7 +438,7 @@ export interface Reminder {
   firedAt?: string;
 }
 
-async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, url: string, body?: unknown, opts?: { headers?: Record<string, string>; onRes?: (r: Response) => void }): Promise<T> {
   const token = getToken();
   const send = () =>
     fetch(url, {
@@ -447,6 +447,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
       headers: {
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(opts?.headers || {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
@@ -471,6 +472,8 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
     }
     if (!res) throw new ApiError(0, 'ارتباط با سرور برقرار نشد؛ شاید سرور همین حالا برای به‌روزرسانی چند ثانیه دوباره راه می‌افتد. کمی بعد دوباره امتحان کنید.');
   }
+  opts?.onRes?.(res);
+  if (res.status === 304) return undefined as T; // «not changed» (only asked for with a tag): no body
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && token && onUnauthorized) onUnauthorized();
@@ -495,6 +498,10 @@ export interface ServerState {
   settings: SystemSettings | null;
 }
 
+export interface StatsData { staff: User[]; transfers: FileTransfer[]; tasks: Task[]; reports: DailyReport[]; customers: Customer[]; deals: Deal[]; missing?: CrmActivity[]; activities?: CrmActivity[]; warranties?: Warranty[]; warrantyClaims?: WarrantyClaim[]; supportSubs?: SupportSub[]; supportTickets?: SupportTicket[] }
+let statsMemo: { token: string | null; tag: string; data: StatsData } | null = null;
+let stateMemo: { token: string | null; tag: string; data: ServerState } | null = null;
+
 export const api = {
   login: (identifier: string, password: string, adminOnly = false, code = '') =>
     request<{ token: string; user: User }>('POST', '/api/auth/login', { identifier, password, adminOnly, code }),
@@ -508,7 +515,17 @@ export const api = {
   logout: () => request<{ ok: true }>('POST', '/api/auth/logout'),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<{ ok: true }>('POST', '/api/auth/change-password', { currentPassword, newPassword }),
-  state: () => request<ServerState>('GET', '/api/state'),
+  state: async (): Promise<ServerState> => {
+    // the server gives the state a tag; asking again with the same tag brings «not changed» instead of megabytes (the tag and the answer live in memory only)
+    const token = getToken();
+    const keep = stateMemo && stateMemo.token === token ? stateMemo : null;
+    let tag = '';
+    const out = await request<ServerState | undefined>('GET', '/api/state', undefined, { headers: keep ? { 'If-None-Match': keep.tag } : {}, onRes: (r) => { tag = r.headers.get('ETag') || ''; } });
+    if (out === undefined && keep) return keep.data;
+    if (!out) throw new ApiError(0, 'پاسخ سرور خالی بود.');
+    stateMemo = tag ? { token, tag, data: out } : null;
+    return out;
+  },
   upsert: (collection: CollectionName, id: string, data: unknown) =>
     request<{ ok: true }>('PUT', `/api/${collection}/${encodeURIComponent(id)}`, { data }),
   pushKey: () => request<{ publicKey: string }>('GET', '/api/push/key'),
@@ -672,7 +689,18 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   apiKeyDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/apikeys/${encodeURIComponent(id)}`),
   smsTest: (to: string) => request<{ ok: true }>('POST', '/api/sms/test', { to }),
   smsSend: (b: { to: string; templateKey: string; customerId: string }) => request<{ ok: true }>('POST', '/api/sms/send', b),
-  statsData: () => request<{ staff: User[]; transfers: FileTransfer[]; tasks: Task[]; reports: DailyReport[]; customers: Customer[]; deals: Deal[]; missing?: CrmActivity[]; activities?: CrmActivity[]; warranties?: Warranty[]; warrantyClaims?: WarrantyClaim[]; supportSubs?: SupportSub[]; supportTickets?: SupportTicket[] }>('GET', '/api/stats-data'),
+  /** The whole company's numbers for the reports; asked again with the tag of the last answer, so an unchanged answer costs nothing (the last answer stays in memory: see statsDataLast). */
+  statsData: async (): Promise<StatsData> => {
+    const token = getToken();
+    const keep = statsMemo && statsMemo.token === token ? statsMemo : null;
+    let tag = '';
+    const out = await request<StatsData | undefined>('GET', '/api/stats-data', undefined, { headers: keep ? { 'If-None-Match': keep.tag } : {}, onRes: (r) => { tag = r.headers.get('ETag') || ''; } });
+    if (out === undefined && keep) return keep.data;
+    if (!out) throw new ApiError(0, 'پاسخ سرور خالی بود.');
+    statsMemo = tag ? { token, tag, data: out } : null;
+    return out;
+  },
+  statsDataLast: (): StatsData | null => (statsMemo && statsMemo.token === getToken() ? statsMemo.data : null),
   backups: () => request<BackupInfo>('GET', '/api/backups'),
   backupSettings: () => request<BackupSettings>('GET', '/api/backups/settings'),
   backupSaveSettings: (b: BackupSettings & { netPassword: string; cloudToken?: string }) => request<BackupSettings>('PUT', '/api/backups/settings', b),

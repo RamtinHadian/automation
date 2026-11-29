@@ -1,6 +1,8 @@
 package api
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 
@@ -157,7 +159,7 @@ func state(w http.ResponseWriter, r *http.Request) {
 		settings = jsonRaw(raw)
 	}
 
-	httpx.JSON(w, http.StatusOK, map[string]any{
+	jsonTagged(w, r, map[string]any{
 		"me":          me.M,
 		"tasks":       tasks,
 		"reports":     reports,
@@ -170,6 +172,28 @@ func state(w http.ResponseWriter, r *http.Request) {
 		"auditLogs":   auditLogs,
 		"settings":    settings,
 	})
+}
+
+// jsonTagged answers with the JSON of v and a tag of its content. The app asks for the big lists again and again; when nothing changed since the last
+// answer the tag is the same and only «304» is sent (no body), so a slow line does not carry megabytes over and over.
+// The tag is kept by the app in memory (the answer itself is never cached by the browser).
+func jsonTagged(w http.ResponseWriter, r *http.Request, v any) {
+	body, err := json.Marshal(v)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	// The app asks for the whole state every few seconds; when nothing changed since the last answer the tag is the same and only «304» is sent (no body),
+	sum := sha256.Sum256(body)
+	tag := `"` + hex.EncodeToString(sum[:12]) + `"`
+	w.Header().Set("ETag", tag)
+	if r.Header.Get("If-None-Match") == tag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(append(body, 0x0a))
 }
 
 // statsData hands the whole company's numbers to people allowed to see the management statistics
@@ -230,5 +254,5 @@ func statsData(w http.ResponseWriter, r *http.Request) {
 		}
 		out[key] = rows
 	}
-	httpx.JSON(w, http.StatusOK, out)
+	jsonTagged(w, r, out)
 }

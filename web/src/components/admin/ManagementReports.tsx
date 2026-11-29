@@ -49,7 +49,7 @@ export const ManagementReports: React.FC<{ remote?: boolean }> = () => {
   const seesTotals = canSeeSalesTotals(me);
   const ai = useFunnelAi(canSub(me, 'ai.funnel'));
   // Always read the whole company's numbers from the server, so it works in the user panel too (not only for admins).
-  const [data, setData] = useState<Awaited<ReturnType<typeof api.statsData>> | null>(null);
+  const [data, setData] = useState<Awaited<ReturnType<typeof api.statsData>> | null>(() => api.statsDataLast()); // the last numbers show at once when the page is opened again, then they are refreshed
   const [failed, setFailed] = useState(false);
   const [range, setRange] = useState(30);
   // the sales chart opens into the full sales page (who bought how much)
