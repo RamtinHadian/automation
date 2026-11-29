@@ -14,7 +14,7 @@ import { CustomerForm } from './CustomerForm';
 import { askConfirm } from '../../lib/confirmDialog';
 
 // one fixed set of columns for every row, so names, types, kinds, numbers and buttons line up in straight columns
-const GRID = 'grid grid-cols-[92px_minmax(0,1fr)_84px_150px_32px_32px_32px] items-center gap-2.5';
+const GRID = 'grid grid-cols-[84px_minmax(0,1fr)_76px_118px_30px_30px_30px] items-center gap-2';
 
 type Row = { key: string; customer: Customer; number: string; kind: 'mobile' | 'landline' | 'fax'; main: boolean; line: string };
 
@@ -150,7 +150,7 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
                     <button type="button" onClick={() => toggleOpen(r.customer.id)} className="min-w-0 text-right cursor-pointer flex items-center gap-2" aria-expanded={isOpen} data-phonebook-row>
                       <ChevronDown className={`w-4 h-4 shrink-0 text-violet-600 transition-transform ${isOpen ? '' : '-rotate-90'}`} />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-xs font-black text-[#3A241F] truncate">{r.customer.name}</span>
+                        <span className="block text-xs font-black text-[#3A241F] leading-5 break-words line-clamp-2">{r.customer.name}</span>
                         <span className="block text-[10px] font-bold text-[#8C6F66] truncate">{[r.customer.company && r.customer.company !== r.customer.name ? r.customer.company : '', r.customer.city].filter(Boolean).join(' · ')}</span>
                       </span>
                     </button>
@@ -158,7 +158,7 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
                       <Phone className="w-3 h-3" />
                       {toPersianDigits(g.length)} شماره
                     </button>
-                    <button type="button" onClick={() => (r.customer.contactType ? setEditing(r.customer) : onOpenCustomer(r.customer.id))} title={r.customer.contactType ? 'ویرایش' : 'باز کردن پروندهٔ مشتری'} className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-[#8C6F66] hover:bg-[#FAF5F1] cursor-pointer" data-phonebook-edit>
+                    <button type="button" onClick={() => (r.customer.contactType ? setEditing(r.customer) : onOpenCustomer(r.customer.id))} title={r.customer.contactType ? 'ویرایش' : 'باز کردن پروندهٔ مشتری'} className="shrink-0 w-[30px] h-8 flex items-center justify-center rounded-lg text-[#8C6F66] hover:bg-[#FAF5F1] cursor-pointer" data-phonebook-edit>
                       <Pencil className="w-4 h-4" />
                     </button>
                     <span />
@@ -201,22 +201,22 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
                     <span className="justify-self-start text-[10px] font-black px-2 py-0.5 rounded-full border text-violet-700 bg-violet-50 border-violet-200">مشتری</span>
                   )}
                   <button type="button" onClick={() => (r.customer.contactType ? setEditing(r.customer) : onOpenCustomer(r.customer.id))} className="min-w-0 text-right cursor-pointer" data-phonebook-row>
-                    <div className="text-xs font-black text-[#3A241F] truncate flex items-center gap-1">
-                      {r.main && <Star className="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />}
-                      {r.customer.name}
+                    <div className="text-xs font-black text-[#3A241F] leading-5 flex items-start gap-1">
+                      {r.main && <Star className="w-3 h-3 mt-1 fill-amber-400 text-amber-500 shrink-0" />}
+                      <span className="min-w-0 break-words line-clamp-2">{r.customer.name}</span>
                     </div>
                     <div className="text-[10px] font-bold text-[#8C6F66] truncate">{[r.customer.company && r.customer.company !== r.customer.name ? r.customer.company : '', r.customer.city].filter(Boolean).join(' · ')}</div>
                   </button>
                   <span className={`justify-self-start flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full border ${K.cls}`}><K.icon className="w-3 h-3" />{K.label}</span>
                   <span className="shrink-0 text-xs font-black text-[#3A241F]" dir="ltr">{toPersianDigits(r.number)}</span>
-                  <button type="button" onClick={() => (r.customer.contactType ? setEditing(r.customer) : onOpenCustomer(r.customer.id))} title={r.customer.contactType ? 'ویرایش' : 'باز کردن پروندهٔ مشتری'} className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-[#8C6F66] hover:bg-[#FAF5F1] cursor-pointer" data-phonebook-edit>
+                  <button type="button" onClick={() => (r.customer.contactType ? setEditing(r.customer) : onOpenCustomer(r.customer.id))} title={r.customer.contactType ? 'ویرایش' : 'باز کردن پروندهٔ مشتری'} className="shrink-0 w-[30px] h-8 flex items-center justify-center rounded-lg text-[#8C6F66] hover:bg-[#FAF5F1] cursor-pointer" data-phonebook-edit>
                     <Pencil className="w-4 h-4" />
                   </button>
-                  <button type="button" onClick={() => copy(r.number)} title="کپی شماره" className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-[#8C6F66] hover:bg-[#FAF5F1] cursor-pointer">
+                  <button type="button" onClick={() => copy(r.number)} title="کپی شماره" className="shrink-0 w-[30px] h-8 flex items-center justify-center rounded-lg text-[#8C6F66] hover:bg-[#FAF5F1] cursor-pointer">
                     {copied === r.number ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                   </button>
                   {canCall && r.kind !== 'fax' && (
-                    <button type="button" onClick={() => onCall(r.number, r.customer.name)} title="تماس با یک کلیک" className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-emerald-700 hover:bg-emerald-50 cursor-pointer">
+                    <button type="button" onClick={() => onCall(r.number, r.customer.name)} title="تماس با یک کلیک" className="shrink-0 w-[30px] h-8 flex items-center justify-center rounded-lg text-emerald-700 hover:bg-emerald-50 cursor-pointer">
                       <PhoneCall className="w-4 h-4" />
                     </button>
                   )}
