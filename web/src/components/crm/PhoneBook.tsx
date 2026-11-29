@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookUser, Check, Copy, Download, Pencil, PhoneCall, Printer, Search, Smartphone, Phone, Star } from 'lucide-react';
+import { BookUser, Check, ChevronDown, Copy, Download, Pencil, PhoneCall, Printer, Search, Smartphone, Phone, Star } from 'lucide-react';
 import { Customer } from '../../types';
 import { fold } from '../../lib/customerSearch';
 import { downloadCsv } from '../../lib/csv';
@@ -66,6 +66,18 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
   const searched = useMemo(() => (found ? rows.filter((r) => found.has(r.customer.id)) : rows), [rows, found]);
   const shown = useMemo(() => searched.filter((r) => (kind === 'all' || r.kind === kind) && (typeF === 'all' || contactTypeOf(r.customer) === typeF)), [searched, kind, typeF]);
 
+  // one line per person: somebody with several numbers is shown once, with a badge «N شماره»; a click opens all his numbers
+  const groups = useMemo(() => {
+    const m = new Map<string, Row[]>();
+    for (const r of shown) {
+      const a = m.get(r.customer.id);
+      if (a) a.push(r);
+      else m.set(r.customer.id, [r]);
+    }
+    return [...m.values()];
+  }, [shown]);
+  const [openIds, setOpenIds] = useState<Set<string>>(new Set());
+  const toggleOpen = (id: string) => setOpenIds((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const counts = { all: rows.length, mobile: rows.filter((r) => r.kind === 'mobile').length, landline: rows.filter((r) => r.kind === 'landline').length, fax: rows.filter((r) => r.kind === 'fax').length };
   const copy = (n: string) => {
     void navigator.clipboard?.writeText(n).catch(() => undefined);
@@ -116,10 +128,58 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
         </div>
       ) : (
         <div className="border border-[#EBDBCE] rounded-2xl overflow-hidden divide-y divide-[#F3E8DF] h-[52vh] overflow-y-auto bg-white">
-          {shown.slice(0, 600).map((r) => {
+          {groups.slice(0, 600).map((g) => {
+            const r = g[0];
             const letter = (r.customer.name.trim()[0] || '').toUpperCase();
             const head = letter !== lastLetter ? ((lastLetter = letter), letter) : '';
             const K = KIND[r.kind];
+            if (g.length > 1) {
+              const isOpen = openIds.has(r.customer.id);
+              return (
+                <React.Fragment key={r.customer.id}>
+                  {head && <div className="px-4 py-1 bg-[#FAF5F1] text-[11px] font-black text-violet-700 sticky top-0">{head}</div>}
+                  <div className="px-3 py-2.5 flex items-center gap-2.5" data-phonebook-group>
+                    <button type="button" onClick={() => toggleOpen(r.customer.id)} className="min-w-0 flex-1 text-right cursor-pointer flex items-center gap-2" aria-expanded={isOpen} data-phonebook-row>
+                      <ChevronDown className={`w-4 h-4 shrink-0 text-violet-600 transition-transform ${isOpen ? '' : '-rotate-90'}`} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs font-black text-[#3A241F] truncate">{r.customer.name}</span>
+                        <span className="block text-[10px] font-bold text-[#8C6F66] truncate">{[r.customer.company && r.customer.company !== r.customer.name ? r.customer.company : '', r.customer.city].filter(Boolean).join(' · ')}</span>
+                      </span>
+                    </button>
+                    {r.customer.contactType ? (
+                      <span className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full border ${CONTACT_TYPES.find((t) => t.id === contactTypeOf(r.customer))?.cls || ''}`}>{CONTACT_TYPES.find((t) => t.id === contactTypeOf(r.customer))?.label}</span>
+                    ) : (
+                      <span className="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full border text-violet-700 bg-violet-50 border-violet-200">مشتری</span>
+                    )}
+                    <button type="button" onClick={() => toggleOpen(r.customer.id)} className="shrink-0 flex items-center gap-1 text-[10px] font-black px-2.5 py-1 rounded-full border border-amber-300 bg-amber-50 text-amber-800 cursor-pointer" data-phonebook-count>
+                      <Phone className="w-3 h-3" />
+                      {toPersianDigits(g.length)} شماره
+                    </button>
+                    <button type="button" onClick={() => (r.customer.contactType ? setEditing(r.customer) : onOpenCustomer(r.customer.id))} title={r.customer.contactType ? 'ویرایش' : 'باز کردن پروندهٔ مشتری'} className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-[#8C6F66] hover:bg-[#FAF5F1] cursor-pointer" data-phonebook-edit>
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                  </div>
+                  {isOpen && g.map((x) => {
+                    const KK = KIND[x.kind];
+                    return (
+                      <div key={x.key} className="pr-10 pl-3 py-2 flex items-center gap-2.5 bg-[#FDFAF7]" data-phonebook-number>
+                        <span className="min-w-0 flex-1 flex items-center gap-1 text-[11px] font-bold text-[#8C6F66]">{x.main && <Star className="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />}{x.main ? 'شمارهٔ اصلی' : ''}</span>
+                        <span className={`shrink-0 flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full border ${KK.cls}`}><KK.icon className="w-3 h-3" />{KK.label}</span>
+                        <span className="shrink-0 text-xs font-black text-[#3A241F]" dir="ltr">{toPersianDigits(x.number)}</span>
+                        <button type="button" onClick={() => copy(x.number)} title="کپی شماره" className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-[#8C6F66] hover:bg-[#FAF5F1] cursor-pointer">
+                          {copied === x.number ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                        </button>
+                        {canCall && x.kind !== 'fax' && (
+                          <button type="button" onClick={() => onCall(x.number, x.customer.name)} title="تماس با یک کلیک" className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-emerald-700 hover:bg-emerald-50 cursor-pointer">
+                            <PhoneCall className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </React.Fragment>
+              );
+            }
             return (
               <React.Fragment key={r.key}>
                 {head && <div className="px-4 py-1 bg-[#FAF5F1] text-[11px] font-black text-violet-700 sticky top-0">{head}</div>}
@@ -157,7 +217,7 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
           })}
         </div>
       )}
-      {shown.length > 600 && <div className="text-[11px] font-bold text-[#8C6F66] text-center">۶۰۰ مورد اول نشان داده شد؛ جستجو را دقیق‌تر کنید یا خروجی اکسل بگیرید.</div>}
+      {groups.length > 600 && <div className="text-[11px] font-bold text-[#8C6F66] text-center">۶۰۰ نفر اول نشان داده شد؛ جستجو را دقیق‌تر کنید یا خروجی اکسل بگیرید.</div>}
     </Modal>
     {editing && (
       <CustomerForm

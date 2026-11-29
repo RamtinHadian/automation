@@ -225,7 +225,20 @@ export const UnknownNumberActions: React.FC<{ number: string; compact?: boolean 
   const area = useVoipArea();
   const full = fullPhone(number, area);
   return (
-    <span className="flex items-center" onClick={(e) => e.stopPropagation()} data-unknown-number-actions>
+    <span className="flex items-center gap-1" onClick={(e) => e.stopPropagation()} data-unknown-number-actions>
+      <button
+        type="button"
+        onClick={() => {
+          window.dispatchEvent(new Event('close-popovers'));
+          window.dispatchEvent(new CustomEvent('open-unknown-dialog', { detail: { kind: 'existing', number: normPhone(full) || full } }));
+        }}
+        title="این شماره را به شماره‌های کسی که در دفتر تلفن هست اضافه کن"
+        className={`shrink-0 flex items-center gap-1 rounded-lg font-black cursor-pointer bg-white text-amber-800 border border-amber-300 hover:bg-amber-50 ${compact ? 'px-2.5 py-1 text-[10px]' : 'px-3 py-1.5 text-[11px]'}`}
+        data-unknown-add-existing
+      >
+        <UserPlus className="w-3.5 h-3.5" />
+        به شمارهٔ یک نفر
+      </button>
       <button
         type="button"
         onClick={() => {
