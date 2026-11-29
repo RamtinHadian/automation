@@ -324,7 +324,7 @@ func sepidarState(w http.ResponseWriter, r *http.Request) {
 		}
 		out["cache"] = cache
 	}
-	jsonTagged(w, r, out) // polled every few seconds by the Sepidar page: «304» when nothing changed
+	jsonTagged(w, r, out, "connectorSeenAt") // polled every few seconds by the Sepidar page: «304» when nothing changed
 }
 
 // POST /api/sepidar/jobs {kind, dealId | customerId, bankAccountId, amount, date, description}

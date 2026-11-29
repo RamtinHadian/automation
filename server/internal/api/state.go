@@ -177,14 +177,30 @@ func state(w http.ResponseWriter, r *http.Request) {
 // jsonTagged answers with the JSON of v and a tag of its content. The app asks for the big lists again and again; when nothing changed since the last
 // answer the tag is the same and only «304» is sent (no body), so a slow line does not carry megabytes over and over.
 // The tag is kept by the app in memory (the answer itself is never cached by the browser).
-func jsonTagged(w http.ResponseWriter, r *http.Request, v any) {
+func jsonTagged(w http.ResponseWriter, r *http.Request, v any, minuteKeys ...string) {
 	body, err := json.Marshal(v)
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 	// The app asks for the whole state every few seconds; when nothing changed since the last answer the tag is the same and only «304» is sent (no body),
-	sum := sha256.Sum256(body)
+	// a time that moves on all the time (the last moment the program was seen) must not make every answer «new»: in the tag it counts to the minute only
+	hashed := body
+	if m, ok := v.(map[string]any); ok && len(minuteKeys) > 0 {
+		c := make(map[string]any, len(m))
+		for k, x := range m {
+			c[k] = x
+		}
+		for _, k := range minuteKeys {
+			if t, ok := c[k].(string); ok && len(t) > 16 {
+				c[k] = t[:16]
+			}
+		}
+		if hb, err := json.Marshal(c); err == nil {
+			hashed = hb
+		}
+	}
+	sum := sha256.Sum256(hashed)
 	tag := `"` + hex.EncodeToString(sum[:12]) + `"`
 	w.Header().Set("ETag", tag)
 	if r.Header.Get("If-None-Match") == tag {
