@@ -30,7 +30,7 @@ export const VersionNotice: React.FC<{ enabled: boolean }> = ({ enabled }) => {
   useEffect(() => {
     if (!enabled) return;
     let stop = false;
-    api.sepidar().then((s) => { if (!stop) setInstalled(!!(s as { connectorSeenAt?: string }).connectorSeenAt); }).catch(() => {});
+    api.sepidarConnected().then((s) => { if (!stop) setInstalled(!!s.seen); }).catch(() => {}); // the small answer is enough: «has the program ever connected»
     return () => { stop = true; };
   }, [enabled]);
 
