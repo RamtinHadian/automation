@@ -93,7 +93,7 @@ export const SepidarView: React.FC = () => {
   }, []);
   useEffect(() => {
     load();
-    const t = window.setInterval(load, 8000); // answers of the accounting computer arrive by themselves
+    const t = window.setInterval(() => { if (!document.hidden) load(); }, 15000); // answers of the accounting computer arrive by themselves (not while the page is hidden)
     return () => window.clearInterval(t);
   }, [load]);
 
