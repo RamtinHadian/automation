@@ -15,6 +15,8 @@ import { askConfirm } from '../../lib/confirmDialog';
 
 // one fixed set of columns for every row, so names, types, kinds, numbers and buttons line up in straight columns
 const GRID = 'grid grid-cols-[76px_minmax(0,1fr)_66px_104px_28px_28px_28px] items-center gap-1';
+// without the right to call there is no call column: the rest moves to the left edge, so the names get all the room
+const GRID_NO_CALL = 'grid grid-cols-[76px_minmax(0,1fr)_66px_104px_28px_28px] items-center gap-1';
 
 type Row = { key: string; customer: Customer; number: string; kind: 'mobile' | 'landline' | 'fax'; main: boolean; line: string };
 
@@ -141,7 +143,7 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
               return (
                 <React.Fragment key={r.customer.id}>
                   {head && <div className="px-4 py-1 bg-[#FAF5F1] text-[11px] font-black text-violet-700 sticky top-0">{head}</div>}
-                  <div className={`px-3 py-2.5 ${GRID}`} data-phonebook-group>
+                  <div className={`pl-1 pr-3 py-2.5 ${canCall ? GRID : GRID_NO_CALL}`} data-phonebook-group>
                     {r.customer.contactType ? (
                       <span className={`justify-self-start text-[10px] font-black px-2 py-0.5 rounded-full border ${CONTACT_TYPES.find((t) => t.id === contactTypeOf(r.customer))?.cls || ''}`}>{CONTACT_TYPES.find((t) => t.id === contactTypeOf(r.customer))?.label}</span>
                     ) : (
@@ -162,7 +164,7 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
                       <Pencil className="w-4 h-4" />
                     </button>
                     <span />
-                    <span />
+                    {canCall && <span />}
                   </div>
                   {isOpen && (
                     <div className="px-3 py-2.5 bg-[#FDFAF7] grid grid-cols-2 gap-2" data-phonebook-numbers>
@@ -192,7 +194,7 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
             return (
               <React.Fragment key={r.key}>
                 {head && <div className="px-4 py-1 bg-[#FAF5F1] text-[11px] font-black text-violet-700 sticky top-0">{head}</div>}
-                <div className={`px-3 py-2.5 ${GRID}`}>
+                <div className={`pl-1 pr-3 py-2.5 ${canCall ? GRID : GRID_NO_CALL}`}>
                   {r.customer.contactType ? (
                     <select value={contactTypeOf(r.customer)} onChange={(e) => setCustomers((prev) => prev.map((x) => (x.id === r.customer.id ? { ...x, contactType: e.target.value === 'CUSTOMER' ? undefined : (e.target.value as Customer['contactType']), updatedAt: new Date().toISOString() } : x)))} className={`justify-self-start max-w-full text-[10px] font-black px-1.5 py-0.5 rounded-full border ${CONTACT_TYPES.find((t) => t.id === contactTypeOf(r.customer))?.cls || ''}`} data-contact-type-select>
                       {CONTACT_TYPES.map((t) => (<option key={t.id} value={t.id}>{t.label}</option>))}
