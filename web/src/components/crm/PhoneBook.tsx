@@ -180,7 +180,7 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
                               <button type="button" onClick={() => onCall(x.number, x.customer.name)} title="تماس با یک کلیک" className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg text-emerald-700 hover:bg-emerald-50 cursor-pointer">
                                 <PhoneCall className="w-4 h-4" />
                               </button>
-                            )}
+                            ) : <span className="w-7 h-7 shrink-0" />}
                           </div>
                         );
                       })}
