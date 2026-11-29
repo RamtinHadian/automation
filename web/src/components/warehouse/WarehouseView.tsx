@@ -18,6 +18,7 @@ import { PersonPicker, customerItems } from '../common/PersonPicker';
 import { Modal, field, label } from '../crm/crmUi';
 import { matchesAll } from '../../lib/searchAll';
 import { BoxCard, BoxGrid, BoxStats } from '../common/BoxCard';
+import { MoreSentinel } from '../common/MoreSentinel';
 import { SubTabs } from '../common/SubTabs';
 import { SepidarDocsImport } from './SepidarDocsImport';
 import { WeeklyReportTab } from './WeeklyReportTab';
@@ -342,6 +343,7 @@ const StockTab: React.FC<{ st: WhState; group: string; onCard: (p: WhProduct) =>
   const [q, setQ] = useState('');
   const [wh, setWh] = useState('');
   const [onlyLow, setOnlyLow] = useState(false);
+  const [limit, setLimit] = useState(60); // the products are drawn in pieces: thousands of cards at once made this page slow
   const rows = useMemo(() => {
     const names = (p: WhProduct) => Object.entries(p.byWarehouse || {}).filter(([, n]) => n).map(([id]) => st.warehouses.find((w) => w.id === id)?.title || '');
     return st.products.filter((p) => p.active !== false && p.kind !== 'service' && inGroup(p, group) && matchesAll(p, q, names(p)) && (!onlyLow || ((p.minQty || 0) > 0 && p.total < (p.minQty || 0))) && (!wh || (p.byWarehouse[wh] || 0) !== 0));
@@ -386,7 +388,7 @@ const StockTab: React.FC<{ st: WhState; group: string; onCard: (p: WhProduct) =>
         </div>
       )}
       <BoxGrid empty={st.products.length ? 'کالایی با این شرط پیدا نشد.' : 'هنوز کالایی تعریف نشده است. از «کالاها» شروع کنید.'}>
-        {rows.map((p) => {
+        {rows.slice(0, limit).map((p) => {
           const lowRow = (p.minQty || 0) > 0 && p.total < (p.minQty || 0);
           const qty = qtyOf(p);
           const where = st.warehouses.filter((w) => p.byWarehouse[w.id]);
@@ -408,6 +410,7 @@ const StockTab: React.FC<{ st: WhState; group: string; onCard: (p: WhProduct) =>
           );
         })}
       </BoxGrid>
+      {rows.length > limit && <MoreSentinel shown={limit} total={rows.length} onMore={() => setLimit((n) => n + 60)} />}
       {wh && <div className="text-[10px] font-bold text-[#8C6F66]">موجودی نشان‌داده‌شده فقط برای «{whName(wh)}» است.</div>}
     </div>
   );
@@ -884,6 +887,7 @@ const CardModal: React.FC<{ st: WhState; product: WhProduct; onClose: () => void
 
 const ProductsTab: React.FC<{ st: WhState; group: string; sepidar: boolean; onEdit: (p: Partial<WhProduct>) => void; onCard: (p: WhProduct) => void }> = ({ st, group, sepidar, onEdit }) => {
   const [q, setQ] = useState('');
+  const [limit, setLimit] = useState(60);
   const rows = st.products.filter((p) => inGroup(p, group) && matchesAll(p, q, Object.keys(p.byWarehouse || {}).map((id) => st.warehouses.find((w) => w.id === id)?.title || '')));
   return (
     <div className="space-y-3">
@@ -896,7 +900,7 @@ const ProductsTab: React.FC<{ st: WhState; group: string; sepidar: boolean; onEd
         )}
       </div>
       <BoxGrid empty="کالایی ثبت نشده است.">
-        {rows.map((p) => (
+        {rows.slice(0, limit).map((p) => (
           <BoxCard
             key={p.id}
             onClick={() => onEdit(p)}
@@ -914,6 +918,7 @@ const ProductsTab: React.FC<{ st: WhState; group: string; sepidar: boolean; onEd
           />
         ))}
       </BoxGrid>
+      {rows.length > limit && <MoreSentinel shown={limit} total={rows.length} onMore={() => setLimit((n) => n + 60)} />}
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useDeferredValue, useState } from 'react';
 import { Banknote, Download, FileCheck2, FileText, Info, KeyRound, ScrollText, Link2, RefreshCw, Search, Send, Unplug, Users, X } from 'lucide-react';
 import { askConfirm } from '../../lib/confirmDialog';
 import { api } from '../../lib/api';
@@ -67,7 +67,8 @@ export const SepidarView: React.FC = () => {
   const [st, setSt] = useState<State | null>(null);
   const [err, setErr] = useState('');
   const [tab, setTab] = useState<Tab>('customers');
-  const [q, setQ] = useState('');
+  const [qInput, setQ] = useState('');
+  const q = useDeferredValue(qInput); // typing stays quick: the long lists follow a moment later
   const [receiptFor, setReceiptFor] = useState<any | null>(null);
   // clicking a customer's name shows his financial position in Sepidar
   const [financeFor, setFinanceFor] = useState<{ id: string; name: string } | null>(null);
@@ -282,7 +283,7 @@ export const SepidarView: React.FC = () => {
       {cur !== 'jobs' && (
         <div className="relative">
           <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#8C6F66]" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={cur === 'invoices' ? 'جستجو در فاکتورها: تاریخ (۱۴۰۵/۰۷/۲۸ یا ۲۸ مهر)، شماره، مشتری، کالا، مبلغ، توضیحات…' : 'جستجو در همهٔ اطلاعات: نام، شماره، کالا، مبلغ، تاریخ…'} className={field + ' pr-9'} />
+          <input value={qInput} onChange={(e) => setQ(e.target.value)} placeholder={cur === 'invoices' ? 'جستجو در فاکتورها: تاریخ (۱۴۰۵/۰۷/۲۸ یا ۲۸ مهر)، شماره، مشتری، کالا، مبلغ، توضیحات…' : 'جستجو در همهٔ اطلاعات: نام، شماره، کالا، مبلغ، تاریخ…'} className={field + ' pr-9'} />
         </div>
       )}
 
@@ -309,7 +310,7 @@ export const SepidarView: React.FC = () => {
               )}
             </Card>
           ))}
-          {dealRows.map((d: any) => {
+          {dealRows.slice(0, 300).map((d: any) => {
             const qt = linkMap.get('quotation:' + d.id);
             const inv = linkMap.get('invoice:' + d.id);
             const receipts = st.links.filter((l) => l.kind === 'receipt' && l.ref.startsWith(d.id + '#'));
@@ -408,7 +409,7 @@ export const SepidarView: React.FC = () => {
             ))}
           </div>
           <List empty="فاکتوری دریافت نشده است. «بروزرسانی اطلاعات سپیدار» را بزنید.">
-            {invFilter !== 'sepidar' && hoormandOnly.map((d) => (
+            {invFilter !== 'sepidar' && hoormandOnly.slice(0, 300).map((d) => (
               <Card
                 key={'h-' + d.id}
                 icon={<FileCheck2 className="w-5 h-5" />}

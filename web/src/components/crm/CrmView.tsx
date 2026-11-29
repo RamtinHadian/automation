@@ -79,6 +79,7 @@ import type { VoipCall, WhProduct } from '../../lib/api';
 import { PersonPicker, staffItems, customerItems } from '../common/PersonPicker';
 import { PhraseChips } from '../common/PhraseChips';
 import { PhoneBook } from './PhoneBook';
+import { MoreSentinel } from '../common/MoreSentinel';
 import { CrmReports } from './CrmReports';
 import { ClubView } from './ClubView';
 import { TodayView } from './TodayView';
@@ -151,23 +152,6 @@ const parseNumber = (s: string) => {
   const latin = s.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[^0-9]/g, '');
   return latin ? parseInt(latin, 10) : 0;
 };
-/** The end of a partly drawn list: when it comes into view (or is pressed) the next piece is drawn. */
-const MoreSentinel: React.FC<{ shown: number; total: number; onMore: () => void }> = ({ shown, total, onMore }) => {
-  const ref = React.useRef<HTMLButtonElement>(null);
-  React.useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) onMore(); }, { rootMargin: '600px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [shown, onMore]);
-  return (
-    <button ref={ref} type="button" onClick={onMore} className="mt-3 w-full py-3 rounded-2xl border border-dashed border-[#EBDBCE] bg-white text-xs font-black text-[#8C6F66] cursor-pointer" data-more-customers>
-      {toPersianDigits(shown)} از {toPersianDigits(total)} نمایش داده شد؛ ادامه…
-    </button>
-  );
-};
-
 const timeText = (iso: string) => `${formatTaskDate(iso.slice(0, 10))} · ${toPersianDigits(new Date(iso).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }))}`;
 
 
