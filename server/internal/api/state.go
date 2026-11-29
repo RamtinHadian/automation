@@ -229,7 +229,11 @@ func statsData(w http.ResponseWriter, r *http.Request) {
 	hideSignatures(auth.Current(r), staff)
 	out := map[string]any{"staff": staff}
 	for key, q := range map[string]string{
-		"transfers": `SELECT data FROM transfers ORDER BY created_at DESC`,
+		// the reports count and list letters but never show their text or pictures: the bodies, the scanned signatures and stamps and the people's pictures are left out (they are the heaviest part)
+		"transfers": `SELECT (data - 'letterContentHtml' - 'fileDataUrl' - 'signatureImageUrl' - 'companyStampImageUrl' - 'sender' - 'recipients')
+			|| jsonb_build_object('sender', COALESCE(data->'sender', '{}'::jsonb) - 'signatureUrl' - 'avatarUrl',
+				'recipients', COALESCE((SELECT jsonb_agg(r - 'signatureUrl' - 'avatarUrl') FROM jsonb_array_elements(CASE WHEN jsonb_typeof(data->'recipients') = 'array' THEN data->'recipients' ELSE '[]'::jsonb END) r), '[]'::jsonb))
+			FROM transfers ORDER BY created_at DESC`,
 		"tasks":     `SELECT data FROM tasks ORDER BY created_at DESC`,
 		"reports":   `SELECT data FROM daily_reports ORDER BY report_date DESC LIMIT 1500`,
 		"customers": `SELECT data FROM crm_customers`,
