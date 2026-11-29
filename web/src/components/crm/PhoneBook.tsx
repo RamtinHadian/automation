@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookUser, Check, ChevronDown, Copy, Download, Pencil, PhoneCall, Printer, Search, Smartphone, Phone, Star } from 'lucide-react';
+import { BookUser, Briefcase, Check, ChevronDown, Contact, Truck, User, UserCheck, Copy, Download, Pencil, PhoneCall, Printer, Search, Smartphone, Phone, Star } from 'lucide-react';
 import { Customer } from '../../types';
 import { fold } from '../../lib/customerSearch';
 import { downloadCsv } from '../../lib/csv';
@@ -14,9 +14,28 @@ import { CustomerForm } from './CustomerForm';
 import { askConfirm } from '../../lib/confirmDialog';
 
 // one fixed set of columns for every row, so names, types, kinds, numbers and buttons line up in straight columns
-const GRID = 'grid grid-cols-[76px_minmax(0,1fr)_30px_104px_28px_28px_28px] items-center gap-1';
+const GRID = 'grid grid-cols-[30px_minmax(0,1fr)_30px_104px_28px_28px_28px] items-center gap-1';
 // without the right to call there is no call column: the rest moves to the left edge, so the names get all the room
-const GRID_NO_CALL = 'grid grid-cols-[76px_minmax(0,1fr)_30px_104px_28px_28px] items-center gap-1';
+const GRID_NO_CALL = 'grid grid-cols-[30px_minmax(0,1fr)_30px_104px_28px_28px] items-center gap-1';
+
+const TYPE_ICON: Record<string, React.ElementType> = { CUSTOMER: User, SUPPLIER: Truck, COLLEAGUE: Briefcase, AGENT: UserCheck, OTHER: Contact };
+
+/** The type of the person (customer, supplier, colleague…) as a small icon; for a phone-book entry a click changes the type (the list of types opens over the icon). */
+const TypeBadge: React.FC<{ c: Customer; onChange?: (id: string) => void }> = ({ c, onChange }) => {
+  const id = contactTypeOf(c);
+  const t = CONTACT_TYPES.find((x) => x.id === id);
+  const Icon = TYPE_ICON[id] || User;
+  return (
+    <span title={t?.label} aria-label={t?.label} className={`relative justify-self-start w-7 h-7 flex items-center justify-center rounded-full border ${t?.cls || ''}`} data-type-badge={id}>
+      <Icon className="w-3.5 h-3.5" />
+      {c.contactType && onChange && (
+        <select value={id} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" data-contact-type-select>
+          {CONTACT_TYPES.map((x) => (<option key={x.id} value={x.id}>{x.label}</option>))}
+        </select>
+      )}
+    </span>
+  );
+};
 
 type Row = { key: string; customer: Customer; number: string; kind: 'mobile' | 'landline' | 'fax'; main: boolean; line: string };
 
@@ -143,13 +162,9 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
               return (
                 <React.Fragment key={r.customer.id}>
                   {head && <div className="px-4 py-1 bg-[#FAF5F1] text-[11px] font-black text-violet-700 sticky top-0">{head}</div>}
-                  <div className={`pl-1 pr-3 py-2.5 ${canCall ? GRID : GRID_NO_CALL}`} data-phonebook-group>
-                    {r.customer.contactType ? (
-                      <span className={`justify-self-start text-[10px] font-black px-2 py-0.5 rounded-full border ${CONTACT_TYPES.find((t) => t.id === contactTypeOf(r.customer))?.cls || ''}`}>{CONTACT_TYPES.find((t) => t.id === contactTypeOf(r.customer))?.label}</span>
-                    ) : (
-                      <span className="justify-self-start text-[10px] font-black px-2 py-0.5 rounded-full border text-violet-700 bg-violet-50 border-violet-200">مشتری</span>
-                    )}
-                    <button type="button" onClick={() => toggleOpen(r.customer.id)} className="min-w-0 text-right cursor-pointer flex items-center gap-2" aria-expanded={isOpen} data-phonebook-row>
+                  <div className={`pl-1 pr-3 h-[74px] ${canCall ? GRID : GRID_NO_CALL}`} data-phonebook-group>
+                    <TypeBadge c={r.customer} />
+                    <button type="button" onClick={() => toggleOpen(r.customer.id)} className="min-w-0 -mr-1 text-right cursor-pointer flex items-center gap-1" aria-expanded={isOpen} data-phonebook-row>
                       <ChevronDown className={`w-4 h-4 shrink-0 text-violet-600 transition-transform ${isOpen ? '' : '-rotate-90'}`} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-xs font-black text-[#3A241F] leading-5 break-words line-clamp-2">{r.customer.name}</span>
@@ -194,16 +209,10 @@ export const PhoneBook: React.FC<{ newPhone?: string | null; onNewDone?: () => v
             return (
               <React.Fragment key={r.key}>
                 {head && <div className="px-4 py-1 bg-[#FAF5F1] text-[11px] font-black text-violet-700 sticky top-0">{head}</div>}
-                <div className={`pl-1 pr-3 py-2.5 ${canCall ? GRID : GRID_NO_CALL}`}>
-                  {r.customer.contactType ? (
-                    <select value={contactTypeOf(r.customer)} onChange={(e) => setCustomers((prev) => prev.map((x) => (x.id === r.customer.id ? { ...x, contactType: e.target.value === 'CUSTOMER' ? undefined : (e.target.value as Customer['contactType']), updatedAt: new Date().toISOString() } : x)))} className={`justify-self-start max-w-full text-[10px] font-black px-1.5 py-0.5 rounded-full border ${CONTACT_TYPES.find((t) => t.id === contactTypeOf(r.customer))?.cls || ''}`} data-contact-type-select>
-                      {CONTACT_TYPES.map((t) => (<option key={t.id} value={t.id}>{t.label}</option>))}
-                    </select>
-                  ) : (
-                    <span className="justify-self-start text-[10px] font-black px-2 py-0.5 rounded-full border text-violet-700 bg-violet-50 border-violet-200">مشتری</span>
-                  )}
-                  <button type="button" onClick={() => (r.customer.contactType ? setEditing(r.customer) : onOpenCustomer(r.customer.id))} className="min-w-0 text-right cursor-pointer" data-phonebook-row>
-                    <div className="text-xs font-black text-[#3A241F] leading-5 flex items-start gap-1">
+                <div className={`pl-1 pr-3 h-[74px] ${canCall ? GRID : GRID_NO_CALL}`}>
+                  <TypeBadge c={r.customer} onChange={(v) => setCustomers((prev) => prev.map((x) => (x.id === r.customer.id ? { ...x, contactType: v === 'CUSTOMER' ? undefined : (v as Customer['contactType']), updatedAt: new Date().toISOString() } : x)))} />
+                  <button type="button" onClick={() => (r.customer.contactType ? setEditing(r.customer) : onOpenCustomer(r.customer.id))} className="min-w-0 -mr-1 text-right cursor-pointer" data-phonebook-row>
+                    <div className="text-xs font-black text-[#3A241F] leading-5 flex items-start gap-0.5">
                       {r.main && <Star className="w-3 h-3 mt-1 fill-amber-400 text-amber-500 shrink-0" />}
                       <span className="min-w-0 break-words line-clamp-2">{r.customer.name}</span>
                     </div>
