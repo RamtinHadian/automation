@@ -312,6 +312,11 @@ export const CrmView: React.FC = () => {
         if (!raw) return;
         sessionStorage.removeItem('crm_open');
         const { type, id, phone, name } = JSON.parse(raw) as { type: string; id: string; phone?: string; name?: string };
+        if (type === 'phonebook') {
+          setPhoneBookNew(null);
+          setPhoneBook(true);
+          return;
+        }
         if (type === 'phonebookNew') {
           setPhoneBookNew(phone || '');
           setPhoneBook(true);

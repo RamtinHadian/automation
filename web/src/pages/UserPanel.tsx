@@ -66,6 +66,7 @@ import {
   FileCode,
   ArrowLeftRight,
   Palette,
+  BookUser,
   X,
   SendHorizonal,
   Eye,
@@ -968,6 +969,22 @@ export default function UserPanel() {
 
             <DayNightToggle className="p-2 sm:p-2.5 bg-[#FAF5F1] hover:bg-[#F6D9CD] text-[#6E1B1B] border border-[#EBDBCE] rounded-2xl shadow-2xs" />
 
+            {canAccessCrmMenu && canSub(currentUser, 'crm.phonebook') && (
+              <button
+                type="button"
+                onClick={() => {
+                  try { sessionStorage.setItem('crm_open', JSON.stringify({ type: 'phonebook' })); } catch { /* storage unavailable */ }
+                  window.dispatchEvent(new Event('goto-crm'));
+                  window.dispatchEvent(new Event('open-crm-item'));
+                }}
+                className="p-2 sm:p-2.5 bg-[#FAF5F1] hover:bg-[#F6D9CD] text-[#6E1B1B] border border-[#EBDBCE] rounded-2xl transition-all shadow-2xs hover:scale-105 active:scale-95 cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+                title="دفتر تلفن شرکت (همهٔ مشتری‌ها، همکاران و تأمین‌کننده‌ها)"
+                data-header-phonebook
+              >
+                <BookUser className="w-4 h-4" />
+                <span className="hidden sm:inline">دفتر تلفن</span>
+              </button>
+            )}
             {/* Quick Theme Switcher Button */}
             <button
               onClick={() => setShowThemeModal(true)}
