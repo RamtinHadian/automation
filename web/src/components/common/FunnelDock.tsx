@@ -94,7 +94,9 @@ export const FunnelDock: React.FC<{ enabled: boolean; place?: 'logo' | 'actions'
     } catch { return 'done'; }
     return 'intro';
   });
-  const [scale, setScale] = useState(() => Math.min(1, (window.innerWidth - 40) / BIG_W, (window.innerHeight - 90) / BIG_H));
+  const innerRef = useRef<HTMLDivElement>(null);
+  const fit = () => Math.max(0.3, Math.min(1, (window.innerWidth - 40) / BIG_W, (window.innerHeight - 90) / BIG_H));
+  const [scale, setScale] = useState(fit);
 
   // the numbers are the ones of the big funnel in the sales window
   const stageRows = STAGES.map((s) => {
@@ -110,7 +112,7 @@ export const FunnelDock: React.FC<{ enabled: boolean; place?: 'logo' | 'actions'
 
   useEffect(() => {
     if (phase === 'done') { setDockOn(true); return; }
-    const on = () => setScale(Math.min(1, (window.innerWidth - 40) / BIG_W, (window.innerHeight - 90) / BIG_H));
+    const on = () => setScale(fit());
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
   }, [phase]);
@@ -133,7 +135,7 @@ export const FunnelDock: React.FC<{ enabled: boolean; place?: 'logo' | 'actions'
     const card = cardRef.current;
     const dock = dockRef.current;
     if (!card || !dock) { setPhase('done'); return; }
-    const c = card.getBoundingClientRect();
+    const c = (innerRef.current || card).getBoundingClientRect();
     const d = dock.getBoundingClientRect();
     const s = Math.min(d.width / c.width, d.height / c.height);
     const dx = d.left + d.width / 2 - (c.left + c.width / 2);
@@ -232,14 +234,15 @@ export const FunnelDock: React.FC<{ enabled: boolean; place?: 'logo' | 'actions'
       </div>
 
       {phase !== 'done' && createPortal(
-        <div className="fixed inset-0 z-[2147483000] flex flex-col items-center justify-center gap-3 p-3" onClick={() => setPhase('fly')} data-funnel-intro>
+        <div className="fixed inset-0 z-[2147483000] flex items-center justify-center overflow-hidden" onClick={() => setPhase('fly')} data-funnel-intro>
           <div ref={backdropRef} className="absolute inset-0 bg-[#1b0f0c]/50 backdrop-blur-[3px]" style={{ opacity: 0 }} />
-          <div ref={cardRef} dir="ltr" className="relative rounded-3xl overflow-hidden shadow-2xl" style={{ width: BIG_W * scale, height: BIG_H * scale, opacity: 0 }}>
-            <div style={{ width: BIG_W, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+          {/* the funnel is drawn at its own size and only made smaller (around its centre) when the window is small: it is never cut at the sides */}
+          <div ref={cardRef} dir="ltr" className="relative shrink-0" style={{ width: BIG_W, opacity: 0 }}>
+            <div ref={innerRef} className="rounded-3xl overflow-hidden shadow-2xl" style={{ transform: `scale(${scale})`, transformOrigin: 'center center' }}>
               <FunnelDark rows={rows} unit={unitName()} showMoney={money} />
             </div>
           </div>
-          <div ref={hintRef} className="relative text-[11px] font-black text-white/90" style={{ opacity: 0 }}>برای بستن هر جا بزنید؛ این قیف کنار لوگو می‌ماند.</div>
+          <div ref={hintRef} className="absolute bottom-4 inset-x-0 text-center text-[11px] font-black text-white/90" style={{ opacity: 0 }}>برای بستن هر جا بزنید؛ این قیف کنار لوگو می‌ماند.</div>
         </div>,
         document.body
       )}
