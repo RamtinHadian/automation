@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نمایش نسخهٔ موبایل هورمند</title>
+<link rel="icon" href="/images/favicon.png">
+<style>
+  :root { --bg1: #f6ece4; --bg2: #e9d3c3; --ink: #3a241f; --brand: #6e1b1b; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: Tahoma, "Vazirmatn", system-ui, sans-serif; color: var(--ink); background: radial-gradient(1200px 700px at 80% 10%, #fff 0%, var(--bg1) 45%, var(--bg2) 100%); overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 56px; padding: 18px; }
+  .info { max-width: 340px; text-align: right; }
+  .info h1 { margin: 0 0 6px; font-size: 26px; font-weight: 900; color: var(--brand); }
+  .info p { margin: 0 0 18px; font-size: 14px; line-height: 1.9; color: #6b5048; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  button { font: inherit; font-size: 13px; font-weight: 800; border: 1px solid #d9c3b3; background: #fff; color: var(--ink); border-radius: 14px; padding: 9px 14px; cursor: pointer; }
+  button:hover { background: #fbf3ed; }
+  button.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .hint { font-size: 12px; color: #8c6f66; line-height: 1.8; }
+  .stage { position: relative; flex: none; }
+  .phone { position: absolute; top: 0; left: 0; transform-origin: top left; border-radius: 64px; padding: 14px; background: linear-gradient(145deg, #2b2b30, #0e0e11); box-shadow: 0 40px 90px rgba(58, 36, 31, .45), inset 0 0 0 2px #4a4a52, inset 0 0 0 5px #17171b; }
+  .phone::before { content: ""; position: absolute; top: 22px; left: 50%; transform: translateX(-50%); width: 11px; height: 11px; background: #000; border-radius: 50%; box-shadow: 0 0 0 2px #1d1d22; z-index: 3; }
+  .screen { width: 100%; height: 100%; border-radius: 52px; overflow: hidden; background: #fff; }
+  iframe { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+  .btn-side { position: absolute; width: 4px; background: #2a2a30; border-radius: 2px; }
+  .loading { position: absolute; inset: 14px; border-radius: 52px; display: flex; align-items: center; justify-content: center; background: #fff; font-weight: 800; color: var(--brand); z-index: 2; }
+  @media (max-width: 900px) { .info { display: none; } body { gap: 0; } }
+</style>
+</head>
+<body>
+  <section class="info" id="info">
+    <h1>هورمند در جیب شما</h1>
+    <p>این نسخهٔ موبایل سامانه است؛ همین‌طور که روی گوشی دیده می‌شود. می‌توانید با موشواره یا لمس در آن کار کنید: منوها را باز کنید، مشتری ببینید، اعلان‌ها را امتحان کنید.</p>
+    <div class="row" id="sizes">
+      <button data-w="390" data-h="844" class="on">آیفون</button>
+      <button data-w="360" data-h="780">اندروید</button>
+      <button data-w="430" data-h="932">بزرگ</button>
+    </div>
+    <div class="row">
+      <button id="restart">شروع دوباره</button>
+      <button id="full">تمام‌صفحه</button>
+    </div>
+    <div class="hint">اطلاعات این نسخه نمونه است و بعد از مدتی خودکار به حالت اول برمی‌گردد. اگر کسی چیزی را به هم زد، «شروع دوباره» را بزنید.</div>
+  </section>
+  <div class="stage" id="stage">
+    <div class="phone" id="phone">
+      <div class="loading" id="loading">در حال آماده‌سازی…</div>
+      <div class="screen"><iframe id="frame" title="هورمند" allow="clipboard-write"></iframe></div>
+    </div>
+  </div>
+  <script src="/phone.js"></script>
+</body>
+</html>

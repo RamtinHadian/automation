@@ -1,5 +1,6 @@
 # Starts the local demo (http://localhost:8095) and opens it in the browser.
 # Double-click start-demo.cmd, or run:  powershell -ExecutionPolicy Bypass -File start-demo.ps1
+param([string]$Page = '')
 $ErrorActionPreference = 'Continue'
 Set-Location $PSScriptRoot
 
@@ -39,5 +40,10 @@ for ($i = 0; $i -lt 30; $i++) {
     if ($r.StatusCode -eq 200) { break }
   } catch { Start-Sleep 2 }
 }
-Start-Process 'http://localhost:8095'
-Write-Host 'Demo is open at http://localhost:8095'
+$url = 'http://localhost:8095' + $Page
+if ($Page) {
+  # the phone page opens as an app window (no address bar), when Chrome / Edge is there
+  $browser = @('C:\Program Files\Google\Chrome\Application\chrome.exe', 'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe', 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if ($browser) { Start-Process $browser -ArgumentList "--app=$url", '--start-maximized' } else { Start-Process $url }
+} else { Start-Process $url }
+Write-Host "Demo is open at $url"

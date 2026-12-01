@@ -35,9 +35,15 @@ func securityHeaders(next http.Handler) http.Handler {
 			return
 		}
 		h := w.Header()
-		h.Set("Content-Security-Policy", contentSecurityPolicy)
+		csp := contentSecurityPolicy
+		frame := "DENY"
+		if DemoMode { // the public / local demo may show itself inside its own «phone» page (phone.html); a real installation never can be framed
+			csp = strings.Replace(csp, "frame-ancestors 'none'", "frame-ancestors 'self'", 1)
+			frame = "SAMEORIGIN"
+		}
+		h.Set("Content-Security-Policy", csp)
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-Frame-Options", "DENY")
+		h.Set("X-Frame-Options", frame)
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()")
