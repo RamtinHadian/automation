@@ -169,8 +169,8 @@ export const CallList: React.FC<{ calls: VoipCall[]; showUser?: boolean; onCall?
               <Icon className="w-4 h-4" />
             </span>
             <span className="flex-1 min-w-0">
-              <span className="block text-xs font-black text-[#3A241F] truncate">{who}</span>
-              <span className="block text-[10px] text-[#8C6F66] truncate">
+              <span className="block text-xs font-black text-[#3A241F] truncate max-sm:whitespace-normal max-sm:break-all" dir="auto">{who}</span>
+              <span className="block text-[10px] text-[#8C6F66] truncate max-sm:whitespace-normal max-sm:leading-5">
                 {c.customerName && c.name ? `${c.name} · ` : ''}
                 <span dir="ltr">{toPersianDigits(shownNumber)}</span> · {c.direction === 'in' ? 'ورودی' : c.direction === 'out' ? 'خروجی' : 'داخلی'} · {STATUS_TEXT[c.status] || c.status}
                 {c.duration > 0 ? ` · ${dur(c.duration)}` : ''}
@@ -181,6 +181,7 @@ export const CallList: React.FC<{ calls: VoipCall[]; showUser?: boolean; onCall?
               <span className="block">{formatDateTime(c.startedAt)}</span>
               <span className="block">{clock(c.startedAt)}</span>
             </span>
+            <span className="contents max-sm:flex max-sm:basis-full max-sm:flex-wrap max-sm:items-center max-sm:justify-end max-sm:gap-1.5 max-sm:border-t max-sm:border-[#F3E8DF] max-sm:pt-1.5">
             {c.hasRecording && <RecordingButton id={c.id} hasTranscript={c.hasTranscript} />}
             {c.customerId && canSub(currentUser, 'crm.callReport') && (
               <button
@@ -204,6 +205,7 @@ export const CallList: React.FC<{ calls: VoipCall[]; showUser?: boolean; onCall?
                 <PhoneCall className={`w-4 h-4 ${busy === c.number ? 'animate-pulse' : ''}`} />
               </button>
             )}
+            </span>
           </div>
         );
       })}
