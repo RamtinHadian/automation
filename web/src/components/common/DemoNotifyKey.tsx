@@ -118,7 +118,7 @@ export const DemoNotifyKey: React.FC = () => {
   const total = GROUPS.reduce((a, x) => a + x.items.length, 0);
 
   return (
-    <div dir="rtl" className="fixed bottom-14 left-3 z-[61]" data-demo-key>
+    <div dir="rtl" className="fixed bottom-14 left-3 max-sm:bottom-[calc(8.6rem+env(safe-area-inset-bottom,0px))] z-[61]" data-demo-key>
       {open && (
         <div className="mb-2 w-[min(92vw,380px)] max-h-[70vh] overflow-y-auto rounded-3xl bg-white border border-[#EBDBCE] shadow-2xl p-3">
           <div className="flex items-start justify-between gap-2 mb-2">
