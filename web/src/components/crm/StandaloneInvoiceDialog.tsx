@@ -92,7 +92,7 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
 
   return (
     <div className="fixed inset-0 z-[80] bg-black/40 flex items-center justify-center p-3" onClick={onClose} dir="rtl" data-standalone-invoice onKeyDown={enterNextKeyDown}>
-      <div className="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-5xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-black text-[#3A241F]"><Receipt className="w-5 h-5 text-emerald-700" />صدور فاکتور (بدون پیش‌فاکتور)</div>
           <button type="button" onClick={onClose} aria-label="بستن" className="p-1.5 rounded-lg hover:bg-[#FAF5F1] cursor-pointer"><X className="w-4 h-4" /></button>
@@ -142,7 +142,7 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
                   <button type="button" onClick={() => setPickFor(i)} className="shrink-0 flex items-center gap-1 px-2.5 py-2 rounded-xl text-[11px] font-black text-violet-700 bg-violet-50 hover:bg-violet-100 cursor-pointer" title="پر کردن این ردیف از انبار" data-row-from-warehouse><PackageSearch className="w-3.5 h-3.5" />از انبار</button>
                   {rows.length > 1 && <button type="button" onClick={() => setRows((p) => p.filter((_, j) => j !== i))} className="px-2 text-rose-700 cursor-pointer" aria-label="حذف ردیف"><X className="w-4 h-4" /></button>}
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_88px_80px_minmax(0,1.5fr)_minmax(0,1fr)] gap-2">
                   <input className={inp + (codeLocked(r.code, r.title) ? CODE_LOCK_CLASS : '')} value={r.code} readOnly={codeLocked(r.code, r.title)} title={codeLocked(r.code, r.title) ? CODE_LOCK_HINT : undefined} onChange={(e) => set(i, 'code', e.target.value)} placeholder={kind === 'OFFICIAL' ? 'شناسهٔ کالا *' : 'شناسهٔ کالا'} />
                   <input className={inp} value={r.unit} onChange={(e) => set(i, 'unit', e.target.value)} placeholder={kind === 'OFFICIAL' ? 'واحد *' : 'واحد'} />
                   <input className={inp} inputMode="numeric" value={r.qty} onChange={(e) => set(i, 'qty', digitsOf(e.target.value))} placeholder="تعداد" />

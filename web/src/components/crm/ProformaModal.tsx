@@ -346,7 +346,7 @@ export const ProformaModal: React.FC<{
   return (
     <>
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-xs p-3" onMouseDown={onClose} onKeyDown={enterNextKeyDown}>
-      <div dir="rtl" onMouseDown={(e) => e.stopPropagation()} className="bg-white rounded-3xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col border border-[#EBDBCE] text-right">
+      <div dir="rtl" onMouseDown={(e) => e.stopPropagation()} className="bg-white rounded-3xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col border border-[#EBDBCE] text-right">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#EBDBCE]">
           <h3 className="font-black text-sm text-[#3A241F] flex items-center gap-2">
             <FileText className="w-4 h-4 text-violet-600" />
@@ -491,7 +491,7 @@ export const ProformaModal: React.FC<{
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-[84px_104px_minmax(0,1.5fr)_minmax(0,1fr)] gap-2">
                   <div>
                     <label className={label}>تعداد</label>
                     <input className={field} inputMode="numeric" value={it.qty ? toPersianDigits(it.qty) : ''} onChange={(e) => patchItem(i, { qty: parseNumber(e.target.value) })} />
