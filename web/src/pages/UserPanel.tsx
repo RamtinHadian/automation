@@ -965,7 +965,7 @@ export default function UserPanel() {
           </div>
 
           {/* Right actions */}
-          <div className="flex flex-nowrap sm:flex-wrap items-center gap-2 sm:justify-end sm:shrink-0 overflow-x-auto sm:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0">
+          <div className="flex flex-nowrap sm:flex-wrap items-center gap-2 max-sm:justify-between sm:justify-end sm:shrink-0 sm:overflow-visible [&>*]:shrink-0">
             {funnelPref.place === 'actions' && <FunnelDock enabled={canAccessCrmMenu && canSub(currentUser, 'crm.funnel')} place="actions" />}
             <CallMenu />
             <CalculatorButton className="flex items-center justify-center w-9 h-9 rounded-2xl bg-white border border-[#EBDBCE] text-[#3A241F] hover:bg-orange-50 transition-all cursor-pointer" />
@@ -992,7 +992,7 @@ export default function UserPanel() {
             {/* Quick Theme Switcher Button */}
             <button
               onClick={() => setShowThemeModal(true)}
-              className="p-2 sm:p-2.5 bg-[#FAF5F1] hover:bg-[#F6D9CD] text-[#6E1B1B] border border-[#EBDBCE] rounded-2xl transition-all shadow-2xs hover:scale-105 active:scale-95 cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+              className="max-sm:hidden p-2 sm:p-2.5 bg-[#FAF5F1] hover:bg-[#F6D9CD] text-[#6E1B1B] border border-[#EBDBCE] rounded-2xl transition-all shadow-2xs hover:scale-105 active:scale-95 cursor-pointer flex items-center gap-1.5 text-xs font-bold"
               title="تغییر رنگبندی و تم سامانه"
             >
               <Palette className="w-4 h-4" />
@@ -1014,7 +1014,7 @@ export default function UserPanel() {
             {(currentUser.role === 'SUPER_ADMIN') && (
               <button
                 onClick={() => { window.location.href = '/admin'; }}
-                className="flex items-center gap-1.5 w-9 h-9 sm:w-auto sm:h-auto justify-center sm:px-3 sm:py-2 bg-[#6E1B1B] hover:bg-[#D34A32] text-white rounded-2xl text-xs font-bold shadow-xs transition-all cursor-pointer"
+                className="max-sm:hidden flex items-center gap-1.5 w-9 h-9 sm:w-auto sm:h-auto justify-center sm:px-3 sm:py-2 bg-[#6E1B1B] hover:bg-[#D34A32] text-white rounded-2xl text-xs font-bold shadow-xs transition-all cursor-pointer"
                 title="رفتن به کنسول مدیریت"
                 aria-label="پنل مدیریت"
               >
@@ -1024,7 +1024,7 @@ export default function UserPanel() {
             )}
 
             {/* User info card + password change + logout */}
-            <div className="flex items-center gap-1.5 bg-[#F6D9CD]/40 p-1.5 pr-2.5 sm:pr-3 rounded-2xl border border-[#C98B6A]/30">
+            <div className="max-sm:hidden flex items-center gap-1.5 bg-[#F6D9CD]/40 p-1.5 pr-2.5 sm:pr-3 rounded-2xl border border-[#C98B6A]/30">
               <div className="text-right hidden sm:block">
                 <div className="text-xs font-black text-[#3A241F] truncate max-w-[130px]">{currentUser.fullName}</div>
                 <div className="text-[10px] text-[#D34A32] font-bold truncate max-w-[130px]">{currentUser.departmentName}</div>
@@ -1062,7 +1062,7 @@ export default function UserPanel() {
 
         {/* PRIMARY MENU NAVIGATION: 'ارسال فایل' vs 'نامه' */}
         {wide && !sideOn && <TopMenu />}
-        <div data-main-menu-bar className="bg-[#FAF5F1] px-4 sm:px-8 py-2.5 sm:py-3 border-b border-[#EBDBCE] flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+        <div data-main-menu-bar className="max-sm:hidden bg-[#FAF5F1] px-4 sm:px-8 py-2.5 sm:py-3 border-b border-[#EBDBCE] flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div data-main-menu className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto sm:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1 sm:mx-0 sm:px-0">
 
             {/* Menu 1: ارسال فایل */}

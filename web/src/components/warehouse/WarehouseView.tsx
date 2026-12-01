@@ -135,9 +135,9 @@ const qtyOk = st.limits ? st.limits.qty : true;
         tabs={tabs.map(([k, t]) => ({ id: k, label: t, Icon: ({ stock: Package, docs: FileText, products: Boxes, warehouses: WarehouseIcon, weekly: FileText } as Record<string, React.ElementType>)[k] }))}
       />
       {!sepidar && mayWrite && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5">
 {(Object.keys(KIND_LABEL) as WhKind[]).filter((k) => kindsOk.includes(k)).map((k) => (
-			<button key={k} type="button" onClick={() => setDocForm(k)} className={`px-3 py-2 min-h-[40px] rounded-xl text-[11px] font-black border cursor-pointer ${KIND_COLOR[k]}`}>
+			<button key={k} type="button" onClick={() => setDocForm(k)} className={`px-3 py-2 min-h-[40px] rounded-xl text-[11px] font-black border cursor-pointer max-sm:truncate ${KIND_COLOR[k]}`}>
               + {KIND_LABEL[k]}
             </button>
           ))}

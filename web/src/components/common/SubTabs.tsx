@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 const ACTIVE: Record<string, string> = {
   violet: 'text-violet-700',
@@ -24,15 +24,26 @@ export interface SubTab {
  * The sub-menu of a page, drawn like the one of the customers menu: one rounded bar, the open tab is a white pill with the menu's colour.
  * On a computer it stays under the header (data-subtabs, see index.css); on a phone it scrolls away with the page.
  */
-export const SubTabs: React.FC<{ tabs: SubTab[]; value: string; onChange: (id: string) => void; tone?: keyof typeof ACTIVE | string; className?: string }> = ({ tabs, value, onChange, tone = 'violet', className = '' }) => (
-  <div data-subtabs className={`flex flex-wrap lg:flex-nowrap gap-1 bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl p-1 ${className}`}>
+export const SubTabs: React.FC<{ tabs: SubTab[]; value: string; onChange: (id: string) => void; tone?: keyof typeof ACTIVE | string; className?: string }> = ({ tabs, value, onChange, tone = 'violet', className = '' }) => {
+  // on a phone the tabs are one row that slides sideways (not a patchwork of short and long lines); the open tab is brought to the middle of it
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = row.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (el && row.current && row.current.scrollWidth > row.current.clientWidth + 4) {
+      const r = row.current;
+      r.scrollTo({ left: el.offsetLeft - (r.clientWidth - el.offsetWidth) / 2 - (r.offsetLeft || 0), behavior: 'auto' });
+    }
+  }, [value]);
+  return (
+  <div ref={row} data-subtabs className={`flex flex-wrap max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden lg:flex-nowrap gap-1 bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl p-1 ${className}`}>
     {tabs.map(({ id, label, Icon, badge, count }) => (
       <button
         key={id}
         type="button"
         onClick={() => onChange(id)}
         title={label}
-        className={`flex-1 basis-[45%] sm:basis-auto lg:basis-0 min-h-[44px] lg:min-h-0 min-w-0 whitespace-nowrap flex items-center justify-center gap-1 lg:gap-1.5 px-3 lg:px-2 xl:px-3 py-2 rounded-xl text-xs lg:text-[11.5px] xl:text-xs font-black transition-all cursor-pointer ${
+        aria-current={value === id ? 'true' : undefined}
+        className={`flex-1 max-sm:flex-none max-sm:px-4 basis-[45%] max-sm:basis-auto sm:basis-auto lg:basis-0 min-h-[44px] lg:min-h-0 min-w-0 whitespace-nowrap flex items-center justify-center gap-1 lg:gap-1.5 px-3 lg:px-2 xl:px-3 py-2 rounded-xl text-xs lg:text-[11.5px] xl:text-xs font-black transition-all cursor-pointer ${
           value === id ? `bg-white ${ACTIVE[tone] || ACTIVE.violet} shadow-2xs` : 'text-[#8C6F66] hover:text-[#3A241F]'
         }`}
       >
@@ -43,4 +54,5 @@ export const SubTabs: React.FC<{ tabs: SubTab[]; value: string; onChange: (id: s
       </button>
     ))}
   </div>
-);
+  );
+};

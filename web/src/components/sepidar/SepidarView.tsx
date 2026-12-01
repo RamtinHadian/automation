@@ -193,7 +193,7 @@ export const SepidarView: React.FC = () => {
   return (
     <div className="space-y-4" dir="rtl">
       <div
-        className={`rounded-2xl border px-3 py-2 flex items-center gap-2 text-[11px] font-black ${alive ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`}
+        className={`rounded-2xl border px-3 py-2 flex items-center max-sm:flex-wrap gap-2 text-[11px] font-black ${alive ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`}
         title={alive ? `برنامهٔ سپیدار وصل است (آخرین تماس: ${timeOf(st.connectorSeenAt)})` : st.connectorSeenAt ? `آخرین تماس: ${timeOf(st.connectorSeenAt)}. درخواست‌ها تا روشن‌شدن برنامهٔ سپیدار در صف می‌مانند.` : 'برنامهٔ سپیدار هنوز به هورمند وصل نشده است (راهنمای اتصال را ببینید).'}
         data-sepidar-status
       >
@@ -202,9 +202,9 @@ export const SepidarView: React.FC = () => {
           <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${alive ? 'bg-emerald-600' : 'bg-rose-500'}`} />
         </span>
         {alive ? <Link2 className="w-4 h-4 shrink-0" /> : <Unplug className="w-4 h-4 shrink-0" />}
-        <span className="truncate">{alive ? 'سپیدار وصل است' : st.connectorSeenAt ? 'سپیدار جواب نمی‌دهد' : 'سپیدار وصل نیست'}</span>
+        <span className="truncate max-sm:overflow-visible">{alive ? 'سپیدار وصل است' : st.connectorSeenAt ? 'سپیدار جواب نمی‌دهد' : 'سپیدار وصل نیست'}</span>
         {st.connectorSeenAt && <span className="font-bold opacity-70 whitespace-nowrap">· {ago(st.connectorSeenAt)}</span>}
-        <span className="mr-auto flex items-center gap-1.5 shrink-0">
+        <span className="mr-auto max-sm:w-full max-sm:justify-end flex items-center gap-1.5 shrink-0">
           {isTop && (
             <button
               type="button"

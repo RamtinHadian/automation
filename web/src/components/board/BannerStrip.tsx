@@ -60,14 +60,14 @@ export const BannerStrip: React.FC = () => {
           <div
             key={a.id}
             role="status"
-            className={`relative flex items-center gap-3 px-4 sm:px-8 py-2.5 text-white ${hot ? 'bg-gradient-to-l from-rose-700 via-rose-600 to-orange-500' : 'bg-gradient-to-l from-amber-700 via-amber-600 to-yellow-500'}`}
+            className={`relative flex items-center gap-2.5 sm:gap-3 px-3 sm:px-8 py-2 sm:py-2.5 text-white ${hot ? 'bg-gradient-to-l from-rose-700 via-rose-600 to-orange-500' : 'bg-gradient-to-l from-amber-700 via-amber-600 to-yellow-500'}`}
           >
-            <span className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
               {hot ? <AlertCircle className="w-5 h-5" /> : <Megaphone className="w-5 h-5" />}
             </span>
             <div className="min-w-0 flex-1">
-              <div className="font-black text-sm leading-6 truncate">{a.title}</div>
-              <div className="text-[12px] leading-5 text-white/90 line-clamp-2 break-words">{a.text}</div>
+              <div className="font-black text-[13px] sm:text-sm leading-5 sm:leading-6 truncate">{a.title}</div>
+              <div className="text-[11px] sm:text-[12px] leading-5 text-white/90 line-clamp-1 sm:line-clamp-2 break-words">{a.text}</div>
             </div>
             {a.eventDate && (
               <span className="hidden sm:flex shrink-0 items-center gap-1.5 rounded-xl bg-white/20 border border-white/30 px-3 py-1.5 text-[11px] font-black">

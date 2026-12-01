@@ -105,7 +105,7 @@ export const SepidarStatusChip: React.FC<{ show: boolean }> = ({ show }) => {
         سپیدار
       </button>
       {open && (
-        <div role="status" className="absolute right-0 top-full mt-2 z-[70] min-w-[250px] rounded-2xl border border-[#EBDBCE] bg-white px-3.5 py-2.5 shadow-xl text-[11.5px] font-bold text-[#3A241F] leading-6" data-sepidar-chip-note>
+        <div role="status" className="absolute right-0 top-full mt-2 z-[70] min-w-[250px] max-sm:fixed max-sm:inset-x-3 max-sm:top-24 max-sm:mt-0 max-sm:min-w-0 max-sm:max-h-[65vh] max-sm:overflow-y-auto rounded-2xl border border-[#EBDBCE] bg-white px-3.5 py-2.5 shadow-xl text-[11.5px] font-bold text-[#3A241F] leading-6" data-sepidar-chip-note>
           <div className={`font-black mb-0.5 ${on ? 'text-emerald-700' : 'text-rose-700'}`}>{on ? 'سپیدار متصل است' : 'سپیدار قطع است'}</div>
           {note}{isTop ? verNote : ''}
           {outdated && (

@@ -822,7 +822,7 @@ export const CrmView: React.FC = () => {
           <h2 className="font-black text-lg text-[#3A241F]">مشتریان و فروش</h2>
           <p className="text-xs text-[#8C6F66] mt-0.5">مشتری‌ها، فرصت‌های فروش و پیگیری‌ها؛ همه در یک‌جا.</p>
         </div>
-        <div className="grid grid-cols-2 sm:flex gap-2">
+        <div className="grid grid-cols-2 sm:flex gap-2 max-sm:[&>*:nth-last-child(2):nth-child(odd)]:col-span-2">
           {isAdmin && <TransferButton onClick={() => setTransferOpen(true)} />}
           {(isAdmin || currentUser.canSignOfficialLetters) && staffList.some((u) => u.isAgent && u.isActive) && <ShareButton onClick={() => setShareOpen(true)} />}
           {canSub(currentUser, 'crm.phonebook') && <button
@@ -857,14 +857,14 @@ export const CrmView: React.FC = () => {
           </button>
           {proformaOn && canSub(currentUser, 'crm.proforma') && <button
             onClick={() => setQuickProforma(true)}
-            className="col-span-2 sm:col-span-1 flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] sm:min-h-0 rounded-2xl bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-xs font-black cursor-pointer"
+            className="sm:col-span-1 flex items-center justify-center gap-2 px-2 py-2.5 min-h-[44px] sm:min-h-0 rounded-2xl bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-xs font-black cursor-pointer"
           >
             <FileText className="w-4 h-4" />
             صدور پیش‌فاکتور
           </button>}
           {canSub(currentUser, 'crm.invoice') && <button
             onClick={() => setStandaloneInvoice(true)}
-            className="col-span-2 sm:col-span-1 flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] sm:min-h-0 rounded-2xl bg-white border border-teal-200 text-teal-700 hover:bg-teal-50 text-xs font-black cursor-pointer"
+            className="sm:col-span-1 flex items-center justify-center gap-2 px-2 py-2.5 min-h-[44px] sm:min-h-0 rounded-2xl bg-white border border-teal-200 text-teal-700 hover:bg-teal-50 text-xs font-black cursor-pointer"
             data-standalone-invoice-open
           >
             <Receipt className="w-4 h-4" />
