@@ -59,6 +59,8 @@ main() {
   echo "$want" > "$DIR/.built-commit"
   docker image prune -f >/dev/null 2>&1 || true
   echo "$(date -Is) update finished"
+  # optional: send the finished image to the public demo server, which has no internet of its own (see push-to-demo.sh; only when demo-push.env exists)
+  if [ -f "$DIR/demo-push.env" ]; then timeout 1200 bash "$DIR/push-to-demo.sh" || echo "$(date -Is) the demo push did not finish (see above)"; fi
 }
 
 # The whole script is read before it runs: the git pull above may replace this very file.
