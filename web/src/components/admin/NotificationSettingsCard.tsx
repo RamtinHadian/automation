@@ -8,6 +8,7 @@ import { DEFAULT_KIND_SOUND, DEFAULT_NOTIFY, EVENTS, KINDS, KIND_LABEL, resolveR
 import { playSound, preloadSounds } from '../../lib/notifications';
 import { forgetCustomSound, NO_SOUND, SOUND_PRESETS } from '../../lib/sounds';
 import { NotifyRule, NotifySettings, SystemSettings } from '../../types';
+import { NotifyLookPicker } from '../common/NotifyLookPicker';
 
 const box = 'w-full p-2 bg-[#FAF5F1] border border-[#EBDBCE] rounded-xl text-xs font-bold text-[#3A241F] focus:border-[#6E1B1B] focus:outline-none';
 const card = 'bg-white p-5 sm:p-6 rounded-3xl border border-[#EBDBCE] shadow-sm space-y-4 text-xs';
@@ -162,6 +163,11 @@ export const NotificationSettingsCard: React.FC<{ settings: SystemSettings; onSa
                   <Play className="w-4 h-4" />
                 </button>
               </div>
+            </div>
+            <div className="rounded-2xl border border-[#EBDBCE] bg-[#FAF5F1]/60 p-3 mb-3" data-notify-look-admin>
+              <div className="font-black text-[#3A241F] mb-2">ظاهر پاپ‌آپ اعلان‌ها (پیش‌فرض برای همه)</div>
+              <NotifyLookPicker value={cfg.look || {}} onChange={(v) => patch({ look: v })} />
+              <div className="mt-2 text-[10px] font-bold text-[#8C6F66]">هر کس می‌تواند در پنجرهٔ زنگ اعلان‌ها ظاهر دلخواه خودش را انتخاب کند.</div>
             </div>
             <div>
               <label className="block font-bold text-[#3A241F] mb-1">مدت نمایش پاپ‌آپ: {toPersianDigits(cfg.popupSeconds ?? DEFAULT_NOTIFY.popupSeconds)} ثانیه</label>

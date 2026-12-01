@@ -19,8 +19,14 @@ func loginStyle(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	design := jsonx.Str(jsonx.Decode(raw), "loginDesign")
-	if design != "simple" && design != "dark" && design != "elegant" {
+	if design != "simple" && design != "dark" && design != "elegant" && design != "glass" {
+		design = "" // nothing chosen yet
+	}
+	if design == "" {
 		design = "glass"
+		if DemoMode { // the public demo opens with the plain white sign-in page unless somebody chose another one
+			design = "simple"
+		}
 	}
 	w.Header().Set("Cache-Control", "no-cache")
 	httpx.JSON(w, http.StatusOK, map[string]any{"images": imgs, "design": design})

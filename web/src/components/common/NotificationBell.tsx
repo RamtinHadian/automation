@@ -7,6 +7,8 @@ import { useAppContext } from '../../context/AppContext';
 import { AppNotification, isAudioReady, osPermission, playChime, requestOsPermission } from '../../lib/notifications';
 import { toPersianDigits } from '../../lib/jalali';
 import { api } from '../../lib/api';
+import { NotifyLookPicker } from './NotifyLookPicker';
+import { saveOwnLook, useNotifyLook } from '../../lib/notifyLook';
 import { currentSubscription, deviceReport, disablePush, enablePush, resubscribe, isIos, isStandalone, pushSupported, setNotifyOptOut } from '../../lib/push';
 
 const KIND_ICON = {
@@ -54,6 +56,7 @@ const BellNumberRow: React.FC<{ number: string }> = ({ number }) => {
 };
 
 export const NotificationBell: React.FC<{ onOpenNotification: (n: AppNotification) => void }> = ({ onOpenNotification }) => {
+  const notifyLook = useNotifyLook();
   const { currentUser, customers, staffList, notifications, unreadCount, markNotificationsRead, clearNotifications, soundEnabled, setSoundEnabled, setNotificationHandler } = useAppContext();
   const [open, setOpen] = useState(false);
   useEffect(() => { if (!open) { setPushTestMsg(null); setDiag(null); } }, [open]);
@@ -205,6 +208,10 @@ export const NotificationBell: React.FC<{ onOpenNotification: (n: AppNotificatio
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxH }}
           className="z-[110] bg-white rounded-3xl border border-[#EBDBCE] shadow-2xl text-right overflow-hidden flex flex-col"
         >
+          <details className="border-b border-[#EBDBCE] bg-white group" data-notify-look-own>
+            <summary className="px-4 py-2 text-[11px] font-black text-[#6E1B1B] cursor-pointer list-none flex items-center justify-between">ظاهر و اندازهٔ پاپ‌آپ اعلان <span className="text-[#8C6F66] group-open:rotate-180 transition-transform">⌄</span></summary>
+            <div className="px-4 pb-3"><NotifyLookPicker compact value={notifyLook} onChange={(v) => saveOwnLook(v)} /></div>
+          </details>
           <div className="flex items-center justify-between px-4 py-3 border-b border-[#EBDBCE] bg-[#FAF5F1]">
             <span className="font-black text-xs text-[#3A241F]">
               اعلان‌ها {unreadCount > 0 && <span className="text-rose-600">({toPersianDigits(unreadCount)} خوانده‌نشده)</span>}

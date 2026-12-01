@@ -12,6 +12,7 @@ import { contactTypeOf } from '../../lib/contactTypes';
 import { callTitle, isExtensionNumber, SavedContactLine, UnknownNumberActions, useSavedContact, useStaffByPhone } from './UnknownNumber';
 import { CustomerFinance } from '../sepidar/CustomerFinance';
 import { AppNotification, getNotifyConfig, isAudioReady, isSoundEnabled, playChime } from '../../lib/notifications';
+import { importanceOf, sizeFor, SIZE_PX, useNotifyLook } from '../../lib/notifyLook';
 
 const showMs = () => Math.min(60, Math.max(3, getNotifyConfig()?.popupSeconds ?? 9)) * 1000;
 
@@ -42,7 +43,9 @@ const HEX: Record<string, string> = { file: '#6E1B1B', letter: '#D97706', task: 
 const Card: React.FC<{ n: AppNotification; onOpen: () => void; onClose: () => void; waiting?: number }> = ({ n, onOpen, onClose, waiting }) => {
   const k = KIND[n.kind] || KIND.file;
   const hex = HEX[n.kind] || HEX.file;
-  const mobile = useIsMobile();
+  const look = useNotifyLook();
+  const isClassic = look.style === 'classic';
+  const mobile = useIsMobile() && isClassic; // the dark phone card belongs to the classic style only
   const layers = mobile ? Math.min(2, waiting || 0) : 0;
   const Icon = k.icon || FileText;
   const [paused, setPaused] = useState(false);
@@ -96,6 +99,9 @@ const Card: React.FC<{ n: AppNotification; onOpen: () => void; onClose: () => vo
   const colorCfg = statusKey ? colors?.[statusKey] : undefined;
   const tint = isCall && statusKey && colorOn(statusKey) ? colorCfg?.color || '#e11d48' : '';
   const priceCall = !!tint;
+  const imp = importanceOf(n, priceCall);
+  const sz = sizeFor(look, imp);
+  const T = { sm: { t: 'text-[12px]', b: 'text-[10.5px]', i: 'w-8 h-8', ip: 'w-4 h-4', p: 'p-2.5' }, md: { t: 'text-[13.5px]', b: 'text-[11.5px]', i: 'w-10 h-10', ip: 'w-5 h-5', p: 'p-3.5' }, lg: { t: 'text-[16px]', b: 'text-[13px]', i: 'w-12 h-12', ip: 'w-6 h-6', p: 'p-4' } }[sz];
   const incoming = isCall && n.label !== 'تماس بی‌پاسخ';
   const conf = getNotifyConfig();
   const callSecs = conf?.callPopupSeconds ?? 120;
@@ -153,21 +159,46 @@ const Card: React.FC<{ n: AppNotification; onOpen: () => void; onClose: () => vo
         else setDx(0);
       } : undefined}
       style={mobile ? { ...(tint ? { background: `linear-gradient(150deg, ${tint}, color-mix(in srgb, ${tint} 45%, #000))` } : {}), transform: dx ? `translateX(${dx}px) rotate(${dx / 60}deg)` : undefined, opacity: dx ? Math.max(0.35, 1 - Math.abs(dx) / 260) : 1, transition: swipe.current ? 'none' : 'transform .22s, opacity .22s', touchAction: 'pan-y' } : tint ? { borderColor: tint, backgroundColor: `color-mix(in srgb, ${tint} 10%, white)`, boxShadow: `0 0 0 4px color-mix(in srgb, ${tint} 28%, transparent), 0 14px 40px rgba(58,36,31,0.28)` } : undefined}
-      className={mobile ? 'relative overflow-hidden w-full rounded-[28px] text-right text-white border border-white/10 shadow-[0_18px_48px_rgba(8,14,48,0.55)] ' + (priceCall ? '' : 'bg-[linear-gradient(150deg,#1b2e70_0%,#112052_55%,#0b1642_100%)]') : `relative overflow-hidden w-full rounded-2xl text-right shadow-[0_14px_40px_rgba(58,36,31,0.28)] ${priceCall ? 'border-2' : `bg-white border ${k.ring}`}`}
+      className={!isClassic ? (look.style === 'glass' ? 'relative overflow-hidden w-full rounded-3xl text-right bg-white/95 backdrop-blur-xl border border-white shadow-[0_16px_44px_rgba(40,25,20,0.28)] ring-1 ring-black/5' : 'relative overflow-hidden w-full rounded-2xl text-right bg-white border border-[#EBDBCE] shadow-[0_10px_28px_rgba(40,25,20,0.22)]') : mobile ? 'relative overflow-hidden w-full rounded-[28px] text-right text-white border border-white/10 shadow-[0_18px_48px_rgba(8,14,48,0.55)] ' + (priceCall ? '' : 'bg-[linear-gradient(150deg,#1b2e70_0%,#112052_55%,#0b1642_100%)]') : `relative overflow-hidden w-full rounded-2xl text-right shadow-[0_14px_40px_rgba(58,36,31,0.28)] ${priceCall ? 'border-2' : `bg-white border ${k.ring}`}`}
     >
-      {!mobile ? (
-      <button type="button" onClick={onOpen} className="w-full flex items-start gap-3 p-3.5 pr-3.5 text-right cursor-pointer hover:bg-[#FAF5F1]/70 transition-colors">
-        <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${priceCall ? 'text-white' : k.badge}`} style={tint ? { background: tint } : undefined}>
-          <Icon className="w-5 h-5" />
+      {look.style === 'glass' && (
+        <>
+        <span aria-hidden="true" className="absolute inset-y-0 right-0 w-1.5" style={{ background: tint || hex }} />
+        <button type="button" onClick={onOpen} className={`w-full flex items-start gap-3 ${T.p} pr-4 text-right cursor-pointer hover:bg-white/60 transition-colors`} data-notice-style="glass">
+          <span className={`${T.i} rounded-2xl flex items-center justify-center shrink-0 text-white shadow-md`} style={{ background: `linear-gradient(145deg, color-mix(in srgb, ${tint || hex} 70%, white), ${tint || hex})` }}>
+            <Icon className={T.ip} />
+          </span>
+          <span className="flex-1 min-w-0 pl-5">
+            <span className="block text-[10px] font-black mb-0.5" style={{ color: tint || hex }}>{n.label || k.fallback}{statusKey === 'INQUIRER' && priceCall ? ' · پرسشگر' : ''}</span>
+            <span className={`block ${T.t} font-black text-[#2A1A16] leading-6`}>{callTitle(n, savedContact, staffMatch)}</span>
+            {n.body && <span className={`block ${T.b} font-bold text-[#6B5048] leading-5 mt-0.5 ${sz === 'sm' ? 'line-clamp-1' : 'line-clamp-2'}`}>{n.body}</span>}
+          </span>
+        </button>
+        </>
+      )}
+      {look.style === 'bar' && (
+        <button type="button" onClick={onOpen} className={`w-full flex items-center gap-2.5 ${sz === 'lg' ? 'px-4 py-3.5' : sz === 'sm' ? 'px-2.5 py-1.5' : 'px-3 py-2.5'} pr-3 text-right cursor-pointer hover:bg-[#FAF5F1] transition-colors`} data-notice-style="bar">
+          <span className="w-2 self-stretch rounded-full shrink-0" style={{ background: tint || hex }} />
+          <Icon className={`${sz === 'lg' ? 'w-6 h-6' : 'w-4 h-4'} shrink-0`} style={{ color: tint || hex }} />
+          <span className="flex-1 min-w-0 pl-5">
+            <span className={`block ${sz === 'lg' ? 'text-[15px]' : sz === 'sm' ? 'text-[11.5px]' : 'text-[13px]'} font-black text-[#2A1A16] leading-5 truncate`}>{callTitle(n, savedContact, staffMatch)}</span>
+            {n.body && sz !== 'sm' && <span className={`block ${sz === 'lg' ? 'text-[12.5px]' : 'text-[11px]'} font-bold text-[#8C6F66] leading-5 truncate`}>{n.body}</span>}
+          </span>
+        </button>
+      )}
+      {isClassic && !mobile ? (
+      <button type="button" onClick={onOpen} className={`w-full flex items-start gap-3 ${T.p} pr-3.5 text-right cursor-pointer hover:bg-[#FAF5F1]/70 transition-colors`}>
+        <span className={`${T.i} rounded-xl flex items-center justify-center shrink-0 ${priceCall ? 'text-white' : k.badge}`} style={tint ? { background: tint } : undefined}>
+          <Icon className={T.ip} />
         </span>
         <span className="flex-1 min-w-0">
           <span className={`inline-block text-[10px] font-black px-2 py-0.5 rounded-full mb-1 ${priceCall ? 'text-white' : k.badge}`} style={tint ? { background: tint } : undefined}>{n.label || k.fallback}{statusKey === 'INQUIRER' && priceCall ? ' · پرسشگر' : ''}</span>
-          <span className="block text-[13px] font-black text-[#3A241F] leading-5">{callTitle(n, savedContact, staffMatch)}</span>
-          {n.body && <span className="block text-[11px] text-[#8C6F66] leading-5 mt-0.5 line-clamp-2">{n.body}</span>}
+          <span className={`block ${T.t} font-black text-[#3A241F] leading-5`}>{callTitle(n, savedContact, staffMatch)}</span>
+          {n.body && <span className={`block ${T.b} text-[#8C6F66] leading-5 mt-0.5 line-clamp-2`}>{n.body}</span>}
         </span>
       </button>
 
-      ) : (
+      ) : isClassic ? (
       <button type="button" onClick={onOpen} className="w-full flex items-start gap-3.5 px-4 pt-4 pb-3.5 text-right cursor-pointer hover:bg-white/[0.04] transition-colors">
         <span className="relative w-[52px] h-[52px] rounded-[17px] flex items-center justify-center shrink-0 text-white shadow-[0_6px_14px_rgba(20,30,70,.22)]" style={{ background: `linear-gradient(145deg, color-mix(in srgb, ${hex} 78%, white), ${hex})` }}>
           <Icon className="w-6 h-6" />
@@ -183,7 +214,7 @@ const Card: React.FC<{ n: AppNotification; onOpen: () => void; onClose: () => vo
         </span>
       </button>
 
-      )}
+      ) : null}
 
       {isCall && cust && history && history.openDeals.length > 0 && (
         <button type="button" onClick={onOpen} className="w-full text-right px-3.5 py-2.5 bg-violet-100 border-t-2 border-violet-400 space-y-1.5 cursor-pointer hover:bg-violet-200/70" data-call-open-deals>
@@ -283,7 +314,7 @@ const Card: React.FC<{ n: AppNotification; onOpen: () => void; onClose: () => vo
         type="button"
         onClick={onClose}
         title="بستن"
-        className="absolute top-2 left-2 p-1 rounded-lg text-[#8C6F66] hover:bg-[#EBDBCE]/60 cursor-pointer"
+        className="absolute top-2 left-2 p-1 rounded-lg text-[#8C6F66] hover:bg-[#EBDBCE]/60 cursor-pointer z-10"
       >
         <X className="w-3.5 h-3.5" />
       </button>
@@ -309,7 +340,7 @@ const Card: React.FC<{ n: AppNotification; onOpen: () => void; onClose: () => vo
       )}
 
       {!noLimit && <span
-        className={`absolute bottom-0 right-0 w-full origin-right ${mobile ? 'h-[3px]' : `h-1 ${k.bar}`}`}
+        className={`absolute bottom-0 right-0 w-full origin-right ${mobile ? 'h-[3px]' : look.style === 'bar' ? 'h-[3px]' : `h-1 ${k.bar}`}`}
         style={{ animation: `np-bar ${total.current}ms linear both`, animationPlayState: paused ? 'paused' : 'running', ...(mobile ? { background: hex } : {}) }}
       />}
     </div>
@@ -320,6 +351,8 @@ const Card: React.FC<{ n: AppNotification; onOpen: () => void; onClose: () => vo
 /** Pop-up cards that slide up from the corner of the screen when a notification arrives. */
 export const NotificationPopups: React.FC = () => {
   const { popups: all, dismissPopup, openNotification } = useAppContext();
+  const look = useNotifyLook();
+  const sizeOf = (n: AppNotification) => sizeFor(look, importanceOf(n, false));
   // one at a time (the top-most of the pile first, its countdown runs, then the next one comes) unless an admin switched it off
   const queue = getNotifyConfig()?.popupQueue !== false;
   // After one is opened the next waits (its countdown does not start) until the page that was opened is closed: the window that came up is gone
@@ -348,14 +381,14 @@ export const NotificationPopups: React.FC = () => {
         @keyframes np-in { from { transform: translateY(130%) scale(.96); opacity: 0 } to { transform: none; opacity: 1 } }
         @keyframes np-bar { from { transform: scaleX(1) } to { transform: scaleX(0) } }
       `}</style>
-      <div ref={host} data-keep-anim className="fixed z-[2147483000] bottom-24 inset-x-3 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[380px] flex flex-col-reverse gap-2.5 pointer-events-none">
+      <div ref={host} data-keep-anim className="fixed z-[2147483000] bottom-24 inset-x-3 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[460px] flex flex-col-reverse items-end gap-2.5 pointer-events-none">
         {hold && queue && (
           <button type="button" onClick={() => setHold(false)} className="pointer-events-auto self-end px-3.5 py-2 rounded-full bg-[#3A241F] text-white text-[11px] font-black shadow-lg cursor-pointer" data-popup-hold>
             {toPersianDigits(all.length)} اعلان در انتظار است — نمایش بعدی
           </button>
         )}
         {popups.map((n) => (
-          <div key={n.id} className="pointer-events-auto">
+          <div key={n.id} className="pointer-events-auto w-full" style={{ maxWidth: SIZE_PX[sizeOf(n)] }}>
             <Card
               n={n}
               onOpen={() => {

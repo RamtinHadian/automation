@@ -376,6 +376,8 @@ export interface NotifySettings {
   popupFixed?: boolean;
   /** an incoming-call pop-up stays until the call ends but at most this many seconds (0 = until the call ends, no limit; default 120) */
   callPopupSeconds?: number;
+  /** the default look of the pop-ups for everybody: the style («classic», «glass», «bar») and the size («auto» by importance, «sm», «md», «lg»); a person's own choice wins */
+  look?: { style?: 'classic' | 'glass' | 'bar'; size?: 'auto' | 'sm' | 'md' | 'lg' };
   quiet?: { enabled: boolean; from: string; to: string };
   kinds?: Partial<Record<'file' | 'letter' | 'task' | 'alert' | 'call' | 'chat', NotifyRule>>;
   events?: Record<string, NotifyRule>;
