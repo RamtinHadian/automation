@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { CLOCK_COUNT, ClockFace, designName } from './AnalogClock';
+import { useDemoInfo } from './DemoBanner';
 import { toPersianDigits } from '../../lib/jalali';
 
 type Pref = { enabled: boolean; design: number };
@@ -27,7 +28,9 @@ export const useClockPref = (): Pref => {
     return () => window.removeEventListener(EVENT, on);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id]);
-  return own ?? settings.analogClock ?? { enabled: false, design: 0 };
+  // the public demo shows the clock from the start (a person who turned it off keeps it off; the choice is remembered)
+  const demo = useDemoInfo();
+  return own ?? settings.analogClock ?? { enabled: !!demo, design: 0 };
 };
 
 const save = (uid: string, p: Pref) => {
