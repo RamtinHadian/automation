@@ -2417,7 +2417,7 @@ export default function UserPanel() {
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setMenuTone(t.id)}
+                    onClick={() => { setMenuTone(t.id); setShowThemeModal(false); }}
                     aria-pressed={menuTone === t.id}
                     className={`rounded-2xl border p-2 flex flex-col items-center gap-1.5 cursor-pointer transition-all ${menuTone === t.id ? 'border-[#6E1B1B] ring-2 ring-[#6E1B1B]/20 bg-white' : 'border-[#EBDBCE] bg-white hover:border-[#C98B6A]'}`}
                   >
@@ -2498,7 +2498,7 @@ export default function UserPanel() {
                 {on && <span className="text-[11px] font-black whitespace-nowrap">{label}</span>}
                 {on && id === 'crm' && <span className="text-[10px] font-bold text-[#8C6F66]" data-customer-count>{toPersianDigits(customers.filter((c) => !c.contactType).length)}</span>}
                 {badge > 0 && (
-                  <span className="absolute -top-0.5 -left-0.5 bg-rose-500 text-white text-[9px] font-black min-w-[16px] h-4 leading-4 text-center px-1 rounded-full border-2 border-[var(--theme-dark-bg,#3A241F)]">
+                  <span className="absolute -top-1.5 -left-1 bg-[#E60023] text-white text-[10px] font-extrabold min-w-[19px] h-[19px] leading-[19px] text-center px-[5px] rounded-full ring-[2.5px] ring-[var(--theme-dark-bg,#3A241F)] shadow-[0_3px_8px_rgba(230,0,35,0.5)] [animation:np-pop_380ms_cubic-bezier(.2,1.6,.4,1)_both]">
                     {toPersianDigits(badge > 99 ? '99+' : badge)}
                   </span>
                 )}

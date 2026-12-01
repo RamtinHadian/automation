@@ -35,20 +35,21 @@ export const SubTabs: React.FC<{ tabs: SubTab[]; value: string; onChange: (id: s
     }
   }, [value]);
   return (
-  <div ref={row} data-subtabs className={`flex flex-wrap max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden lg:flex-nowrap gap-1 bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl p-1 ${className}`}>
+  <div ref={row} data-subtabs className={`flex flex-wrap max-sm:flex-nowrap max-sm:overflow-hidden lg:flex-nowrap gap-1 bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl p-1 ${className}`}>
     {tabs.map(({ id, label, Icon, badge, count }) => (
       <button
         key={id}
         type="button"
         onClick={() => onChange(id)}
         title={label}
+        aria-label={label}
         aria-current={value === id ? 'true' : undefined}
-        className={`flex-1 max-sm:flex-none max-sm:px-4 basis-[45%] max-sm:basis-auto sm:basis-auto lg:basis-0 min-h-[44px] lg:min-h-0 min-w-0 whitespace-nowrap flex items-center justify-center gap-1 lg:gap-1.5 px-3 lg:px-2 xl:px-3 py-2 rounded-xl text-xs lg:text-[11.5px] xl:text-xs font-black transition-all cursor-pointer ${
+        className={`flex-1 ${Icon && value !== id ? 'max-sm:flex-none max-sm:px-3.5' : 'max-sm:flex-1 max-sm:px-2.5'} basis-[45%] max-sm:basis-auto sm:basis-auto lg:basis-0 min-h-[44px] lg:min-h-0 min-w-0 whitespace-nowrap flex items-center justify-center gap-1 lg:gap-1.5 px-3 lg:px-2 xl:px-3 py-2 rounded-xl text-xs lg:text-[11.5px] xl:text-xs font-black transition-all cursor-pointer ${
           value === id ? `bg-white ${ACTIVE[tone] || ACTIVE.violet} shadow-2xs` : 'text-[#8C6F66] hover:text-[#3A241F]'
         }`}
       >
         {Icon ? <Icon className="w-4 h-4 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 shrink-0" /> : null}
-        <span className="truncate">{label}</span>
+        <span className={`truncate ${Icon && value !== id ? 'max-sm:hidden' : ''}`}>{label}</span>
         {count !== undefined ? <span className="text-[10px] font-bold opacity-60 shrink-0" data-count>{count.toLocaleString('fa-IR')}</span> : null}
         {badge ? <span className="bg-rose-500 text-white text-[10px] rounded-full px-1.5">{badge.toLocaleString('fa-IR')}</span> : null}
       </button>

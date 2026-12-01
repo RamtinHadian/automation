@@ -843,3 +843,7 @@ input { text-overflow: ellipsis; }
 @media (max-width: 639px) {
   input::placeholder, textarea::placeholder { font-size: 0.78em; }
 }
+
+/* the little red counters on the phone menu pop in softly (like the badges of well-known apps) */
+@keyframes np-pop { from { transform: scale(0.2); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { [class*="np-pop"] { animation: none !important; } }
