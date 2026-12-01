@@ -1,29 +1,53 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Filter } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { canSeeSalesTotals, canSub } from '../../lib/permissions';
 import { toPersianDigits } from '../../lib/jalali';
-import { formatMoney, unitName } from '../../lib/money';
+import { toDisplay, unitName } from '../../lib/money';
 import { getToken } from '../../lib/api';
+import { compact } from '../admin/charts';
 import { FunnelModal } from '../crm/FunnelModal';
+import { FunnelDark, FunnelRow } from '../crm/FunnelDark';
 
-/** The open stages of a sale, in order (the same ones the funnel card of «مشتریان» shows). */
-const STAGES: { id: 'NEW' | 'CONTACTED' | 'PROPOSAL' | 'NEGOTIATION'; label: string; color: string }[] = [
-  { id: 'NEW', label: 'جدید', color: '#94A3B8' },
-  { id: 'CONTACTED', label: 'تماس گرفته شد', color: '#0EA5E9' },
-  { id: 'PROPOSAL', label: 'پیشنهاد ارسال شد', color: '#8B5CF6' },
-  { id: 'NEGOTIATION', label: 'مذاکره', color: '#F59E0B' },
+/** The five tiers of the sales funnel (the same ones, with the same colours, as the big funnel of the sales window). */
+const STAGES = [
+  { id: 'NEW', label: 'جدید', color: '#94a3b8' },
+  { id: 'CONTACTED', label: 'تماس گرفته شد', color: '#0ea5e9' },
+  { id: 'PROPOSAL', label: 'پیشنهاد ارسال شد', color: '#8b5cf6' },
+  { id: 'NEGOTIATION', label: 'مذاکره', color: '#f59e0b' },
+  { id: 'WON', label: 'فروش موفق', color: '#10b981' },
 ];
 
 const INTRO_KEY = 'hoormand_funnel_intro';
+const BIG_W = 1030; // the width the big funnel is drawn at (FunnelDark); it is scaled to the window
+const BIG_H = 802; // its height at that width (5 tiers of 150 and the padding)
 const reducedMotion = () => {
   try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 };
 
+/** The small cone of the dock: the five tiers, narrowing downwards like the big funnel, each with its number. */
+const MiniFunnel: React.FC<{ rows: FunnelRow[] }> = ({ rows }) => {
+  const W = 100, H = 64, n = rows.length, row = H / n, neck = 0.3;
+  const widthAt = (y: number) => W * (1 - (1 - neck) * (y / H));
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block" role="img" aria-label="قیف فروش">
+      {rows.map((r, i) => {
+        const y0 = i * row + 0.6, y1 = (i + 1) * row - 0.6;
+        const wt = widthAt(y0), wb = widthAt(y1), cx = W / 2;
+        return (
+          <g key={r.id}>
+            <path d={`M ${cx - wt / 2} ${y0} L ${cx + wt / 2} ${y0} L ${cx + wb / 2} ${y1} L ${cx - wb / 2} ${y1} Z`} fill={r.color} />
+            <text x={cx} y={(y0 + y1) / 2 + 3.2} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#fff">{toPersianDigits(r.count)}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
 /**
- * The sales funnel next to the clock at the top of the page. Right after a person signs in (once per sign-in) the funnel comes up big in the middle of the
- * page with a short animation, then shrinks and flies to its place beside the clock, where it stays: a click opens the big funnel with the charts.
+ * The sales funnel beside the logo at the top of the page. Right after a person signs in (once per sign-in) the big funnel comes up in the middle of the page
+ * with a short animation, then it shrinks and flies to its place at the top, where it stays as a small funnel: a click opens the big funnel with the charts.
  * It is shown only to those who may see the funnel; nothing else on the page is touched.
  */
 export const FunnelDock: React.FC<{ enabled: boolean }> = ({ enabled }) => {
@@ -32,38 +56,49 @@ export const FunnelDock: React.FC<{ enabled: boolean }> = ({ enabled }) => {
   const dockRef = useRef<HTMLButtonElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
+  const hintRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [grown, setGrown] = useState(false);
+  const [dockOn, setDockOn] = useState(false);
   // intro: the first time after a sign-in on a wide screen; otherwise the funnel is simply in its place
   const [phase, setPhase] = useState<'intro' | 'fly' | 'done'>(() => {
     try {
       const tail = (getToken() || '').slice(-10);
-      if (!enabled || !tail || window.innerWidth < 640 || reducedMotion() || sessionStorage.getItem(INTRO_KEY) === tail) return 'done';
+      if (!enabled || !tail || window.innerWidth < 900 || window.innerHeight < 500 || reducedMotion() || sessionStorage.getItem(INTRO_KEY) === tail) return 'done';
     } catch { return 'done'; }
     return 'intro';
   });
+  const [scale, setScale] = useState(() => Math.min(1, (window.innerWidth - 40) / BIG_W, (window.innerHeight - 90) / BIG_H));
 
-  const rows = STAGES.map((s) => {
-    const list = deals.filter((d) => d.stage === s.id);
-    return { ...s, count: list.length, total: list.reduce((a, d) => a + (d.amount || 0), 0) };
+  // the numbers are the ones of the big funnel in the sales window
+  const stageRows = STAGES.map((s) => {
+    const list = deals.filter((d) => d.stage === s.id && !d.mergedInto);
+    return { ...s, count: list.length, amount: list.reduce((x, d) => x + (d.amount || 0), 0) };
   });
-  const openCount = rows.reduce((a, r) => a + r.count, 0);
-  const openTotal = rows.reduce((a, r) => a + r.total, 0);
-  const max = Math.max(1, ...rows.map((r) => r.count));
+  const first = Math.max(1, stageRows.reduce((sum, r) => sum + r.count, 0));
+  const rows: FunnelRow[] = stageRows.map((st, i) => {
+    const reached = stageRows.slice(i).reduce((sum, r) => sum + r.count, 0);
+    return { id: st.id, label: st.label, count: st.count, amount: money ? compact(toDisplay(st.amount)) : '', reached, share: Math.round((reached / first) * 100), color: st.color };
+  });
+  const openCount = stageRows.slice(0, 4).reduce((a, r) => a + r.count, 0);
 
-  // the intro: the card comes up, the bars grow, and after a moment the card flies to the dock
+  useEffect(() => {
+    if (phase === 'done') { setDockOn(true); return; }
+    const on = () => setScale(Math.min(1, (window.innerWidth - 40) / BIG_W, (window.innerHeight - 90) / BIG_H));
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, [phase]);
+
+  // the intro: the funnel comes up, and after a moment it flies to the dock
   useEffect(() => {
     if (phase !== 'intro') return;
     try { sessionStorage.setItem(INTRO_KEY, (getToken() || '').slice(-10)); } catch { /* storage unavailable */ }
-    const card = cardRef.current;
-    const back = backdropRef.current;
-    card?.animate([{ transform: 'translateY(26px) scale(0.86)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 650, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.15)', fill: 'both' });
-    back?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, fill: 'both' });
-    const g = window.setTimeout(() => setGrown(true), 350);
-    const t = window.setTimeout(() => setPhase('fly'), 3000);
+    cardRef.current?.animate([{ transform: 'translateY(30px) scale(0.84)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.12)', fill: 'both' });
+    backdropRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, fill: 'both' });
+    hintRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 500, fill: 'both' });
+    const t = window.setTimeout(() => setPhase('fly'), 3800);
     const skip = (e: KeyboardEvent) => { if (e.key === 'Escape') setPhase('fly'); };
     window.addEventListener('keydown', skip);
-    return () => { window.clearTimeout(g); window.clearTimeout(t); window.removeEventListener('keydown', skip); };
+    return () => { window.clearTimeout(t); window.removeEventListener('keydown', skip); };
   }, [phase]);
 
   useEffect(() => {
@@ -73,19 +108,21 @@ export const FunnelDock: React.FC<{ enabled: boolean }> = ({ enabled }) => {
     if (!card || !dock) { setPhase('done'); return; }
     const c = card.getBoundingClientRect();
     const d = dock.getBoundingClientRect();
-    const scale = Math.min(d.width / c.width, d.height / c.height);
+    const s = Math.min(d.width / c.width, d.height / c.height);
     const dx = d.left + d.width / 2 - (c.left + c.width / 2);
     const dy = d.top + d.height / 2 - (c.top + c.height / 2);
     backdropRef.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 850, fill: 'forwards' });
+    hintRef.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
+    const showDock = window.setTimeout(() => setDockOn(true), 640);
     const a = card.animate(
-      [{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0.15 }],
-      { duration: 900, easing: 'cubic-bezier(0.65, 0, 0.3, 1)', fill: 'forwards' }
+      [{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) scale(${s})`, opacity: 0 }],
+      { duration: 950, easing: 'cubic-bezier(0.65, 0, 0.3, 1)', fill: 'forwards' }
     );
     a.onfinish = () => {
       setPhase('done');
       dockRef.current?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' });
     };
-    return () => a.cancel();
+    return () => { window.clearTimeout(showDock); a.cancel(); };
   }, [phase]);
 
   if (!enabled) return null;
@@ -102,50 +139,25 @@ export const FunnelDock: React.FC<{ enabled: boolean }> = ({ enabled }) => {
         ref={dockRef}
         type="button"
         onClick={() => setOpen(true)}
-        title="قیف فروش؛ برای دیدن نمای بزرگ و نمودارها بزنید"
+        title={`قیف فروش: ${toPersianDigits(openCount)} فرصت در جریان؛ برای دیدن نمای بزرگ و نمودارها بزنید`}
         aria-label="قیف فروش"
         data-funnel-dock
-        style={{ opacity: phase === 'done' ? 1 : 0, transition: 'opacity 250ms' }}
-        className="max-sm:hidden shrink-0 w-[132px] rounded-2xl border border-[#EBDBCE] bg-white px-3 py-2 text-right cursor-pointer hover:border-violet-300 hover:shadow-md active:scale-[0.98] transition-shadow"
+        style={{ opacity: dockOn ? 1 : 0, transition: 'opacity 320ms' }}
+        className="max-sm:hidden shrink-0 w-[104px] rounded-2xl border border-[#EBDBCE] bg-white px-2 pt-1.5 pb-1 text-center cursor-pointer hover:border-violet-300 hover:shadow-md active:scale-[0.98] transition-shadow"
       >
-        <span className="flex items-center justify-between gap-1">
-          <span className="flex items-center gap-1 text-[11px] font-black text-[#3A241F]"><Filter className="w-3 h-3 text-violet-600" />قیف فروش</span>
-          <span className="text-[11px] font-black text-violet-700">{toPersianDigits(openCount)}</span>
-        </span>
-        <span className="mt-1.5 flex flex-col items-center gap-[3px]">
-          {rows.map((r) => (
-            <span key={r.id} className="block h-[5px] rounded-full" style={{ width: `${Math.max(14, (r.count / max) * 100)}%`, background: r.color }} />
-          ))}
-        </span>
+        <MiniFunnel rows={rows} />
+        <span className="block text-[10px] font-black text-[#3A241F] leading-4">قیف فروش</span>
       </button>
 
       {phase !== 'done' && createPortal(
-        <div className="fixed inset-0 z-[2147483000] flex items-center justify-center p-4" onClick={() => setPhase('fly')} data-funnel-intro>
-          <div ref={backdropRef} className="absolute inset-0 bg-[#1b0f0c]/45 backdrop-blur-[3px]" style={{ opacity: 0 }} />
-          <div ref={cardRef} dir="rtl" className="relative w-full max-w-sm rounded-[28px] bg-white border border-[#EBDBCE] shadow-2xl p-5 text-right" style={{ opacity: 0 }}>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-black text-[#3A241F]"><Filter className="w-4 h-4 text-violet-600" />قیف فروش شما</div>
-              <span className="text-[11px] font-black text-violet-700 bg-violet-50 rounded-lg px-2 py-1">{toPersianDigits(openCount)} فرصت در جریان</span>
+        <div className="fixed inset-0 z-[2147483000] flex flex-col items-center justify-center gap-3 p-3" onClick={() => setPhase('fly')} data-funnel-intro>
+          <div ref={backdropRef} className="absolute inset-0 bg-[#1b0f0c]/50 backdrop-blur-[3px]" style={{ opacity: 0 }} />
+          <div ref={cardRef} className="relative rounded-3xl overflow-hidden shadow-2xl" style={{ width: BIG_W * scale, height: BIG_H * scale, opacity: 0 }}>
+            <div style={{ width: BIG_W, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+              <FunnelDark rows={rows} unit={unitName()} showMoney={money} />
             </div>
-            {money && openTotal > 0 && <div className="mt-1 text-[11px] font-bold text-[#8C6F66]">جمع مبلغ فرصت‌ها: {formatMoney(openTotal)} {unitName()}</div>}
-            <div className="mt-4 flex flex-col items-center gap-2.5">
-              {rows.map((r, i) => (
-                <div key={r.id} className="w-full">
-                  <div className="flex items-center justify-between text-[11px] font-black text-[#3A241F] mb-1">
-                    <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: r.color }} />{r.label}</span>
-                    <span>{toPersianDigits(r.count)}</span>
-                  </div>
-                  <div className="mx-auto h-3 rounded-full bg-[#FAF5F1] overflow-hidden" style={{ width: `${100 - i * 9}%` }}>
-                    <div
-                      className="h-full rounded-full"
-                      style={{ width: grown ? `${Math.max(6, (r.count / max) * 100)}%` : '0%', background: r.color, transition: `width 700ms cubic-bezier(0.2, 0.8, 0.2, 1) ${i * 140}ms` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="mt-4 text-center text-[10px] font-bold text-[#8C6F66]">برای بستن هر جا بزنید؛ این قیف کنار ساعت می‌ماند.</div>
           </div>
+          <div ref={hintRef} className="relative text-[11px] font-black text-white/90" style={{ opacity: 0 }}>برای بستن هر جا بزنید؛ این قیف کنار لوگو می‌ماند.</div>
         </div>,
         document.body
       )}
