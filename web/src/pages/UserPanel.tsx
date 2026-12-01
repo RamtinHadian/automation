@@ -10,7 +10,7 @@ import { ManagementReports } from '../components/admin/ManagementReports';
 import { VersionBadge } from '../components/common/VersionBadge';
 import { HoormandWord } from '../components/common/HoormandWord';
 import { AnalogClock } from '../components/common/AnalogClock';
-import { FunnelDock } from '../components/common/FunnelDock';
+import { FunnelDock, useFunnelPref } from '../components/common/FunnelDock';
 import { ClockPref, useClockPref } from '../components/common/ClockPref';
 import { ChatView } from '../components/chat/ChatView';
 import { AgentLetter } from '../components/letters/AgentLetter';
@@ -203,6 +203,7 @@ export default function UserPanel() {
   const [mainMenuTab, setMainMenuTab] = useState<'files' | 'letters' | 'tasks' | 'crm' | 'stats' | 'warranty' | 'support' | 'warehouse' | 'sepidar' | 'calls'>('files');
 
   const [showThemeModal, setShowThemeModal] = useState(false);
+  const [funnelPref] = useFunnelPref();
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -936,7 +937,7 @@ export default function UserPanel() {
         <header className="px-4 sm:px-8 py-3.5 sm:py-4 max-sm:pt-[calc(1.25rem+env(safe-area-inset-top,0px))] bg-[#FAF5F1] border-b border-[#EBDBCE] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-3">
 {clockPref.enabled && <div className="max-sm:hidden"><AnalogClock design={clockPref.design ?? 0} size={62} /></div>}
-            <FunnelDock enabled={canAccessCrmMenu && canSub(currentUser, 'crm.funnel')} />
+            {funnelPref.place === 'logo' && <FunnelDock enabled={canAccessCrmMenu && canSub(currentUser, 'crm.funnel')} place="logo" />}
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="leading-none">
@@ -965,6 +966,7 @@ export default function UserPanel() {
 
           {/* Right actions */}
           <div className="flex flex-nowrap sm:flex-wrap items-center gap-2 sm:justify-end sm:shrink-0 overflow-x-auto sm:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0">
+            {funnelPref.place === 'actions' && <FunnelDock enabled={canAccessCrmMenu && canSub(currentUser, 'crm.funnel')} place="actions" />}
             <CallMenu />
             <CalculatorButton className="flex items-center justify-center w-9 h-9 rounded-2xl bg-white border border-[#EBDBCE] text-[#3A241F] hover:bg-orange-50 transition-all cursor-pointer" />
             <NotificationBell onOpenNotification={openNotification} />

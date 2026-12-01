@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Check, Filter, MoreVertical } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useAppContext } from '../../context/AppContext';
 import { canSeeSalesTotals, canSub } from '../../lib/permissions';
@@ -19,6 +20,30 @@ const STAGES = [
 ];
 
 const INTRO_KEY = 'hoormand_funnel_intro';
+
+/** What the person chose for the funnel (kept in this browser): where it sits at the top, and whether the big funnel comes up after signing in. */
+export type FunnelPref = { place: 'logo' | 'actions'; intro: boolean };
+const PREF_KEY = 'hoormand_funnel_pref';
+const readPref = (): FunnelPref => {
+  try {
+    const v = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
+    return { place: v.place === 'actions' ? 'actions' : 'logo', intro: v.intro !== false };
+  } catch { return { place: 'logo', intro: true }; }
+};
+export const useFunnelPref = (): [FunnelPref, (n: Partial<FunnelPref>) => void] => {
+  const [p, setP] = useState<FunnelPref>(readPref);
+  useEffect(() => {
+    const on = () => setP(readPref());
+    window.addEventListener('funnel-pref', on);
+    window.addEventListener('storage', on);
+    return () => { window.removeEventListener('funnel-pref', on); window.removeEventListener('storage', on); };
+  }, []);
+  const set = (n: Partial<FunnelPref>) => {
+    try { localStorage.setItem(PREF_KEY, JSON.stringify({ ...readPref(), ...n })); } catch { /* storage unavailable */ }
+    window.dispatchEvent(new Event('funnel-pref'));
+  };
+  return [p, set];
+};
 const BIG_W = 1030; // the width the big funnel is drawn at (FunnelDark); it is scaled to the window
 const BIG_H = 802; // its height at that width (5 tiers of 150 and the padding)
 const reducedMotion = () => {
@@ -50,10 +75,12 @@ const MiniFunnel: React.FC<{ rows: FunnelRow[] }> = ({ rows }) => {
  * with a short animation, then it shrinks and flies to its place at the top, where it stays as a small funnel: a click opens the big funnel with the charts.
  * It is shown only to those who may see the funnel; nothing else on the page is touched.
  */
-export const FunnelDock: React.FC<{ enabled: boolean }> = ({ enabled }) => {
+export const FunnelDock: React.FC<{ enabled: boolean; place?: 'logo' | 'actions' }> = ({ enabled, place = 'logo' }) => {
   const { customers, deals, activities, currentUser } = useAppContext();
   const money = canSeeSalesTotals(currentUser);
-  const dockRef = useRef<HTMLButtonElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const [pref, setPref] = useFunnelPref();
+  const [menu, setMenu] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
@@ -63,7 +90,7 @@ export const FunnelDock: React.FC<{ enabled: boolean }> = ({ enabled }) => {
   const [phase, setPhase] = useState<'intro' | 'fly' | 'done'>(() => {
     try {
       const tail = (getToken() || '').slice(-10);
-      if (!enabled || !tail || window.innerWidth < 900 || window.innerHeight < 500 || reducedMotion() || sessionStorage.getItem(INTRO_KEY) === tail) return 'done';
+      if (!enabled || !tail || window.innerWidth < 900 || window.innerHeight < 500 || reducedMotion() || !readPref().intro || sessionStorage.getItem(INTRO_KEY) === tail) return 'done';
     } catch { return 'done'; }
     return 'intro';
   });
@@ -125,6 +152,15 @@ export const FunnelDock: React.FC<{ enabled: boolean }> = ({ enabled }) => {
     return () => { window.clearTimeout(showDock); a.cancel(); };
   }, [phase]);
 
+  useEffect(() => {
+    if (!menu) return;
+    const off = (e: MouseEvent) => { if (!dockRef.current?.contains(e.target as Node)) setMenu(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
+    document.addEventListener('mousedown', off);
+    window.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', off); window.removeEventListener('keydown', esc); };
+  }, [menu]);
+
   if (!enabled) return null;
 
   const openCustomer = (id: string) => {
@@ -135,24 +171,70 @@ export const FunnelDock: React.FC<{ enabled: boolean }> = ({ enabled }) => {
 
   return (
     <>
-      <button
+      <div
         ref={dockRef}
-        type="button"
-        onClick={() => setOpen(true)}
-        title={`قیف فروش: ${toPersianDigits(openCount)} فرصت در جریان؛ برای دیدن نمای بزرگ و نمودارها بزنید`}
-        aria-label="قیف فروش"
-        data-funnel-dock
+        className="max-sm:hidden shrink-0 relative"
         style={{ opacity: dockOn ? 1 : 0, transition: 'opacity 320ms' }}
-        className="max-sm:hidden shrink-0 w-[104px] rounded-2xl border border-[#EBDBCE] bg-white px-2 pt-1.5 pb-1 text-center cursor-pointer hover:border-violet-300 hover:shadow-md active:scale-[0.98] transition-shadow"
+        data-funnel-dock
       >
-        <MiniFunnel rows={rows} />
-        <span className="block text-[10px] font-black text-[#3A241F] leading-4">قیف فروش</span>
-      </button>
+        {place === 'logo' ? (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            title={`قیف فروش: ${toPersianDigits(openCount)} فرصت در جریان؛ برای دیدن نمای بزرگ و نمودارها بزنید`}
+            aria-label="قیف فروش"
+            className="block w-[104px] rounded-2xl border border-[#EBDBCE] bg-white px-2 pt-1.5 pb-1 text-center cursor-pointer hover:border-violet-300 hover:shadow-md active:scale-[0.98] transition-shadow"
+          >
+            <MiniFunnel rows={rows} />
+            <span className="block text-[10px] font-black text-[#3A241F] leading-4">قیف فروش</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            title={`قیف فروش: ${toPersianDigits(openCount)} فرصت در جریان؛ برای دیدن نمای بزرگ و نمودارها بزنید`}
+            aria-label="قیف فروش"
+            className="flex items-center gap-1.5 p-2 sm:p-2.5 bg-[#FAF5F1] hover:bg-[#F6D9CD] text-[#6E1B1B] border border-[#EBDBCE] rounded-2xl shadow-2xs cursor-pointer text-xs font-bold"
+          >
+            <Filter className="w-4 h-4" />
+            <span className="hidden sm:inline">قیف فروش</span>
+            <span className="text-[10px] font-black bg-white rounded-full px-1.5 py-0.5 border border-[#EBDBCE]">{toPersianDigits(openCount)}</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setMenu((v) => !v); }}
+          title="جای قیف و تنظیمات آن"
+          aria-label="تنظیمات قیف"
+          aria-expanded={menu}
+          data-funnel-pref
+          className={`absolute ${place === 'logo' ? 'top-0.5 left-0.5' : '-top-1 -left-1'} w-5 h-5 rounded-full bg-white/90 border border-[#EBDBCE] text-[#8C6F66] hover:text-[#6E1B1B] flex items-center justify-center cursor-pointer`}
+        >
+          <MoreVertical className="w-3 h-3" />
+        </button>
+        {menu && (
+          <div role="menu" dir="rtl" className={`absolute z-[60] top-full mt-2 w-60 rounded-2xl border border-[#EBDBCE] bg-white shadow-xl p-2 text-right ${place === 'logo' ? 'right-0' : 'left-0'}`} data-funnel-menu>
+            <div className="px-2 pt-1 pb-1.5 text-[10px] font-black text-[#8C6F66]">جای قیف در بالای صفحه</div>
+            {([['logo', 'کنار لوگو (قیف کوچک)'], ['actions', 'کنار دکمه‌های بالا (فشرده)']] as const).map(([id, label]) => (
+              <button key={id} type="button" role="menuitemradio" aria-checked={pref.place === id} onClick={() => { setPref({ place: id }); setMenu(false); }} className="w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-[12px] font-black text-[#3A241F] hover:bg-[#FAF5F1] cursor-pointer">
+                <span>{label}</span>
+                {pref.place === id && <Check className="w-4 h-4 text-violet-600" />}
+              </button>
+            ))}
+            <div className="my-1 border-t border-[#F3E8DF]" />
+            <button type="button" role="menuitemcheckbox" aria-checked={pref.intro} onClick={() => setPref({ intro: !pref.intro })} className="w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-[12px] font-black text-[#3A241F] hover:bg-[#FAF5F1] cursor-pointer">
+              <span>نمایش قیف بزرگ بعد از ورود</span>
+              <span className={`w-9 h-5 rounded-full p-0.5 transition-colors ${pref.intro ? 'bg-violet-600' : 'bg-[#D8C9BF]'}`}><span className={`block w-4 h-4 rounded-full bg-white transition-transform ${pref.intro ? '-translate-x-4' : ''}`} /></span>
+            </button>
+            <button type="button" role="menuitem" onClick={() => { setMenu(false); setOpen(true); }} className="w-full flex items-center rounded-xl px-2.5 py-2 text-[12px] font-black text-violet-700 hover:bg-violet-50 cursor-pointer">دیدن نمای بزرگ و نمودارها</button>
+          </div>
+        )}
+      </div>
 
       {phase !== 'done' && createPortal(
         <div className="fixed inset-0 z-[2147483000] flex flex-col items-center justify-center gap-3 p-3" onClick={() => setPhase('fly')} data-funnel-intro>
           <div ref={backdropRef} className="absolute inset-0 bg-[#1b0f0c]/50 backdrop-blur-[3px]" style={{ opacity: 0 }} />
-          <div ref={cardRef} className="relative rounded-3xl overflow-hidden shadow-2xl" style={{ width: BIG_W * scale, height: BIG_H * scale, opacity: 0 }}>
+          <div ref={cardRef} dir="ltr" className="relative rounded-3xl overflow-hidden shadow-2xl" style={{ width: BIG_W * scale, height: BIG_H * scale, opacity: 0 }}>
             <div style={{ width: BIG_W, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
               <FunnelDark rows={rows} unit={unitName()} showMoney={money} />
             </div>
