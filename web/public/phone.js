@@ -51,6 +51,24 @@
       });
   }
 
+  // the quick list: a button for each part of the app; it presses the same button of the phone's own bottom menu inside the frame
+  var SECTIONS = ['امور اداری', 'نامه‌ها', 'وظایف', 'مشتریان', 'سپیدار', 'انبار', 'گارانتی', 'پشتیبانی', 'تماس‌ها', 'گزارشات'];
+  var secBox = document.getElementById('sections');
+  SECTIONS.forEach(function (name) {
+    var b = document.createElement('button');
+    b.textContent = name;
+    b.onclick = function () {
+      try {
+        var d = frame.contentDocument;
+        var t = [].slice.call(d.querySelectorAll('nav button[aria-label]')).filter(function (x) { return x.getAttribute('aria-label') === name; })[0];
+        if (t) t.click();
+        var sc = d.querySelector('[data-shell-scroll]') || d.scrollingElement;
+        if (sc) sc.scrollTop = 0;
+      } catch (e) { /* the app is still loading */ }
+    };
+    secBox.appendChild(b);
+  });
+
   document.getElementById('restart').onclick = function () {
     try { localStorage.removeItem('app_token_v6'); } catch (e) { /* storage unavailable */ }
     load();
