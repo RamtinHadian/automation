@@ -35,7 +35,7 @@ export const SubTabs: React.FC<{ tabs: SubTab[]; value: string; onChange: (id: s
     }
   }, [value]);
   return (
-  <div ref={row} data-subtabs className={`flex flex-wrap max-sm:flex-nowrap max-sm:overflow-hidden lg:flex-nowrap gap-1 bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl p-1 ${className}`}>
+  <div ref={row} data-subtabs className={`flex flex-wrap max-sm:flex-nowrap max-sm:overflow-hidden max-sm:gap-2 max-sm:p-1.5 lg:flex-nowrap gap-1 bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl p-1 ${className}`}>
     {tabs.map(({ id, label, Icon, badge, count }) => (
       <button
         key={id}
