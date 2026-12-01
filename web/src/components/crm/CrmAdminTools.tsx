@@ -162,21 +162,21 @@ export const TransferModal: React.FC<{ staff: User[]; customers: Customer[]; dea
 export const TransferButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
   <button type="button" onClick={onClick} className="flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] sm:min-h-0 rounded-2xl bg-white border border-amber-200 text-amber-800 hover:bg-amber-50 text-xs font-black cursor-pointer" data-transfer-btn>
     <ArrowLeftRight className="w-4 h-4" />
-    انتقال مشتری‌ها
+    <span className="max-sm:sr-only">انتقال مشتری‌ها</span>
   </button>
 );
 
 export const MergeButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
   <button type="button" onClick={onClick} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black text-amber-800 bg-amber-50 border border-amber-200 hover:bg-amber-100 cursor-pointer" data-merge-btn>
     <GitMerge className="w-4 h-4" />
-    ادغام
+    <span className="max-sm:sr-only">ادغام</span>
   </button>
 );
 
 export const ShareButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
   <button type="button" onClick={onClick} className="flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] sm:min-h-0 rounded-2xl bg-white border border-violet-200 text-violet-700 hover:bg-violet-50 text-xs font-black cursor-pointer" data-share-agent-btn>
     <Eye className="w-4 h-4" />
-    نمایش مشتری به نماینده
+    <span className="max-sm:sr-only">نمایش مشتری به نماینده</span>
   </button>
 );
 

@@ -223,9 +223,9 @@ export const SupportView: React.FC = () => {
   };
 
   const tabBtn = ([id, text, Icon]: [Tab, string, React.ElementType]) => (
-    <button key={id} type="button" onClick={() => { setTab(id); setQ(''); }} className={`flex-1 basis-[45%] sm:basis-auto sm:flex-initial min-h-[44px] sm:min-h-0 whitespace-nowrap flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${tab === id ? 'bg-white text-teal-700 shadow-2xs' : 'text-[#8C6F66] hover:text-[#3A241F]'}`}>
-      <Icon className="w-4 h-4" />
-      {text}
+    <button key={id} type="button" onClick={() => { setTab(id); setQ(''); }} aria-label={text} title={text} className={`${tab === id ? 'max-sm:flex-[3.4] max-sm:px-1.5' : 'max-sm:flex-1 max-sm:px-0'} max-sm:min-w-0 flex-1 basis-[45%] max-sm:basis-0 sm:basis-auto sm:flex-initial min-h-[44px] sm:min-h-0 whitespace-nowrap flex items-center justify-center gap-1.5 sm:px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${tab === id ? 'bg-white text-teal-700 shadow-2xs' : 'text-[#8C6F66] hover:text-[#3A241F]'}`}>
+      <Icon className="w-4 h-4 shrink-0" />
+      <span className={tab === id ? 'max-sm:truncate' : 'max-sm:hidden'}>{text}</span>
       {id === 'tickets' && stats.open.length > 0 && <span className={`${stats.late.length ? 'bg-rose-500' : 'bg-amber-500'} text-white text-[10px] rounded-full px-1.5`}>{toPersianDigits(stats.open.length)}</span>}
     </button>
   );
@@ -257,7 +257,7 @@ export const SupportView: React.FC = () => {
         </div>
       </div>
 
-      <div data-subtabs className="flex flex-wrap sm:flex-nowrap gap-1 bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl p-1 sm:overflow-x-auto">{tabs.map(tabBtn)}</div>
+      <div data-subtabs className="flex max-sm:flex-nowrap max-sm:overflow-hidden flex-wrap sm:flex-nowrap gap-1 bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl p-1 sm:overflow-x-auto">{tabs.map(tabBtn)}</div>
 
       {failed && !loaded && <div className="py-16 text-center text-xs font-bold text-rose-600">دریافت اطلاعات پشتیبانی ممکن نشد؛ اتصال یا دسترسی را بررسی کنید.</div>}
       {!loaded && !failed && <div className="py-16 text-center text-xs font-bold text-gray-400">در حال بارگذاری…</div>}

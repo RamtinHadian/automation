@@ -124,7 +124,7 @@ export const ClubView: React.FC<{ customers: Customer[]; deals: Deal[]; isAdmin:
           {isAdmin && (
             <button type="button" onClick={() => setDraft({ ...cfg, tiers: cfg.tiers.map((t) => ({ ...t })) })} className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-[11px] font-black cursor-pointer">
               <Settings2 className="w-4 h-4" />
-              قوانین
+              <span className="max-sm:sr-only">قوانین</span>
             </button>
           )}
         </div>
@@ -312,7 +312,7 @@ export const ClubView: React.FC<{ customers: Customer[]; deals: Deal[]; isAdmin:
                   className="flex items-center gap-1 text-[11px] font-black text-violet-700 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  سطح تازه
+                  <span className="max-sm:sr-only">سطح تازه</span>
                 </button>
               </div>
               <p className="text-[10px] text-[#8C6F66] leading-5">تخفیف هر سطح فقط یک راهنما برای همکاران فروش است و خودکار روی پیش‌فاکتور نمی‌نشیند. تغییر قوانین، امتیاز همهٔ مشتری‌ها را از نو حساب می‌کند.</p>

@@ -75,7 +75,7 @@ export const VersionBadge: React.FC<{ className?: string; withDate?: boolean }> 
         نسخه {v.version === 'dev' ? 'آزمایشی' : toPersianDigits(v.version)}{withDate && v.date ? ` (${jalaliDate(v.date)})` : ''}
       </button>
       {!fresh && (
-        <button type="button" onClick={() => void checkNow()} disabled={upd === 'checking'} title="رفتن و گرفتن تازه‌ترین نسخهٔ برنامه" data-update-now className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#EBDBCE] bg-white text-[#6E1B1B] text-[10px] font-black cursor-pointer hover:bg-[#FAF5F1] disabled:opacity-70">
+        <button type="button" onClick={() => void checkNow()} disabled={upd === 'checking'} title="رفتن و گرفتن تازه‌ترین نسخهٔ برنامه" data-update-now className="max-sm:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#EBDBCE] bg-white text-[#6E1B1B] text-[10px] font-black cursor-pointer hover:bg-[#FAF5F1] disabled:opacity-70">
           <RefreshCw className={`w-3 h-3 ${upd === 'checking' ? 'animate-spin' : ''}`} />
           {upd === 'checking' ? 'در حال بررسی…' : upd === 'same' ? 'آخرین نسخه است ✓' : 'بروزرسانی'}
         </button>
@@ -83,7 +83,7 @@ export const VersionBadge: React.FC<{ className?: string; withDate?: boolean }> 
       {fresh && (
         <button type="button" onClick={() => void hardReload()} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black cursor-pointer animate-pulse">
           <RefreshCw className="w-3 h-3" />
-          نسخهٔ جدید آماده است؛ تازه‌سازی
+          <span className="max-sm:sr-only">نسخهٔ جدید آماده است؛ تازه‌سازی</span>
         </button>
       )}
       {open && <ChangelogModal currentVersion={v.version === 'dev' ? undefined : v.version} onClose={() => setOpen(false)} />}

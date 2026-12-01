@@ -254,7 +254,7 @@ export const TodayView: React.FC<{
         <div className="text-[11px] font-bold opacity-85 mt-1">{formatTaskDate(today)}</div>
         <button type="button" onClick={() => { setLayoutNote(''); setLayoutOpen(true); }} className="mt-3 flex items-center gap-1.5 bg-white/15 hover:bg-white/25 border border-white/25 rounded-xl px-3 py-1.5 text-[11px] font-black cursor-pointer" data-today-layout-toggle>
           <LayoutGrid className="w-3.5 h-3.5" />
-          چیدمان صفحه
+          <span className="max-sm:sr-only">چیدمان صفحه</span>
         </button>
         {myStat.target > 0 && (
           <div className="mt-3 rounded-2xl bg-white/15 border border-white/20 px-3.5 py-3" data-my-target>

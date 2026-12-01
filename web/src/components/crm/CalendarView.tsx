@@ -73,7 +73,7 @@ export const CalendarView: React.FC<{
           )}
           <button type="button" onClick={() => setAdding(true)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black cursor-pointer" data-add-appointment>
             <Plus className="w-4 h-4" />
-            قرار یا بازدید تازه
+            <span className="max-sm:sr-only">قرار یا بازدید تازه</span>
           </button>
         </div>
       </div>

@@ -1036,7 +1036,7 @@ const editing = useLetterBodyEditing(editorRef); // Persian digits while typing,
             )}
             {canSub(currentUser, 'ai.letters') && <button type="button" onClick={() => setAiOpen(true)} className="px-2.5 py-1.5 rounded-xl border border-violet-300 bg-violet-50 hover:bg-violet-100 text-[11px] font-black text-violet-800 cursor-pointer shrink-0 flex items-center gap-1" title="با هوش مصنوعی نامه را بنویس یا متن نیمه‌تمام را کامل کن" data-letter-ai-open>
               <Sparkles className="w-3.5 h-3.5" />
-              با هوش مصنوعی
+              <span className="max-sm:sr-only">با هوش مصنوعی</span>
             </button>}
           </div>
 

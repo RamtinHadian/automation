@@ -161,7 +161,7 @@ export const InvoiceBlock: React.FC<{ deal: Deal; customer?: Customer; onChanged
       <div className="flex flex-wrap gap-2">
         {!pending && <button type="button" onClick={() => openInvoicePdf(deal, customer, settings, currentUser.fullName)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] font-black bg-white border border-emerald-200 text-emerald-800 hover:bg-emerald-50 cursor-pointer" data-invoice-print>
           <Printer className="w-3.5 h-3.5" />
-          چاپ / PDF
+          <span className="max-sm:sr-only">چاپ / PDF</span>
         </button>}
         {!pending && !awaiting && !cancelled && (
           <span className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-white px-1.5 py-1" data-invoice-thermal>
@@ -171,7 +171,7 @@ export const InvoiceBlock: React.FC<{ deal: Deal; customer?: Customer; onChanged
             {thermal === 'custom' && <input type="number" min={30} max={200} value={thermalMm} onChange={(e) => setThermalMm(Number(e.target.value) || 80)} className="w-16 px-1.5 py-1 rounded-lg border border-emerald-200 text-[11px] font-black text-center" aria-label="عرض کاغذ به میلی‌متر" data-thermal-mm />}
             <button type="button" onClick={() => openInvoiceThermal(deal, customer, settings, currentUser.fullName, thermal, thermalMm)} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-black bg-emerald-600 text-white cursor-pointer" data-invoice-print-thermal>
               <Printer className="w-3.5 h-3.5" />
-              چاپ روی پرینتر لیبل‌زن
+              <span className="max-sm:sr-only">چاپ روی پرینتر لیبل‌زن</span>
             </button>
             {directPrintOn() ? <span className="text-[10px] font-black text-emerald-700 px-1" data-direct-print-on>چاپ مستقیم فعال</span> : <button type="button" onClick={() => { downloadDirectPrintInstaller(); showToast('فایل «Hoormand-Direct-Print-Setup.cmd» دانلود شد؛ روی کامپیوتر پرینتر اجرایش کنید، پرینتر را انتخاب کنید و از آیکون تازهٔ روی دسکتاپ استفاده کنید.'); }} className="text-[10px] font-black text-sky-700 underline cursor-pointer px-1" data-direct-print-install>نصب چاپ مستقیم</button>}
           </span>
@@ -192,7 +192,7 @@ export const InvoiceBlock: React.FC<{ deal: Deal; customer?: Customer; onChanged
           className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] font-black bg-white border border-sky-200 text-sky-800 hover:bg-sky-50 disabled:opacity-50 cursor-pointer"
         >
           <Image className="w-3.5 h-3.5" />
-          دریافت JPG
+          <span className="max-sm:sr-only">دریافت JPG</span>
         </button>}
         {!cancelled && allowed && !cancelling && (
           <button type="button" onClick={() => setCancelling(true)} className="px-3.5 py-2 rounded-xl text-[11px] font-black bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer" data-invoice-cancel>

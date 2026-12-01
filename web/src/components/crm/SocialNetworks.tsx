@@ -534,7 +534,7 @@ export const SocialStrip: React.FC<{ customer: Customer }> = ({ customer }) => {
           <span className="opacity-80 text-[10px] font-bold hidden sm:inline">برای پیام دادن روی هر کدام بزنید</span>
           <button type="button" onClick={(ev) => { ev.stopPropagation(); setSendOpen(true); }} className="flex items-center gap-1.5 bg-white text-violet-800 rounded-lg px-2.5 py-1 text-[11px] font-black hover:bg-violet-100 cursor-pointer" data-msg-open>
             <MessageSquareText className="w-3.5 h-3.5" />
-            ارسال پیام آماده
+            <span className="max-sm:sr-only">ارسال پیام آماده</span>
           </button>
         </span>
       </div>

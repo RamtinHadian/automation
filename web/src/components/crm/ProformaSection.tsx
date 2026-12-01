@@ -127,7 +127,7 @@ export const ProformaSection: React.FC<{
           className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] font-black bg-white border border-violet-200 text-violet-800 hover:bg-violet-50 disabled:opacity-50 cursor-pointer"
         >
           <Printer className="w-3.5 h-3.5" />
-          چاپ / PDF
+          <span className="max-sm:sr-only">چاپ / PDF</span>
         </button>
         <button
           type="button"
@@ -159,7 +159,7 @@ export const ProformaSection: React.FC<{
           data-delivery-minutes
         >
           <ScrollText className="w-3.5 h-3.5" />
-          صورتجلسه تحویل
+          <span className="max-sm:sr-only">صورتجلسه تحویل</span>
         </button>
         {deliveryOpen && <DeliveryMinutesDialog deal={deal} customer={customer} issuerName={issuerOf(deal, settings).name || issuerOf(deal, settings).label || currentUser.fullName} onClose={() => setDeliveryOpen(false)} />}
         {issuers.length > 1 && (

@@ -676,7 +676,7 @@ export const CrmView: React.FC = () => {
               data-hidden-call
             >
               <PhoneCall className="w-3.5 h-3.5" />
-              تماس
+              <span className="max-sm:sr-only">تماس</span>
             </button>
           )}
           {c.phones[0] && canCall && (
@@ -822,7 +822,7 @@ export const CrmView: React.FC = () => {
           <h2 className="font-black text-lg text-[#3A241F]">مشتریان و فروش</h2>
           <p className="text-xs text-[#8C6F66] mt-0.5">مشتری‌ها، فرصت‌های فروش و پیگیری‌ها؛ همه در یک‌جا.</p>
         </div>
-        <div className="grid grid-cols-2 sm:flex gap-2 max-sm:[&>*:nth-last-child(2):nth-child(odd)]:col-span-2">
+        <div className="grid grid-cols-4 sm:flex gap-2" data-icon-actions>
           {isAdmin && <TransferButton onClick={() => setTransferOpen(true)} />}
           {(isAdmin || currentUser.canSignOfficialLetters) && staffList.some((u) => u.isAgent && u.isActive) && <ShareButton onClick={() => setShareOpen(true)} />}
           {canSub(currentUser, 'crm.phonebook') && <button
@@ -831,7 +831,7 @@ export const CrmView: React.FC = () => {
             data-phonebook-btn
           >
             <BookUser className="w-4 h-4" />
-            دفتر تلفن
+            <span className="max-sm:sr-only">دفتر تلفن</span>
           </button>}
           {isAdmin && <button
             onClick={() => setKindFix(true)}
@@ -839,28 +839,28 @@ export const CrmView: React.FC = () => {
             data-kind-fix-btn
           >
             <Tags className="w-4 h-4" />
-            اصلاح نوع مشتریان
+            <span className="max-sm:sr-only">اصلاح نوع مشتریان</span>
           </button>}
           {canSub(currentUser, 'crm.import') && <button
             onClick={() => setImporting(true)}
             className="flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] sm:min-h-0 rounded-2xl bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-xs font-black cursor-pointer"
           >
             <FileSpreadsheet className="w-4 h-4" />
-            ورود از اکسل
+            <span className="max-sm:sr-only">ورود از اکسل</span>
           </button>}
           <button
             onClick={() => setEditingDeal({ deal: newDeal(), isNew: true })}
             className="flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] sm:min-h-0 rounded-2xl bg-white border border-violet-200 text-violet-700 hover:bg-violet-50 text-xs font-black cursor-pointer"
           >
             <Briefcase className="w-4 h-4" />
-            فرصت جدید
+            <span className="max-sm:sr-only">فرصت جدید</span>
           </button>
           {proformaOn && canSub(currentUser, 'crm.proforma') && <button
             onClick={() => setQuickProforma(true)}
             className="sm:col-span-1 flex items-center justify-center gap-2 px-2 py-2.5 min-h-[44px] sm:min-h-0 rounded-2xl bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-xs font-black cursor-pointer"
           >
             <FileText className="w-4 h-4" />
-            صدور پیش‌فاکتور
+            <span className="max-sm:sr-only">صدور پیش‌فاکتور</span>
           </button>}
           {canSub(currentUser, 'crm.invoice') && <button
             onClick={() => setStandaloneInvoice(true)}
@@ -868,32 +868,32 @@ export const CrmView: React.FC = () => {
             data-standalone-invoice-open
           >
             <Receipt className="w-4 h-4" />
-            صدور فاکتور
+            <span className="max-sm:sr-only">صدور فاکتور</span>
           </button>}
           <button
             onClick={() => setEditingCustomer(newCustomer())}
-            className="order-first sm:order-none col-span-2 sm:col-span-1 flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] sm:min-h-0 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-md shadow-violet-600/25 transition-all active:scale-95 cursor-pointer"
+            className="order-first sm:order-none sm:col-span-1 flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] sm:min-h-0 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-md shadow-violet-600/25 transition-all active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            مشتری جدید
+            <span className="max-sm:sr-only">مشتری جدید</span>
           </button>
         </div>
       </div>
 
-      <div data-subtabs className="flex flex-nowrap overflow-x-auto gap-0.5 bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl p-1">
+      <div data-subtabs className="flex flex-nowrap max-sm:overflow-hidden overflow-x-auto gap-0.5 bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl p-1">
         {tabs.map(([id, text, Icon]) => (
           <button
             key={id}
             type="button"
             onClick={() => setTab(id)}
             title={text}
-            className={`shrink-0 grow min-h-[44px] lg:min-h-0 whitespace-nowrap flex items-center justify-center gap-1 px-2 lg:px-1.5 xl:px-2.5 py-2 rounded-xl text-[11.5px] xl:text-xs font-black transition-all cursor-pointer ${
+            className={`sm:shrink-0 ${tab === id ? 'max-sm:flex-[3.4]' : 'max-sm:flex-1'} max-sm:min-w-0 max-sm:px-0 grow min-h-[44px] lg:min-h-0 whitespace-nowrap flex items-center justify-center gap-1 px-2 lg:px-1.5 xl:px-2.5 py-2 rounded-xl text-[11.5px] xl:text-xs font-black transition-all cursor-pointer ${
               tab === id ? 'bg-white text-violet-700 shadow-2xs' : 'text-[#8C6F66] hover:text-[#3A241F]'
             }`}
           >
             <Icon className="w-4 h-4 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 shrink-0" />
-            <span>{({ 'فرصت‌های فروش': 'فرصت‌ها', 'باشگاه مشتریان': 'باشگاه', 'پیامک گروهی': 'پیامک', 'پیش‌فاکتورهای ارسالی': 'برای امضا' } as Record<string, string>)[text] || text}</span>
-            {id === 'customers' && <span className="text-[10px] font-bold opacity-60 tabular-nums" data-customer-count>{toPersianDigits(customers.length)}</span>}
+            <span className={tab === id ? 'max-sm:truncate' : 'max-sm:hidden'}>{({ 'فرصت‌های فروش': 'فرصت‌ها', 'باشگاه مشتریان': 'باشگاه', 'پیامک گروهی': 'پیامک', 'پیش‌فاکتورهای ارسالی': 'برای امضا' } as Record<string, string>)[text] || text}</span>
+            {id === 'customers' && <span className="max-sm:hidden text-[10px] font-bold opacity-60 tabular-nums" data-customer-count>{toPersianDigits(customers.length)}</span>}
             {id === 'proformas' && pendingProformas.length > 0 && <span className="bg-amber-500 text-white text-[10px] rounded-full px-1.5">{toPersianDigits(pendingProformas.length)}</span>}
             {id === 'followups' && overdueFollowups.length > 0 && <span className="bg-rose-500 text-white text-[10px] rounded-full px-1.5">{toPersianDigits(overdueFollowups.length)}</span>}
           </button>
@@ -1814,7 +1814,7 @@ export const DealForm: React.FC<{
               {canDelete && (
                 <button type="button" onClick={onDelete} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black text-rose-600 hover:bg-rose-50 cursor-pointer">
                   <Trash2 className="w-4 h-4" />
-                  حذف
+                  <span className="max-sm:sr-only">حذف</span>
                 </button>
               )}
             </div>
@@ -2279,7 +2279,7 @@ const CustomerDetail: React.FC<{
         <>
           <button type="button" onClick={() => setReportOpen(true)} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 cursor-pointer">
             <BarChart3 className="w-4 h-4" />
-            گزارش مشتری
+            <span className="max-sm:sr-only">گزارش مشتری</span>
           </button>
           {onMerge && <MergeButton onClick={onMerge} />}
           <button type="button" onClick={onEdit} className="px-4 py-2 rounded-xl text-xs font-black text-violet-700 bg-violet-50 border border-violet-200 hover:bg-violet-100 cursor-pointer">ویرایش مشتری</button>
@@ -2293,7 +2293,7 @@ const CustomerDetail: React.FC<{
             <h4 className="font-black text-xs text-violet-900">فرصت فروش باز این مشتری</h4>
             <button type="button" onClick={onNewDeal} className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-black text-white bg-violet-600 hover:bg-violet-700 cursor-pointer" data-open-deals-new>
               <Plus className="w-3.5 h-3.5" />
-              ایجاد فرصت
+              <span className="max-sm:sr-only">ایجاد فرصت</span>
             </button>
           </div>
           {!deals.some((d) => d.stage !== 'WON' && d.stage !== 'LOST') && (
@@ -2414,13 +2414,13 @@ const CustomerDetail: React.FC<{
                       {canCall && c.faxNumber !== p && (
                         <button type="button" onClick={() => onCall(p, c.name)} className="flex items-center gap-1 text-[11px] font-black text-emerald-700 hover:underline cursor-pointer">
                           <PhoneCall className="w-3.5 h-3.5" />
-                          تماس
+                          <span className="max-sm:sr-only">تماس</span>
                         </button>
                       )}
                       {smsOn && title === 'موبایل‌ها' && (
                         <button type="button" onClick={() => setSmsOpen(true)} className="flex items-center gap-1 text-[11px] font-black text-sky-700 hover:underline cursor-pointer">
                           <MessageSquare className="w-3.5 h-3.5" />
-                          پیامک
+                          <span className="max-sm:sr-only">پیامک</span>
                         </button>
                       )}
                     </span>
@@ -2580,7 +2580,7 @@ const CustomerDetail: React.FC<{
           )}
           {type !== 'QUOTE' && <button type="button" onClick={add} disabled={!text.trim()} className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-black cursor-pointer">
             <MessageSquare className="w-4 h-4" />
-            ثبت در سابقه
+            <span className="max-sm:sr-only">ثبت در سابقه</span>
           </button>}
         </div>
 
@@ -2635,7 +2635,7 @@ const CustomerDetail: React.FC<{
         {c.sepidarInfo && SEPIDAR_FIELDS.some((f) => c.sepidarInfo?.[f.id]) && (
           <button type="button" onClick={() => setPanel('sepidar')} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black text-rose-800 bg-rose-50 border border-rose-200 hover:bg-rose-100 cursor-pointer" data-extra-sepidar>
             <Landmark className="w-4 h-4" />
-            اطلاعات سپیدار
+            <span className="max-sm:sr-only">اطلاعات سپیدار</span>
           </button>
         )}
         {warr !== null && (

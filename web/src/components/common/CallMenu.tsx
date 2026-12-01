@@ -150,7 +150,7 @@ export const CallMenu: React.FC = () => {
               className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-black text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border-b border-[#EBDBCE]/70 cursor-pointer"
             >
               <History className="w-4 h-4" />
-              سابقهٔ تماس‌ها و تماس‌های بی‌پاسخ
+              <span className="max-sm:sr-only">سابقهٔ تماس‌ها و تماس‌های بی‌پاسخ</span>
             </button>
 
             <div className="p-3 border-b border-[#EBDBCE]/70 space-y-2">

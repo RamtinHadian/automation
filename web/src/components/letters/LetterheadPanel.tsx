@@ -178,7 +178,7 @@ export const LetterheadPanel: React.FC<{
           <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => upload(e.target.files?.[0])} data-letterhead-upload />
           <button type="button" onClick={() => file.current?.click()} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-dashed border-amber-400 bg-amber-50/60 hover:bg-amber-50 text-amber-900 text-xs font-black cursor-pointer">
             <ImagePlus className="w-4 h-4" />
-            بارگذاری طرح (تصویر کاملِ صفحه، PNG یا JPG)
+            <span className="max-sm:sr-only">بارگذاری طرح (تصویر کاملِ صفحه، PNG یا JPG)</span>
           </button>
           <p className="text-[10px] text-[#8C6F66] leading-5">تصویر را به اندازهٔ یک صفحهٔ A4 عمودی طراحی کنید؛ همان‌طور که هست پشت نامه می‌نشیند و متن و بخش‌های نامه روی آن چیده می‌شوند.</p>
           {mine.length > 0 && (

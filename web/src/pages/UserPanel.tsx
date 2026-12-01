@@ -2463,7 +2463,7 @@ export default function UserPanel() {
       {/* ========================================================================= */}
       <nav
         aria-label="منوی شناور موبایل"
-        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-3 sm:hidden z-40 max-w-md mx-auto backdrop-blur-xl border border-white/10 shadow-[0_16px_48px_rgba(0,0,0,0.45)] rounded-full p-1.5 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-3 sm:hidden z-40 max-w-md mx-auto backdrop-blur-xl border border-white/10 shadow-[0_16px_48px_rgba(0,0,0,0.45)] rounded-full p-1.5 flex items-center gap-0.5 overflow-hidden"
         dir="rtl"
         style={{ background: 'color-mix(in srgb, var(--theme-dark-bg, #3A241F) 94%, transparent)' }}
       >
@@ -2490,13 +2490,13 @@ export default function UserPanel() {
                 aria-label={label}
                 aria-current={on ? 'page' : undefined}
                 ref={(el) => { if (on && el) el.scrollIntoView({ inline: 'center', block: 'nearest' }); }}
-                className={`relative shrink-0 h-11 flex items-center justify-center gap-1.5 rounded-full transition-all duration-300 active:scale-95 cursor-pointer ${
-                  on ? 'bg-white text-[#2A1A16] pl-3.5 pr-3 shadow-md' : 'w-11 text-white/70 hover:text-white'
+                className={`relative h-11 flex items-center justify-center gap-1.5 rounded-full transition-all duration-300 active:scale-95 cursor-pointer min-w-0 ${
+                  on ? 'bg-white text-[#2A1A16] px-2.5 shadow-md flex-[3.6] max-w-[42%]' : 'flex-1 text-white/70 hover:text-white'
                 }`}
               >
                 <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={on ? 2.4 : 1.9} />
-                {on && <span className="text-[11px] font-black whitespace-nowrap">{label}</span>}
-                {on && id === 'crm' && <span className="text-[10px] font-bold text-[#8C6F66]" data-customer-count>{toPersianDigits(customers.filter((c) => !c.contactType).length)}</span>}
+                {on && <span className="text-[11px] font-black whitespace-nowrap truncate">{label}</span>}
+                {on && id === 'crm' && <span className="max-sm:hidden text-[10px] font-bold text-[#8C6F66]" data-customer-count>{toPersianDigits(customers.filter((c) => !c.contactType).length)}</span>}
                 {badge > 0 && (
                   <span className="absolute -top-1.5 -left-1 bg-[#E60023] text-white text-[10px] font-extrabold min-w-[19px] h-[19px] leading-[19px] text-center px-[5px] rounded-full ring-[2.5px] ring-[var(--theme-dark-bg,#3A241F)] shadow-[0_3px_8px_rgba(230,0,35,0.5)] [animation:np-pop_380ms_cubic-bezier(.2,1.6,.4,1)_both]">
                     {toPersianDigits(badge > 99 ? '99+' : badge)}
@@ -2512,7 +2512,7 @@ export default function UserPanel() {
           onClick={() => setShowMobileMenu(true)}
           aria-label="پروفایل"
           title="منوی کاربری"
-          className="shrink-0 w-11 h-11 flex items-center justify-center rounded-full text-white/70 hover:text-white transition-all active:scale-95 cursor-pointer"
+          className="flex-1 min-w-0 h-11 flex items-center justify-center rounded-full text-white/70 hover:text-white transition-all active:scale-95 cursor-pointer"
         >
           <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#6E1B1B] to-[#D34A32] text-white flex items-center justify-center shadow-2xs">
             <UserIcon className="w-3.5 h-3.5" />

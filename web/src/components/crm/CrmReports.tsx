@@ -297,7 +297,7 @@ export const CrmReports: React.FC<{ customers: Customer[]; deals: Deal[]; activi
         </div>
         <button type="button" onClick={exportCsv} disabled={rowCount === 0} className="mr-auto flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black text-emerald-800 bg-emerald-50 border border-emerald-200 disabled:opacity-40 cursor-pointer">
           <Download className="w-4 h-4" />
-          خروجی اکسل
+          <span className="max-sm:sr-only">خروجی اکسل</span>
         </button>
       </div>
 

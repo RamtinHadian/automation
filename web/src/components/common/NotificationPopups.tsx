@@ -246,7 +246,7 @@ const Card: React.FC<{ n: AppNotification; onOpen: () => void; onClose: () => vo
               className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black cursor-pointer"
             >
               <BarChart3 className="w-3.5 h-3.5" />
-              گزارش
+              <span className="max-sm:sr-only">گزارش</span>
             </button>
           )}
         </div>
@@ -261,7 +261,7 @@ const Card: React.FC<{ n: AppNotification; onOpen: () => void; onClose: () => vo
             className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black cursor-pointer"
           >
             <BarChart3 className="w-3.5 h-3.5" />
-            گزارش
+            <span className="max-sm:sr-only">گزارش</span>
           </button>
         </div>
       )}
@@ -305,7 +305,7 @@ const Card: React.FC<{ n: AppNotification; onOpen: () => void; onClose: () => vo
           className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 bg-amber-50 border-t border-amber-100 text-[10px] font-black text-amber-900 cursor-pointer"
         >
           <VolumeX className="w-3.5 h-3.5" />
-          صدا هنوز فعال نشده؛ برای فعال شدن اینجا را لمس کنید
+          <span className="max-sm:sr-only">صدا هنوز فعال نشده؛ برای فعال شدن اینجا را لمس کنید</span>
         </button>
       )}
 

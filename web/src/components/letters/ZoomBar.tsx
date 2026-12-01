@@ -15,7 +15,7 @@ export const ZoomBar: React.FC<{ zoom: number; onIn: () => void; onOut: () => vo
     </button>
     <button type="button" onClick={onFit} className="flex items-center gap-1 px-2.5 h-8 rounded-xl bg-white border border-[#EBDBCE] text-[11px] font-black cursor-pointer active:scale-95" title="متناسب با عرض صفحه">
       <Maximize2 className="w-3.5 h-3.5" />
-      تنظیم خودکار
+      <span className="max-sm:sr-only">تنظیم خودکار</span>
     </button>
   </div>
 );

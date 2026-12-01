@@ -408,7 +408,7 @@ const WordEditorPopup: React.FC<WordEditorPopupProps> = ({
             className="flex items-center gap-1 px-3 py-1 bg-[#6E1B1B] hover:bg-[#D34A32] text-white text-[10px] font-black rounded cursor-pointer transition-colors"
           >
             <Check className="w-3 h-3" />
-            ذخیره
+            <span className="max-sm:sr-only">ذخیره</span>
           </button>
         </div>
       </div>

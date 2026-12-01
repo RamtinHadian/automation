@@ -108,7 +108,7 @@ export const LetterTextTemplatesModal: React.FC<{
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => startNew(false)} className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black cursor-pointer">
                 <Plus className="w-4 h-4" />
-                قالب جدید
+                <span className="max-sm:sr-only">قالب جدید</span>
               </button>
               <button
                 type="button"

@@ -198,7 +198,7 @@ export const CompanyCalls: React.FC = () => {
                         className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-black text-emerald-800 bg-emerald-50 border border-emerald-200 cursor-pointer"
                       >
                         <BarChart3 className="w-3.5 h-3.5" />
-                        گزارش مشتری
+                        <span className="max-sm:sr-only">گزارش مشتری</span>
                       </button>
                     )}
                   </div>

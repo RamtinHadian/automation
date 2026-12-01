@@ -133,7 +133,7 @@ export const TicketDetail: React.FC<{
               <textarea className={`${field} min-h-[56px] leading-6`} value={note} onChange={(e) => setNote(e.target.value)} placeholder={step === 'RESOLVED' ? 'چه کاری انجام شد؟ (برای سابقهٔ مشتری) *' : 'توضیح (اختیاری)'} />
               <button type="button" onClick={confirmStep} disabled={busy} className="w-full flex items-center justify-center gap-1.5 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-black cursor-pointer">
                 <CheckCircle2 className="w-4 h-4" />
-                تأیید و ثبت در سابقه
+                <span className="max-sm:sr-only">تأیید و ثبت در سابقه</span>
               </button>
             </>
           )}

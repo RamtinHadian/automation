@@ -44,7 +44,7 @@ export const SubTabs: React.FC<{ tabs: SubTab[]; value: string; onChange: (id: s
         title={label}
         aria-label={label}
         aria-current={value === id ? 'true' : undefined}
-        className={`flex-1 ${Icon && value !== id ? 'max-sm:flex-none max-sm:px-2' : 'max-sm:flex-1 max-sm:px-2'} basis-[45%] max-sm:basis-auto sm:basis-auto lg:basis-0 min-h-[44px] lg:min-h-0 min-w-0 whitespace-nowrap flex items-center justify-center gap-1 lg:gap-1.5 px-3 lg:px-2 xl:px-3 py-2 rounded-xl text-xs lg:text-[11.5px] xl:text-xs font-black transition-all cursor-pointer ${
+        className={`flex-1 ${Icon && value !== id ? 'max-sm:flex-1 max-sm:min-w-0 max-sm:px-0' : 'max-sm:flex-[3.4] max-sm:min-w-0 max-sm:px-1.5'} basis-[45%] max-sm:basis-0 sm:basis-auto lg:basis-0 min-h-[44px] lg:min-h-0 min-w-0 whitespace-nowrap flex items-center justify-center gap-1 lg:gap-1.5 px-3 lg:px-2 xl:px-3 py-2 rounded-xl text-xs lg:text-[11.5px] xl:text-xs font-black transition-all cursor-pointer ${
           value === id ? `bg-white ${ACTIVE[tone] || ACTIVE.violet} shadow-2xs` : 'text-[#8C6F66] hover:text-[#3A241F]'
         }`}
       >

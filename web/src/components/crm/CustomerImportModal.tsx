@@ -429,12 +429,12 @@ export const CustomerImportModal: React.FC<{
                 className="w-full flex flex-col items-center justify-center gap-2 py-10 rounded-2xl border-2 border-dashed border-violet-300 bg-violet-50/40 text-violet-700 text-xs font-black cursor-pointer hover:bg-violet-50"
               >
                 <Upload className="w-6 h-6" />
-                انتخاب فایل اکسل یا CSV
+                <span className="max-sm:sr-only">انتخاب فایل اکسل یا CSV</span>
               </button>
               {error && <div className="text-xs font-bold text-rose-600">{error}</div>}
               <button type="button" onClick={download} className="flex items-center gap-1.5 text-[11px] font-black text-violet-700 cursor-pointer">
                 <Download className="w-3.5 h-3.5" />
-                دریافت فایل نمونه
+                <span className="max-sm:sr-only">دریافت فایل نمونه</span>
               </button>
             </>
           ) : (
@@ -749,7 +749,7 @@ export const CustomerImportModal: React.FC<{
                   </div>
                   <button type="button" onClick={() => downloadCsv('مشتریان-تکراری.csv', [['ردیف', 'نام', 'شماره‌ها', 'همان مشتری در هورمند'], ...dupRows.map((d) => [d.row, d.name, d.phones.join(' - '), d.matched])])} className="mt-2 flex items-center gap-1 text-[11px] font-black text-amber-900 cursor-pointer" data-import-dups-download>
                     <Download className="w-3.5 h-3.5" />
-                    دانلود فهرست تکراری‌ها (نام و شماره)
+                    <span className="max-sm:sr-only">دانلود فهرست تکراری‌ها (نام و شماره)</span>
                   </button>
                 </details>
               )}
@@ -768,7 +768,7 @@ export const CustomerImportModal: React.FC<{
                   </div>
                   <button type="button" onClick={() => downloadCsv('ردیف‌های-ردشده.csv', [['ردیف', 'مشخصات', 'دلیل'], ...issueRows.map((i) => [i.row, i.what, i.reason])])} className="mt-2 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black border border-rose-300 bg-white text-rose-800 cursor-pointer">
                     <Download className="w-3.5 h-3.5" />
-                    دانلود فهرست خطاها
+                    <span className="max-sm:sr-only">دانلود فهرست خطاها</span>
                   </button>
                 </details>
               )}

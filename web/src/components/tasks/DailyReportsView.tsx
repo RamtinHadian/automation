@@ -292,7 +292,7 @@ export const DailyReportsView: React.FC = () => {
                   </div>
                   <button type="button" onClick={addItem} className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#3A241F] text-white text-xs font-black cursor-pointer">
                     <ListPlus className="w-4 h-4" />
-                    افزودن به گزارش
+                    <span className="max-sm:sr-only">افزودن به گزارش</span>
                   </button>
                 </div>
               </div>
@@ -332,7 +332,7 @@ export const DailyReportsView: React.FC = () => {
               {current && isSuper ? (
                 <button type="button" onClick={() => remove(current)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black text-rose-600 hover:bg-rose-50 cursor-pointer">
                   <Trash2 className="w-4 h-4" />
-                  حذف گزارش
+                  <span className="max-sm:sr-only">حذف گزارش</span>
                 </button>
               ) : (
                 <span />
@@ -469,7 +469,7 @@ export const DailyReportsView: React.FC = () => {
               {isSuper ? (
                 <button type="button" onClick={() => remove(viewing)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black text-rose-600 hover:bg-rose-50 cursor-pointer">
                   <Trash2 className="w-4 h-4" />
-                  حذف
+                  <span className="max-sm:sr-only">حذف</span>
                 </button>
               ) : (
                 <span />
@@ -486,7 +486,7 @@ export const DailyReportsView: React.FC = () => {
                     className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black text-white bg-sky-600 hover:bg-sky-700 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
-                    ویرایش
+                    <span className="max-sm:sr-only">ویرایش</span>
                   </button>
                 )}
                 <button type="button" onClick={() => setViewing(null)} className="px-4 py-2 rounded-xl text-xs font-black text-[#3A241F] bg-[#FAF5F1] border border-[#EBDBCE] hover:bg-white cursor-pointer">

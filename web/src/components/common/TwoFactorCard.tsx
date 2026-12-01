@@ -78,7 +78,7 @@ export const TwoFactorCard: React.FC<{ showToast?: (m: string) => void }> = ({ s
           </div>
           <button type="button" onClick={() => copy(recovery.join('\n'))} className="text-xs font-black text-amber-900 flex items-center gap-1 cursor-pointer">
             <Copy className="w-3.5 h-3.5" />
-            کپی همهٔ کدها
+            <span className="max-sm:sr-only">کپی همهٔ کدها</span>
           </button>
           <button type="button" onClick={() => setRecovery(null)} className="block w-full py-2 rounded-xl bg-amber-900 text-white text-xs font-black cursor-pointer">
             کدها را نگه داشتم

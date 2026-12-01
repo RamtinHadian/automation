@@ -164,7 +164,7 @@ export const ProformaShareDialog: React.FC<{ deal: Deal; customer: Customer; set
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => { try { void navigator.clipboard?.writeText(text); showToast('متن پیام کپی شد.'); } catch { /* no clipboard */ } }} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black text-[#503730] bg-[#FAF5F1] border border-[#EBDBCE] cursor-pointer">
                 <Copy className="w-4 h-4" />
-                فقط کپی متن
+                <span className="max-sm:sr-only">فقط کپی متن</span>
               </button>
             </div>
             {note && <div className="text-[11px] font-black text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-6" data-share-note>{note}</div>}

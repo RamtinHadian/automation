@@ -75,7 +75,7 @@ export const QuickProformaDialog: React.FC<{
           </button>
           <button type="button" disabled={!ready} onClick={go} className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-black text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 cursor-pointer">
             <FilePlus2 className="w-4 h-4" />
-            ادامه و ساخت پیش‌فاکتور
+            <span className="max-sm:sr-only">ادامه و ساخت پیش‌فاکتور</span>
           </button>
         </>
       }

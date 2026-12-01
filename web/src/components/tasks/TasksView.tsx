@@ -795,7 +795,7 @@ const TaskModal: React.FC<TaskModalProps> = ({ initial, isNew, staff, me, fullEd
             {canDelete && (
               <button type="button" onClick={onDelete} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black text-rose-600 hover:bg-rose-50 cursor-pointer">
                 <Trash2 className="w-4 h-4" />
-                حذف وظیفه
+                <span className="max-sm:sr-only">حذف وظیفه</span>
               </button>
             )}
           </div>

@@ -375,7 +375,7 @@ export const LeaveView: React.FC = () => {
         {l.status === 'PENDING' && !forCeo && l.userId === currentUser.id && (
           <button type="button" onClick={() => cancel(l.id)} className="flex items-center gap-1 text-[11px] font-black text-rose-600 hover:underline cursor-pointer">
             <Trash2 className="w-3.5 h-3.5" />
-            پس گرفتن درخواست
+            <span className="max-sm:sr-only">پس گرفتن درخواست</span>
           </button>
         )}
       </div>
@@ -492,7 +492,7 @@ export const LeaveView: React.FC = () => {
 
         <button type="button" disabled={busy} onClick={send} className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#6E1B1B] hover:bg-[#561414] disabled:opacity-60 text-white text-xs font-black cursor-pointer shadow-md">
           <Send className="w-4 h-4" />
-          ارسال درخواست
+          <span className="max-sm:sr-only">ارسال درخواست</span>
         </button>
       </section>
 

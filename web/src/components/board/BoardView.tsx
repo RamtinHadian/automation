@@ -159,7 +159,7 @@ export const BoardView: React.FC = () => {
           <div className="flex justify-end">
             <button type="button" disabled={busy} onClick={publish} className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-black cursor-pointer shadow-sm">
               <Send className="w-4 h-4" />
-              انتشار اعلان
+              <span className="max-sm:sr-only">انتشار اعلان</span>
             </button>
           </div>
         </section>

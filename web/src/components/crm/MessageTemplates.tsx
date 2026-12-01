@@ -81,7 +81,7 @@ export const TemplatesManager: React.FC<{ templates: CustomerMsgTemplate[]; onCh
             ))}
             <button type="button" onClick={() => { setEdit({ id: newId(), title: '', text: '' }); setErr(''); }} className="w-full flex items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-violet-300 text-violet-700 text-xs font-black py-3 hover:bg-violet-50 cursor-pointer" data-msg-add>
               <Plus className="w-4 h-4" />
-              پیام آمادهٔ تازه
+              <span className="max-sm:sr-only">پیام آمادهٔ تازه</span>
             </button>
           </>
         )}
@@ -161,7 +161,7 @@ export const SendMessageDialog: React.FC<{ customer: Customer; onClose: () => vo
             {isAdmin ? (
               <button type="button" onClick={() => setMgr(true)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black text-violet-700 bg-violet-50 border border-violet-200 cursor-pointer" data-msg-manage>
                 <MessageSquareText className="w-4 h-4" />
-                مدیریت پیام‌ها
+                <span className="max-sm:sr-only">مدیریت پیام‌ها</span>
               </button>
             ) : <span />}
             <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-black text-[#3A241F] bg-[#FAF5F1] border border-[#EBDBCE] cursor-pointer">بستن</button>
@@ -208,7 +208,7 @@ export const SendMessageDialog: React.FC<{ customer: Customer; onClose: () => vo
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => { try { void navigator.clipboard?.writeText(text); showToast('متن پیام کپی شد.'); } catch { /* no clipboard */ } }} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black text-[#503730] bg-[#FAF5F1] border border-[#EBDBCE] cursor-pointer" data-msg-copy>
                   <Copy className="w-4 h-4" />
-                  فقط کپی متن
+                  <span className="max-sm:sr-only">فقط کپی متن</span>
                 </button>
               </div>
               {note && <div className="text-[11px] font-black text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-6" data-msg-note>{note}</div>}

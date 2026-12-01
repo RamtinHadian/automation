@@ -170,7 +170,7 @@ export const InternalLettersView: React.FC<{ onUnread?: (n: number) => void }> =
         </div>
         <button type="button" onClick={() => setCompose('new')} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer" data-ic-new>
           <FilePlus2 className="w-4 h-4" />
-          نامهٔ داخلی جدید
+          <span className="max-sm:sr-only">نامهٔ داخلی جدید</span>
         </button>
       </div>
 

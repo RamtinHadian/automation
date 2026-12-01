@@ -231,11 +231,11 @@ export const SignaturePadDialog: React.FC<{ title?: string; onSave: (dataUrl: st
           <div className="flex items-center gap-2 flex-wrap">
             <button type="button" onClick={undo} disabled={!count} className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#EBDBCE] bg-white text-xs font-bold text-[#3A241F] disabled:opacity-40 cursor-pointer">
               <Undo2 className="w-3.5 h-3.5" />
-              برگرداندن آخرین خط
+              <span className="max-sm:sr-only">برگرداندن آخرین خط</span>
             </button>
             <button type="button" onClick={clear} disabled={!count} className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#EBDBCE] bg-white text-xs font-bold text-[#3A241F] disabled:opacity-40 cursor-pointer">
               <Eraser className="w-3.5 h-3.5" />
-              پاک کردن همه
+              <span className="max-sm:sr-only">پاک کردن همه</span>
             </button>
             <span className="flex-1" />
             <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#F5ECE6] text-xs font-bold text-[#3A241F] cursor-pointer">
@@ -243,7 +243,7 @@ export const SignaturePadDialog: React.FC<{ title?: string; onSave: (dataUrl: st
             </button>
             <button type="button" onClick={save} className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#6E1B1B] hover:bg-[#D34A32] text-white text-xs font-black cursor-pointer">
               <Check className="w-4 h-4" />
-              ثبت امضا
+              <span className="max-sm:sr-only">ثبت امضا</span>
             </button>
           </div>
         </div>
@@ -288,7 +288,7 @@ export const SignatureField: React.FC<{ value?: string; onChange: (v: string | u
         </button>
         <button type="button" onClick={() => fileRef.current?.click()} className="flex items-center gap-1.5 px-3.5 py-1.5 bg-white border border-[#C98B6A] text-[#6E1B1B] text-xs font-bold rounded-xl cursor-pointer">
           <Upload className="w-3.5 h-3.5" />
-          بارگذاری نمونه امضا
+          <span className="max-sm:sr-only">بارگذاری نمونه امضا</span>
         </button>
         {value && (
           <button

@@ -157,7 +157,7 @@ const ChooseType: React.FC<{ number: string; onPick: (t: 'CUSTOMER' | ContactKin
         </div>
         {digitsOf(number) && <button type="button" onClick={onExisting} className="w-full flex items-center justify-center gap-1.5 px-5 py-3 border-t border-[#EBDBCE] text-[11px] font-black text-amber-800 hover:bg-amber-50 cursor-pointer" data-choose-existing>
           <Plus className="w-3.5 h-3.5" />
-          این شماره مال کسی است که در دفتر تلفن هست؛ اضافه به شماره‌های او
+          <span className="max-sm:sr-only">این شماره مال کسی است که در دفتر تلفن هست؛ اضافه به شماره‌های او</span>
         </button>}
       </div>
     </div>,
@@ -237,7 +237,7 @@ export const UnknownNumberActions: React.FC<{ number: string; compact?: boolean 
         data-unknown-add-existing
       >
         <UserPlus className="w-3.5 h-3.5" />
-        به شمارهٔ یک نفر
+        <span className="max-sm:sr-only">به شمارهٔ یک نفر</span>
       </button>
       <button
         type="button"
@@ -249,7 +249,7 @@ export const UnknownNumberActions: React.FC<{ number: string; compact?: boolean 
         data-unknown-phonebook
       >
         <Plus className="w-3.5 h-3.5" />
-        دفتر تلفن
+        <span className="max-sm:sr-only">دفتر تلفن</span>
       </button>
     </span>
   );

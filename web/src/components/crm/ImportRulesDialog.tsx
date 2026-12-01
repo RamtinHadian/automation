@@ -87,7 +87,7 @@ export const ImportRulesDialog: React.FC<{
             {mode === 'confirm' && (
               <button type="button" disabled={!read} onClick={onContinue} className="px-5 py-2 rounded-xl text-xs font-black text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-40 cursor-pointer flex items-center gap-1.5" data-import-rules-continue>
                 <ShieldCheck className="w-4 h-4" />
-                قوانین را پذیرفتم؛ ادامه
+                <span className="max-sm:sr-only">قوانین را پذیرفتم؛ ادامه</span>
               </button>
             )}
           </span>

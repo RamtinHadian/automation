@@ -2,7 +2,7 @@ import { CODE_LOCK_CLASS, CODE_LOCK_HINT, useWarehouseCodeLock } from '../../lib
 import { PriceBox } from '../common/PriceBox';
 import { enterNextKeyDown } from '../../lib/enterNext';
 import React, { useEffect, useMemo, useState } from 'react';
-import { FileText, Link2, PackageSearch, Plus, Send, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Clock, FileDown, FileText, Image as ImageIcon, Link2, PackageSearch, Plus, Save, Send, Share2, ClipboardCheck, Trash2, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { downloadBlob, renderProformaJpeg, renderProformaPdf } from '../../lib/proformaFile';
 import { formatTaskDate } from '../../lib/taskDates';
@@ -479,7 +479,7 @@ export const ProformaModal: React.FC<{
                   </div>
                   <button type="button" onClick={() => setPickFor(i)} className="shrink-0 flex items-center gap-1 px-2.5 py-2 rounded-xl text-[11px] font-black text-violet-700 bg-violet-50 hover:bg-violet-100 cursor-pointer" title="پر کردن این ردیف از انبار" data-row-from-warehouse>
                     <PackageSearch className="w-3.5 h-3.5" />
-                    از انبار
+                    <span className="max-sm:sr-only">از انبار</span>
                   </button>
                   <button
                     type="button"
@@ -529,11 +529,11 @@ export const ProformaModal: React.FC<{
             <div className="flex flex-wrap gap-2" data-add-item-options>
               <button type="button" onClick={() => setPickFor('new')} className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-black text-white bg-violet-600 hover:bg-violet-700 cursor-pointer" data-add-from-warehouse>
                 <PackageSearch className="w-4 h-4" />
-                افزودن کالا از انبار
+                <span className="max-sm:sr-only">افزودن کالا از انبار</span>
               </button>
               <button type="button" onClick={() => setItems((p) => [...p, { title: '', qty: 1, unitPrice: 0 }])} className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-black text-violet-700 bg-violet-50 hover:bg-violet-100 cursor-pointer" data-add-manual>
                 <Plus className="w-4 h-4" />
-                افزودن ردیف دستی
+                <span className="max-sm:sr-only">افزودن ردیف دستی</span>
               </button>
             </div>
           </div>
@@ -648,11 +648,11 @@ export const ProformaModal: React.FC<{
                       </button>
                       <button type="button" disabled={sending !== null || !okItems.length || !chat[ch].trim() || !released} onClick={() => sendTo(ch, 'jpg')} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[11px] font-black text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 cursor-pointer" data-send-jpg>
                         <Send className="w-3.5 h-3.5" />
-                        ذخیره و ارسال JPG
+                        <span className="max-sm:sr-only">ذخیره و ارسال JPG</span>
                       </button>
                       <button type="button" onClick={() => copyLink(ch)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-black text-[#3A241F] bg-white border border-[#EBDBCE] cursor-pointer">
                         <Link2 className="w-3.5 h-3.5" />
-                        کپی لینک اتصال مشتری
+                        <span className="max-sm:sr-only">کپی لینک اتصال مشتری</span>
                       </button>
                     </div>
                   </div>
@@ -671,10 +671,10 @@ export const ProformaModal: React.FC<{
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 px-5 py-4 border-t border-[#EBDBCE] flex-wrap">
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-black text-[#3A241F] bg-[#FAF5F1] border border-[#EBDBCE] cursor-pointer">بعداً</button>
-          <div className="flex gap-2">
-            <button type="button" disabled={!okItems.length} onClick={() => save(false)} className="px-4 py-2 rounded-xl text-xs font-black text-violet-700 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 cursor-pointer">فقط ذخیره</button>
+        <div className="flex items-center justify-between gap-2 px-5 py-4 border-t border-[#EBDBCE] flex-wrap max-sm:flex-nowrap max-sm:px-3" data-icon-footer>
+          <button type="button" onClick={onClose} title="بعداً" aria-label="بعداً" className="px-4 py-2 rounded-xl text-xs font-black text-[#3A241F] bg-[#FAF5F1] border border-[#EBDBCE] cursor-pointer max-sm:px-3 max-sm:h-11 flex items-center justify-center gap-1.5"><Clock className="w-4 h-4 sm:hidden" /><span className="max-sm:sr-only">بعداً</span></button>
+          <div className="flex gap-2 max-sm:flex-1 max-sm:justify-end">
+            <button type="button" disabled={!okItems.length} onClick={() => save(false)} title="فقط ذخیره" aria-label="فقط ذخیره" className="px-4 py-2 rounded-xl text-xs font-black text-violet-700 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 cursor-pointer max-sm:px-3 max-sm:h-11 flex items-center justify-center gap-1.5"><Save className="w-4 h-4 sm:hidden" /><span className="max-sm:sr-only">فقط ذخیره</span></button>
             {required && !released ? (
               approval?.status === 'PENDING' ? (
                 isCeo ? (
@@ -692,10 +692,10 @@ export const ProformaModal: React.FC<{
               )
             ) : (
               <>
-              <button type="button" disabled={!okItems.length} onClick={() => save(true)} className="px-5 py-2 rounded-xl text-xs font-black text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 cursor-pointer">ذخیره و ساخت PDF</button>
-              <button type="button" disabled={!okItems.length} onClick={() => { const next = build(); onSave(next); setDeliveryDeal(next); }} className="px-4 py-2 rounded-xl text-xs font-black text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 disabled:opacity-50 cursor-pointer" data-delivery-minutes>صورتجلسه تحویل</button>
-              {customer && <button type="button" disabled={!okItems.length} onClick={() => { if (problems.length) { showToast('اطلاعات پیش‌فاکتور رسمی کامل نیست: ' + problems.join('، ')); return; } const next = build(); onSave(next); setShareDeal(next); }} className="px-4 py-2 rounded-xl text-xs font-black text-violet-800 bg-violet-50 hover:bg-violet-100 border border-violet-200 disabled:opacity-50 cursor-pointer" data-share-open>ارسال در شبکه‌های مشتری</button>}
-              <button type="button" disabled={!okItems.length || jpgBusy} onClick={saveJpg} className="px-5 py-2 rounded-xl text-xs font-black text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 cursor-pointer" data-save-jpg>{jpgBusy ? 'در حال ساخت JPG...' : 'ذخیره و دریافت JPG'}</button>
+              <button type="button" disabled={!okItems.length} onClick={() => save(true)} title="ذخیره و ساخت PDF" aria-label="ذخیره و ساخت PDF" className="px-5 py-2 rounded-xl text-xs font-black text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 cursor-pointer max-sm:px-3 max-sm:h-11 flex items-center justify-center gap-1.5"><FileDown className="w-4 h-4 sm:hidden" /><span className="max-sm:sr-only">ذخیره و ساخت PDF</span></button>
+              <button type="button" disabled={!okItems.length} onClick={() => { const next = build(); onSave(next); setDeliveryDeal(next); }} className="px-4 py-2 rounded-xl text-xs font-black text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 disabled:opacity-50 cursor-pointer max-sm:px-3 max-sm:h-11 flex items-center justify-center gap-1.5" title="صورتجلسه تحویل" aria-label="صورتجلسه تحویل" data-delivery-minutes><ClipboardCheck className="w-4 h-4 sm:hidden" /><span className="max-sm:sr-only">صورتجلسه تحویل</span></button>
+              {customer && <button type="button" disabled={!okItems.length} onClick={() => { if (problems.length) { showToast('اطلاعات پیش‌فاکتور رسمی کامل نیست: ' + problems.join('، ')); return; } const next = build(); onSave(next); setShareDeal(next); }} className="px-4 py-2 rounded-xl text-xs font-black text-violet-800 bg-violet-50 hover:bg-violet-100 border border-violet-200 disabled:opacity-50 cursor-pointer max-sm:px-3 max-sm:h-11 flex items-center justify-center gap-1.5" title="ارسال در شبکه‌های مشتری" aria-label="ارسال در شبکه‌های مشتری" data-share-open><Share2 className="w-4 h-4 sm:hidden" /><span className="max-sm:sr-only">ارسال در شبکه‌های مشتری</span></button>}
+              <button type="button" disabled={!okItems.length || jpgBusy} onClick={saveJpg} className="px-5 py-2 rounded-xl text-xs font-black text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 cursor-pointer max-sm:px-3 max-sm:h-11 flex items-center justify-center gap-1.5" title="ذخیره و دریافت JPG" aria-label="ذخیره و دریافت JPG" data-save-jpg><ImageIcon className={`w-4 h-4 sm:hidden ${jpgBusy ? 'animate-pulse' : ''}`} /><span className="max-sm:sr-only">{jpgBusy ? 'در حال ساخت JPG...' : 'ذخیره و دریافت JPG'}</span></button>
               </>
             )}
           </div>

@@ -83,7 +83,7 @@ export const SmsModal: React.FC<{ customerId: string; customerName: string; phon
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-black text-[#3A241F] bg-[#FAF5F1] border border-[#EBDBCE] cursor-pointer">انصراف</button>
           <button type="button" disabled={busy || !key || !to.trim()} onClick={send} className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-black text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 cursor-pointer">
             <Send className="w-4 h-4" />
-            ارسال
+            <span className="max-sm:sr-only">ارسال</span>
           </button>
         </div>
       </div>

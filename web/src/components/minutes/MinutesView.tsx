@@ -279,7 +279,7 @@ export const MinutesView: React.FC = () => {
                 <div className="flex flex-wrap gap-2 pt-1">
                   <button type="button" onClick={() => openMinutesPrint(m, settings)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-[#EBDBCE] hover:bg-[#FAF5F1] cursor-pointer" data-minutes-print>
                     <Printer className="w-3.5 h-3.5" />
-                    چاپ / PDF
+                    <span className="max-sm:sr-only">چاپ / PDF</span>
                   </button>
                   <button type="button" disabled={busy === m.id} onClick={() => jpg(m)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-sky-200 text-sky-800 hover:bg-sky-50 disabled:opacity-50 cursor-pointer" data-minutes-jpg>
                     <FileImage className="w-3.5 h-3.5" />
@@ -289,7 +289,7 @@ export const MinutesView: React.FC = () => {
                     <>
                       <button type="button" onClick={() => setEditing(m)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black text-white bg-[#6E1B1B] hover:bg-[#581717] cursor-pointer">
                         <Pencil className="w-3.5 h-3.5" />
-                        ویرایش
+                        <span className="max-sm:sr-only">ویرایش</span>
                       </button>
                       <button type="button" onClick={() => remove(m)} className="p-1.5 rounded-xl text-rose-600 hover:bg-rose-50 cursor-pointer" title="حذف">
                         <Trash2 className="w-4 h-4" />
@@ -495,7 +495,7 @@ export const MinutesEditor: React.FC<{ initial: Minutes; all: Minutes[]; cfg: Mi
           <div className="flex gap-2 flex-wrap">
             <button type="button" onClick={() => openMinutesPrint(clean(), settings)} className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer" data-minutes-preview>
               <Printer className="w-4 h-4" />
-              پیش‌نمایش و چاپ
+              <span className="max-sm:sr-only">پیش‌نمایش و چاپ</span>
             </button>
             <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">
               انصراف
@@ -629,7 +629,7 @@ export const MinutesEditor: React.FC<{ initial: Minutes; all: Minutes[]; cfg: Mi
           </datalist>
           <button type="button" onClick={() => patch({ goods: [...(m.goods || []), { title: '', code: '', qty: 1, unit: 'عدد', note: '' }] })} className="flex items-center gap-1 text-[11px] font-black text-[#6E1B1B] cursor-pointer" data-add-goods>
             <Plus className="w-3.5 h-3.5" />
-            کالای دیگر
+            <span className="max-sm:sr-only">کالای دیگر</span>
           </button>
           <div>
             <span className={label}>{t.conditionsLabel}</span>
@@ -644,7 +644,7 @@ export const MinutesEditor: React.FC<{ initial: Minutes; all: Minutes[]; cfg: Mi
             <span className={`${label} mb-0`}>حاضرین و دعوت‌شدگان</span>
             <button type="button" onClick={() => patch({ attendees: [...m.attendees, { name: '', position: '', status: 'PRESENT' }] })} className="flex items-center gap-1 text-[11px] font-black text-[#6E1B1B] cursor-pointer" data-add-guest>
               <UserPlus className="w-3.5 h-3.5" />
-              افزودن مهمان یا فرد بیرون از سازمان
+              <span className="max-sm:sr-only">افزودن مهمان یا فرد بیرون از سازمان</span>
             </button>
           </div>
           <PersonPickerMulti title="انتخاب همکاران حاضر" placeholder="افزودن همکاران از فهرست کارکنان…" items={staffItems(people)} values={attendeeIds} onChange={setColleagues} />
@@ -705,7 +705,7 @@ export const MinutesEditor: React.FC<{ initial: Minutes; all: Minutes[]; cfg: Mi
           ))}
           <button type="button" onClick={() => patch({ agenda: [...m.agenda, ''] })} className="flex items-center gap-1 text-[11px] font-black text-[#6E1B1B] cursor-pointer">
             <Plus className="w-3.5 h-3.5" />
-            بند دیگر
+            <span className="max-sm:sr-only">بند دیگر</span>
           </button>
         </div>
       )}
@@ -755,7 +755,7 @@ export const MinutesEditor: React.FC<{ initial: Minutes; all: Minutes[]; cfg: Mi
           ))}
           <button type="button" onClick={() => patch({ decisions: [...m.decisions, { text: '', owner: '', due: undefined }] })} className="flex items-center gap-1 text-[11px] font-black text-[#6E1B1B] cursor-pointer" data-add-decision>
             <Plus className="w-3.5 h-3.5" />
-            بند دیگر
+            <span className="max-sm:sr-only">بند دیگر</span>
           </button>
         </div>
       )}
