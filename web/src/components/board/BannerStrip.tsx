@@ -14,6 +14,16 @@ const readDismissed = (): string[] => {
   }
 };
 
+/** How important a banner is: «پراهمیت» (marked important, or its event is today / tomorrow), «معمولی» (pinned or has an event date) and «کم‌اهمیت» (the rest). It sets the order and the size. */
+type Pri = 'high' | 'normal' | 'low';
+const priorityOf = (a: Announcement): Pri => {
+  const left = a.eventDate ? dayDiff(a.eventDate) : null;
+  if (a.important || (left !== null && left >= 0 && left <= 1)) return 'high';
+  if (a.pinned || a.eventDate) return 'normal';
+  return 'low';
+};
+const RANK: Record<Pri, number> = { high: 0, normal: 1, low: 2 };
+
 const dayDiff = (iso: string) => Math.round((new Date(iso + 'T12:00:00').getTime() - new Date(todayIso() + 'T12:00:00').getTime()) / 86400000);
 
 /** The news that an admin put «on top of every page»: shown under the page title for the chosen number of days, with an X to close it until the next login. */
@@ -37,7 +47,21 @@ export const BannerStrip: React.FC = () => {
   }, []);
 
   const now = Date.now();
-  const shown = items.filter((a) => a.banner && a.bannerUntil && new Date(a.bannerUntil).getTime() >= now && !dismissed.includes(a.id)).slice(0, 3);
+  const shown = items
+    .filter((a) => a.banner && a.bannerUntil && new Date(a.bannerUntil).getTime() >= now && !dismissed.includes(a.id))
+    .sort((a, b) => RANK[priorityOf(a)] - RANK[priorityOf(b)])
+    .slice(0, 6);
+  // one bar at a time: with several news they take turns (the more important, the longer it stays), each coming in with a slide; the dots are the menu to jump to one; a pause while the pointer is on it
+  const [cur, setCur] = useState(0);
+  const [hover, setHover] = useState(false);
+  const idx = shown.length ? Math.min(cur, shown.length - 1) : 0;
+  const stay = shown.length ? { high: 9000, normal: 6500, low: 4500 }[priorityOf(shown[idx])] : 0;
+  useEffect(() => {
+    if (shown.length < 2 || hover) return;
+    const t = window.setTimeout(() => setCur((idx + 1) % shown.length), stay);
+    return () => window.clearTimeout(t);
+  }, [idx, shown.length, hover, stay]);
+
   if (shown.length === 0) return null;
 
   const close = (id: string) => {
@@ -51,25 +75,31 @@ export const BannerStrip: React.FC = () => {
   };
 
   return (
-    <div className="shrink-0 space-y-px" data-banner-strip>
-      {shown.map((a) => {
+    <div className="shrink-0 overflow-hidden px-3 sm:px-6 pt-2.5 bg-[#FAF5F1]" data-banner-strip onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      <style>{`@keyframes bn-in { from { transform: translateX(60%); opacity: 0 } to { transform: none; opacity: 1 } } @keyframes bn-glow { 0%,100% { box-shadow: inset 0 0 0 0 rgba(255,255,255,0) } 50% { box-shadow: inset 0 0 38px 0 rgba(255,255,255,.28) } }`}</style>
+      {[shown[idx]].map((a) => {
         const left = a.eventDate ? dayDiff(a.eventDate) : null;
         const weekday = a.eventDate ? new Date(a.eventDate + 'T12:00:00').toLocaleDateString('fa-IR', { weekday: 'long' }) : '';
-        const hot = !!a.important;
+        const pri = priorityOf(a);
+        const hot = pri === 'high';
+        // the bigger the importance, the bigger the bar: a large one (title and the text), a medium one (title and one line), a slim one (the title only)
+        const pad = pri === 'high' ? 'py-3 sm:py-4' : pri === 'normal' ? 'py-2 sm:py-2.5' : 'py-1 sm:py-1.5';
         return (
           <div
             key={a.id}
             role="status"
-            className={`relative flex items-center gap-2.5 sm:gap-3 px-3 sm:px-8 py-2 sm:py-2.5 text-white ${hot ? 'bg-gradient-to-l from-rose-700 via-rose-600 to-orange-500' : 'bg-gradient-to-l from-amber-700 via-amber-600 to-yellow-500'}`}
+            data-banner-priority={pri}
+            style={{ animation: `bn-in 520ms cubic-bezier(.2,.9,.25,1.05) both${hot ? ', bn-glow 2.4s ease-in-out 600ms 2' : ''}` }}
+            className={`relative flex items-center gap-2.5 sm:gap-3 px-3 sm:px-5 rounded-[18px] ${pad} text-white ${hot ? 'bg-gradient-to-l from-rose-700 via-rose-600 to-orange-500' : pri === 'normal' ? 'bg-gradient-to-l from-amber-700 via-amber-600 to-yellow-500' : 'bg-gradient-to-l from-slate-600 via-slate-500 to-slate-400'}`}
           >
-            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-              {hot ? <AlertCircle className="w-5 h-5" /> : <Megaphone className="w-5 h-5" />}
+            <span className={`${pri === 'low' ? 'w-6 h-6 rounded-lg' : pri === 'high' ? 'w-10 h-10 sm:w-11 sm:h-11 rounded-2xl' : 'w-8 h-8 sm:w-9 sm:h-9 rounded-xl'} bg-white/20 flex items-center justify-center shrink-0`}>
+              {hot ? <AlertCircle className={pri === 'high' ? 'w-6 h-6' : 'w-5 h-5'} /> : <Megaphone className={pri === 'low' ? 'w-3.5 h-3.5' : 'w-5 h-5'} />}
             </span>
             <div className="min-w-0 flex-1">
-              <div className="font-black text-[13px] sm:text-sm leading-5 sm:leading-6 truncate">{a.title}</div>
-              <div className="text-[11px] sm:text-[12px] leading-5 text-white/90 line-clamp-1 sm:line-clamp-2 break-words">{a.text}</div>
+              <div className={`font-black leading-5 sm:leading-6 truncate ${pri === 'high' ? 'text-[15px] sm:text-base' : pri === 'normal' ? 'text-[13px] sm:text-sm' : 'text-[11.5px] sm:text-xs'}`}>{a.title}</div>
+              {pri !== 'low' && <div className={`text-white/90 break-words ${pri === 'high' ? 'text-[12px] sm:text-[13px] leading-5 sm:leading-6 line-clamp-2 sm:line-clamp-3' : 'text-[11px] sm:text-[12px] leading-5 line-clamp-1'}`}>{a.text}</div>}
             </div>
-            {a.eventDate && (
+            {pri !== 'low' && a.eventDate && (
               <span className="hidden sm:flex shrink-0 items-center gap-1.5 rounded-xl bg-white/20 border border-white/30 px-3 py-1.5 text-[11px] font-black">
                 <CalendarDays className="w-4 h-4" />
                 <span>
@@ -78,8 +108,15 @@ export const BannerStrip: React.FC = () => {
                 </span>
               </span>
             )}
-            <button type="button" onClick={() => close(a.id)} title="بستن (تا ورود بعدی دیده نمی‌شود)" className="shrink-0 w-8 h-8 rounded-lg bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer">
-              <X className="w-4 h-4" />
+            {shown.length > 1 && (
+              <span className="flex items-center gap-1.5 shrink-0" role="tablist" aria-label="خبرها" data-banner-dots>
+                {shown.map((x, k) => (
+                  <button key={x.id} type="button" role="tab" aria-selected={k === idx} onClick={() => setCur(k)} title={x.title} className={`h-2 rounded-full transition-all cursor-pointer ${k === idx ? 'w-5 bg-white' : 'w-2 bg-white/45 hover:bg-white/70'}`} />
+                ))}
+              </span>
+            )}
+            <button type="button" onClick={() => close(a.id)} title="بستن (تا ورود بعدی دیده نمی‌شود)" className={`shrink-0 ${pri === 'low' ? 'w-6 h-6' : 'w-8 h-8'} rounded-lg bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer`}>
+              <X className={pri === 'low' ? 'w-3 h-3' : 'w-4 h-4'} />
             </button>
           </div>
         );

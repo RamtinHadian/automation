@@ -351,19 +351,6 @@ const Card: React.FC<{ n: AppNotification; onOpen: () => void; onClose: () => vo
 /** Pop-up cards that slide up from the corner of the screen when a notification arrives. */
 export const NotificationPopups: React.FC = () => {
   const { popups: all, dismissPopup, openNotification } = useAppContext();
-  // on a computer the stack starts just under the sticky top part of the page (logo, menus), so it covers none of the buttons; on a phone it is at the very top
-  const [top, setTop] = useState<number | null>(null);
-  useEffect(() => {
-    const measure = () => {
-      const pin = document.querySelector('[data-shell-pin]');
-      setTop(window.innerWidth >= 640 && pin ? Math.round(pin.getBoundingClientRect().bottom) + 10 : null);
-    };
-    measure();
-    const t = window.setInterval(measure, 1500);
-    window.addEventListener('resize', measure);
-    window.addEventListener('scroll', measure, true);
-    return () => { window.clearInterval(t); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
-  }, []);
   const look = useNotifyLook();
   const sizeOf = (n: AppNotification) => sizeFor(look, importanceOf(n, false));
   // one at a time (the top-most of the pile first, its countdown runs, then the next one comes) unless an admin switched it off
@@ -391,11 +378,10 @@ export const NotificationPopups: React.FC = () => {
   return createPortal(
     <>
       <style>{`
-        @keyframes np-in { from { transform: translateX(115%); opacity: 0 } to { transform: none; opacity: 1 } }
-        @media (max-width: 639px) { @keyframes np-in { from { transform: translateY(-120%) scale(.96); opacity: 0 } to { transform: none; opacity: 1 } } }
+        @keyframes np-in { from { transform: translateY(130%) scale(.96); opacity: 0 } to { transform: none; opacity: 1 } }
         @keyframes np-bar { from { transform: scaleX(1) } to { transform: scaleX(0) } }
       `}</style>
-      <div ref={host} data-keep-anim className="fixed z-[2147483000] top-[calc(0.75rem+env(safe-area-inset-top,0px))] inset-x-3 sm:inset-x-auto sm:top-[160px] sm:right-4 sm:w-[460px] flex flex-col items-end gap-2.5 pointer-events-none" style={top !== null ? { top } : undefined}>
+      <div ref={host} data-keep-anim className="fixed z-[2147483000] bottom-24 inset-x-3 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[460px] flex flex-col-reverse items-end gap-2.5 pointer-events-none">
         {hold && queue && (
           <button type="button" onClick={() => setHold(false)} className="pointer-events-auto self-end px-3.5 py-2 rounded-full bg-[#3A241F] text-white text-[11px] font-black shadow-lg cursor-pointer" data-popup-hold>
             {toPersianDigits(all.length)} اعلان در انتظار است — نمایش بعدی
