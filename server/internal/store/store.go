@@ -395,6 +395,13 @@ var schema = []string{
 	  done_at TIMESTAMPTZ,
 	  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 	)`,
+	// expiry days to be renewed in time (insurance, inspection, licence...): each warning is a reminder of the person
+	`CREATE TABLE IF NOT EXISTS reminder_deadlines (
+	  id TEXT PRIMARY KEY,
+	  user_id TEXT NOT NULL,
+	  data JSONB NOT NULL,
+	  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+	)`,
 	`CREATE INDEX IF NOT EXISTS reminders_user_idx ON reminders (user_id, status, due_at)`,
 	`CREATE INDEX IF NOT EXISTS reminders_due_idx ON reminders (status, due_at)`,
 	// meeting minutes («صورتجلسه»): one document per sheet; the colleagues named in it are kept apart so the list can be filtered

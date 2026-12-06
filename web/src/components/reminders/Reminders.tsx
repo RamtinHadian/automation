@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { askConfirm } from '../../lib/confirmDialog';
 import { Bell, BellRing, Check, Clock, ListTodo, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
-import { api, Reminder } from '../../lib/api';
+import { api, Deadline, Reminder } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
 import { toPersianDigits } from '../../lib/jalali';
 import { formatTaskDate, todayIso } from '../../lib/taskDates';
@@ -292,6 +292,89 @@ const ToTaskDialog: React.FC<{ r: Reminder; onClose: () => void; onDone: () => v
   );
 };
 
+const DEADLINE_KINDS = ['بیمهٔ بدنهٔ خودرو', 'بیمهٔ شخص ثالث خودرو', 'بیمهٔ مسئولیت', 'بیمهٔ آتش‌سوزی و ساختمان', 'بیمهٔ تجهیزات و کارگران', 'معاینهٔ فنی خودرو', 'عوارض و مالیات', 'گواهینامه و مجوز', 'اجاره و قرارداد', 'دامنه، سرور و لایسنس', 'سایر'];
+const WARN_CHOICES: [number, string][] = [[60, '۶۰ روز'], [30, '۳۰ روز'], [14, '۱۴ روز'], [7, '۷ روز'], [3, '۳ روز'], [1, '۱ روز'], [0, 'روز سررسید']];
+const daysTo = (date: string) => Math.round((new Date(date + 'T12:00:00').getTime() - new Date(todayIso() + 'T12:00:00').getTime()) / 86400000);
+
+/** One deadline: what, which day it expires, which warnings (days before) and at what time they pop up. */
+const DeadlineForm: React.FC<{ d: Partial<Deadline>; renew?: boolean; onClose: () => void; onSaved: () => void }> = ({ d, renew, onClose, onSaved }) => {
+  const { showToast } = useAppContext();
+  const [f, setF] = useState({ title: d.title || '', category: d.category || DEADLINE_KINDS[0], date: renew ? '' : d.date || '', time: d.time || '09:00', warnDays: d.warnDays || [30, 7, 1, 0], note: d.note || '' });
+  const [busy, setBusy] = useState(false);
+  const toggle = (n: number) => setF((x) => ({ ...x, warnDays: x.warnDays.includes(n) ? x.warnDays.filter((k) => k !== n) : [...x.warnDays, n] }));
+  const save = async () => {
+    if (!f.title.trim() || !f.date) return showToast('عنوان و تاریخ سررسید را بنویسید.');
+    setBusy(true);
+    try {
+      await api.deadlineSave({ id: d.id || 'dl-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), ...f, title: f.title.trim() });
+      showToast(renew ? 'تمدید ثبت شد و هشدارهای تازه ساخته شد.' : 'سررسید ثبت شد؛ سر وقت به شما هشدار می‌دهد.');
+      onSaved();
+    } catch (e) { showToast(e instanceof Error ? e.message : 'ذخیره نشد.'); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title={renew ? 'تمدید سررسید' : d.id ? 'ویرایش سررسید' : 'سررسید تازه'} onClose={onClose} footer={<><button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">انصراف</button><button type="button" disabled={busy} onClick={save} className="px-5 py-2.5 rounded-xl bg-[#7C3AED] text-white text-xs font-black cursor-pointer disabled:opacity-60" data-deadline-save>ذخیره</button></>}>
+      <div><span className={label}>نوع</span><select className={field} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{DEADLINE_KINDS.map((k) => <option key={k}>{k}</option>)}</select></div>
+      <div><span className={label}>عنوان (مثلاً نام خودرو و پلاک، شمارهٔ بیمه‌نامه)</span><input className={field} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div><span className={label}>{renew ? 'تاریخ سررسید تازه' : 'تاریخ سررسید'}</span><JalaliDateField value={f.date} onChange={(date) => setF({ ...f, date: date || '' })} /></div>
+        <div><span className={label}>ساعت هشدار</span><input type="time" className={field} value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></div>
+      </div>
+      <div>
+        <span className={label}>چند روز مانده هشدار بدهد؟</span>
+        <div className="flex flex-wrap gap-1.5">{WARN_CHOICES.map(([n, t]) => <button key={n} type="button" onClick={() => toggle(n)} aria-pressed={f.warnDays.includes(n)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border cursor-pointer ${f.warnDays.includes(n) ? 'bg-[#7C3AED] text-white border-[#7C3AED]' : 'bg-white text-[#3A241F] border-[#EBDBCE]'}`}>{t}</button>)}</div>
+      </div>
+      <div><span className={label}>توضیح (اختیاری)</span><input className={field} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="مثلاً شرکت بیمه، شمارهٔ تماس نمایندگی" /></div>
+    </Modal>
+  );
+};
+
+/** «سررسیدها»: insurance, inspection, licences … with their warnings. */
+const DeadlinesSection: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
+  const { showToast } = useAppContext();
+  const [list, setList] = useState<Deadline[] | null>(null);
+  const [form, setForm] = useState<{ d: Partial<Deadline>; renew?: boolean } | null>(null);
+  const load = useCallback(() => { api.deadlines().then((r) => setList(r.deadlines)).catch(() => setList([])); }, []);
+  useEffect(() => { load(); }, [load]);
+  const remove = async (d: Deadline) => {
+    if (!(await askConfirm(`سررسید «${d.title}» و هشدارهای آن حذف شود؟`))) return;
+    try { await api.deadlineDelete(d.id); load(); onChanged(); } catch (e) { showToast(e instanceof Error ? e.message : 'خطا'); }
+  };
+  return (
+    <div className="space-y-3 pt-2" data-deadlines>
+      <div className="flex items-center gap-3">
+        <div>
+          <h3 className="text-sm font-black text-[#3A241F]">سررسیدها (بیمه، معاینه، مجوز …)</h3>
+          <p className="text-[11px] font-bold text-[#8C6F66]">تاریخ پایان بیمهٔ خودروها، بیمهٔ مسئولیت و مواردی مثل آن را ثبت کنید؛ چند روز مانده و روز سررسید، پنجرهٔ یادآور به شما هشدار می‌دهد.</p>
+        </div>
+        <button type="button" onClick={() => setForm({ d: {} })} className="mr-auto flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl border border-[#7C3AED] text-[#7C3AED] text-xs font-black cursor-pointer" data-deadline-new>
+          <Plus className="w-4 h-4" /><span className="max-sm:sr-only">سررسید تازه</span>
+        </button>
+      </div>
+      {list && list.length === 0 && <div className="bg-white rounded-2xl border border-dashed border-[#EBDBCE] p-8 text-center text-xs font-bold text-[#8C6F66]">هنوز سررسیدی ثبت نشده است.</div>}
+      {list && list.length > 0 && (
+        <div className="bg-white rounded-2xl border border-[#EBDBCE] divide-y divide-[#F3E8DF] overflow-hidden">
+          {list.map((d) => {
+            const n = daysTo(d.date);
+            return (
+              <div key={d.id} className="px-4 py-3 flex items-center gap-3" data-deadline-row>
+                <span className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 text-white text-[11px] font-black ${n < 0 ? 'bg-rose-600' : n <= 7 ? 'bg-orange-500' : n <= 30 ? 'bg-amber-500' : 'bg-emerald-600'}`}>{n < 0 ? '!' : toPersianDigits(n)}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-black text-[#3A241F] truncate">{d.title}</div>
+                  <div className="text-[10px] font-bold text-[#8C6F66]">{d.category} · سررسید {formatTaskDate(d.date)} · {n < 0 ? `${toPersianDigits(-n)} روز گذشته` : n === 0 ? 'امروز' : `${toPersianDigits(n)} روز مانده`}</div>
+                </div>
+                <button type="button" onClick={() => setForm({ d, renew: true })} className="px-3 py-1.5 rounded-xl border border-emerald-200 text-emerald-800 text-[11px] font-black cursor-pointer" title="تمدید" aria-label="تمدید"><Repeat className="w-3.5 h-3.5 inline ml-1" /><span className="max-sm:sr-only">تمدید</span></button>
+                <button type="button" onClick={() => setForm({ d })} className="p-2 text-[#8C6F66] hover:text-[#3A241F] cursor-pointer" aria-label="ویرایش"><Pencil className="w-4 h-4" /></button>
+                <button type="button" onClick={() => remove(d)} className="p-2 text-[#8C6F66] hover:text-rose-700 cursor-pointer" aria-label="حذف"><Trash2 className="w-4 h-4" /></button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {form && <DeadlineForm d={form.d} renew={form.renew} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(); onChanged(); }} />}
+    </div>
+  );
+};
+
 export const RemindersView: React.FC = () => {
   const { list, reload } = useReminders();
   const { showToast, currentUser } = useAppContext();
@@ -360,6 +443,7 @@ export const RemindersView: React.FC = () => {
           {showDone && <div className="mt-2 bg-white rounded-2xl border border-[#EBDBCE] divide-y divide-[#F3E8DF] overflow-hidden">{done.map(row)}</div>}
         </div>
       )}
+      <DeadlinesSection onChanged={reload} />
       {toTask && <ToTaskDialog r={toTask} onClose={() => setToTask(null)} onDone={() => { setToTask(null); reload(); }} />}
       {edit && <ReminderForm r={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
     </div>

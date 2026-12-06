@@ -243,4 +243,7 @@ func registerReminders(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/reminders/{id}", auth.Require(remDelete))
 	mux.HandleFunc("POST /api/reminders/{id}/done", auth.Require(remDone))
 	mux.HandleFunc("POST /api/reminders/{id}/snooze", auth.Require(remSnooze))
+	mux.HandleFunc("GET /api/deadlines", auth.Require(deadlinesList))
+	mux.HandleFunc("PUT /api/deadlines/{id}", auth.Require(deadlinesPut))
+	mux.HandleFunc("DELETE /api/deadlines/{id}", auth.Require(deadlinesDelete))
 }

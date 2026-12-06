@@ -425,6 +425,9 @@ export interface WhCard {
   balance: number;
 }
 
+/** A thing that expires on a day (insurance, inspection, licence …) with its warnings; each warning is a reminder. */
+export interface Deadline { id: string; title: string; category: string; date: string; time: string; warnDays: number[]; note: string }
+
 export interface Reminder {
   id: string;
   title: string;
@@ -744,6 +747,9 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   notifications: () => request<{ notifications: AppNotification[] }>('GET', '/api/notifications'),
   markNotificationsRead: (ids?: string[]) => request<{ ok: true }>('POST', '/api/notifications/read', { ids }),
   reminders: () => request<{ reminders: Reminder[]; now: string }>('GET', '/api/reminders'),
+  deadlines: () => request<{ deadlines: Deadline[] }>('GET', '/api/deadlines'),
+  deadlineSave: (d: { id: string; title: string; category: string; date: string; time: string; warnDays: number[]; note: string }) => request<Deadline>('PUT', `/api/deadlines/${encodeURIComponent(d.id)}`, d),
+  deadlineDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/deadlines/${encodeURIComponent(id)}`),
   reminderCreate: (b: Record<string, unknown>) => request<Reminder>('POST', '/api/reminders', b),
   reminderUpdate: (id: string, b: Record<string, unknown>) => request<{ ok: true }>('PUT', `/api/reminders/${encodeURIComponent(id)}`, b),
   reminderDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/reminders/${encodeURIComponent(id)}`),
