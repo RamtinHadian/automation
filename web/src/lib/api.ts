@@ -426,7 +426,7 @@ export interface WhCard {
 }
 
 /** A thing that expires on a day (insurance, inspection, licence …) with its warnings; each warning is a reminder. */
-export interface Deadline { id: string; title: string; category: string; date: string; time: string; warnDays: number[]; note: string }
+export interface Deadline { id: string; title: string; category: string; date: string; time: string; warnDays: number[]; note: string; files?: { id: string; name: string; mime: string; size: number; at: string }[] }
 
 export interface Reminder {
   id: string;
@@ -749,6 +749,18 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   reminders: () => request<{ reminders: Reminder[]; now: string }>('GET', '/api/reminders'),
   deadlines: () => request<{ deadlines: Deadline[] }>('GET', '/api/deadlines'),
   deadlineSave: (d: { id: string; title: string; category: string; date: string; time: string; warnDays: number[]; note: string }) => request<Deadline>('PUT', `/api/deadlines/${encodeURIComponent(d.id)}`, d),
+  deadlineFileAdd: async (id: string, file: File) => {
+    const res = await fetch(`/api/deadlines/${encodeURIComponent(id)}/files?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { Authorization: `Bearer ${getToken() || ''}`, 'Content-Type': 'application/octet-stream' }, body: file });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, (j as { error?: string }).error || 'upload failed');
+    return j as { id: string; name: string; mime: string; size: number };
+  },
+  deadlineFileBlob: async (id: string, fid: string) => {
+    const res = await fetch(`/api/deadlines/${encodeURIComponent(id)}/files/${encodeURIComponent(fid)}`, { headers: { Authorization: `Bearer ${getToken() || ''}` } });
+    if (!res.ok) throw new ApiError(res.status, 'download failed');
+    return res.blob();
+  },
+  deadlineFileDelete: (id: string, fid: string) => request<{ ok: true }>('DELETE', `/api/deadlines/${encodeURIComponent(id)}/files/${encodeURIComponent(fid)}`),
   deadlineDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/deadlines/${encodeURIComponent(id)}`),
   reminderCreate: (b: Record<string, unknown>) => request<Reminder>('POST', '/api/reminders', b),
   reminderUpdate: (id: string, b: Record<string, unknown>) => request<{ ok: true }>('PUT', `/api/reminders/${encodeURIComponent(id)}`, b),

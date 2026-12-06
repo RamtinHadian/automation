@@ -19,6 +19,7 @@ import { warrantyEnd } from '../../lib/warranty';
 import { Warranty } from '../../types';
 import { canSub } from '../../lib/permissions';
 import { MinutesVoice } from './MinutesVoice';
+import { AttachmentThumb, AttachmentViewer } from '../common/AttachmentViewer';
 
 const uid = () => 'mn-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const STATUS_TEXT: Record<string, string> = { PRESENT: 'حاضر', ABSENT: 'غایب', EXCUSED: 'غایب موجه' };
@@ -137,9 +138,8 @@ const ScanBox: React.FC<{ m: Minutes; onChanged: () => void }> = ({ m, onChanged
     setBusy(true);
     try { await api.minutesScanAdd(m.id, f); showToast('اسکن امضاشده به صورتجلسه پیوست شد.'); onChanged(); } catch (e) { showToast(e instanceof Error ? e.message : 'پیوست نشد.'); } finally { setBusy(false); }
   };
-  const open = async (sid: string, name: string) => {
-    try { const b = await api.minutesScanBlob(m.id, sid); const u = URL.createObjectURL(b); const w = window.open(u, '_blank'); if (!w) downloadBlob(b, name); window.setTimeout(() => URL.revokeObjectURL(u), 60000); } catch { showToast('باز نشد.'); }
-  };
+  const [view, setView] = useState<number | null>(null);
+  const load = useCallback((sid: string) => api.minutesScanBlob(m.id, sid), [m.id]);
   const del = async (sid: string) => {
     if (!(await askConfirm('این پیوست حذف شود؟', { tone: 'danger', confirmText: 'حذف' }))) return;
     try { await api.minutesScanDelete(m.id, sid); onChanged(); } catch (e) { showToast(e instanceof Error ? e.message : 'حذف نشد.'); }
@@ -154,13 +154,14 @@ const ScanBox: React.FC<{ m: Minutes; onChanged: () => void }> = ({ m, onChanged
           <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(e) => { void add(e.target.files?.[0]); e.target.value = ''; }} data-minutes-scan-input />
         </label>
       </div>
-      {scans.map((s) => (
-        <div key={s.id} className="flex items-center gap-2 text-[11px] font-bold text-[#503730]">
-          <button type="button" onClick={() => void open(s.id, s.name)} className="truncate text-sky-800 hover:underline cursor-pointer" dir="auto">{s.name}</button>
-          <span className="text-[10px] text-[#8C6F66] shrink-0">{s.by} · {formatDateTime(s.at)}</span>
-          {currentUser.role === 'SUPER_ADMIN' && <button type="button" aria-label="حذف پیوست" onClick={() => void del(s.id)} className="text-rose-500 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>}
+      {scans.length > 0 && (
+        <div className="flex flex-wrap gap-2.5 pt-1">
+          {scans.map((s, k) => (
+            <AttachmentThumb key={s.id} item={s} load={load} onOpen={() => setView(k)} extra={currentUser.role === 'SUPER_ADMIN' ? <button type="button" aria-label="حذف پیوست" onClick={() => void del(s.id)} className="absolute top-1 left-1 p-1 rounded-full bg-white/90 text-rose-600 cursor-pointer"><Trash2 className="w-3 h-3" /></button> : null} />
+          ))}
         </div>
-      ))}
+      )}
+      {view !== null && <AttachmentViewer items={scans} start={view} load={load} onClose={() => setView(null)} />}
     </div>
   );
 };

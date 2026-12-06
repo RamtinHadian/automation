@@ -402,6 +402,18 @@ var schema = []string{
 	  data JSONB NOT NULL,
 	  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 	)`,
+	// scans of the papers of a deadline (the insurance policy, the card …)
+	`CREATE TABLE IF NOT EXISTS deadline_files (
+	  id TEXT PRIMARY KEY,
+	  deadline_id TEXT NOT NULL,
+	  user_id TEXT NOT NULL,
+	  name TEXT NOT NULL,
+	  mime TEXT NOT NULL,
+	  size INT NOT NULL,
+	  data BYTEA NOT NULL,
+	  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+	)`,
+	`CREATE INDEX IF NOT EXISTS deadline_files_idx ON deadline_files (deadline_id)`,
 	`CREATE INDEX IF NOT EXISTS reminders_user_idx ON reminders (user_id, status, due_at)`,
 	`CREATE INDEX IF NOT EXISTS reminders_due_idx ON reminders (status, due_at)`,
 	// meeting minutes («صورتجلسه»): one document per sheet; the colleagues named in it are kept apart so the list can be filtered

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { askConfirm } from '../../lib/confirmDialog';
-import { Bell, BellRing, Check, Clock, ListTodo, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
+import { Bell, BellRing, Check, Clock, ListTodo, Paperclip, Loader2, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
 import { api, Deadline, Reminder } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
 import { toPersianDigits } from '../../lib/jalali';
@@ -10,6 +10,7 @@ import { isAudioReady, isSoundEnabled, playSound } from '../../lib/notifications
 import { JalaliDateField } from '../tasks/TasksView';
 import { Modal, field, label } from '../crm/crmUi';
 import { PersonPickerMulti } from '../common/PersonPicker';
+import { AttachmentThumb, AttachmentViewer } from '../common/AttachmentViewer';
 import { Task, TaskPriority, User } from '../../types';
 import { adminMenuHidden } from '../../lib/permissions';
 
@@ -328,11 +329,47 @@ const DeadlineForm: React.FC<{ d: Partial<Deadline>; renew?: boolean; onClose: (
   );
 };
 
+/** The scanned papers of a deadline (the policy, the car card …): add, click to open the gallery, remove. */
+const DeadlineFiles: React.FC<{ d: Deadline; onClose: () => void; onChanged: () => void }> = ({ d, onClose, onChanged }) => {
+  const { showToast } = useAppContext();
+  const [files, setFiles] = useState(d.files || []);
+  const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<number | null>(null);
+  const load = useCallback((fid: string) => api.deadlineFileBlob(d.id, fid), [d.id]);
+  const add = async (list: FileList | null) => {
+    if (!list || !list.length) return;
+    setBusy(true);
+    try {
+      for (const f of Array.from(list)) { const it = await api.deadlineFileAdd(d.id, f); setFiles((x) => [...x, { ...it, at: new Date().toISOString() }]); }
+      showToast('مدرک پیوست شد.'); onChanged();
+    } catch (e) { showToast(e instanceof Error ? e.message : 'پیوست نشد.'); } finally { setBusy(false); }
+  };
+  const del = async (fid: string) => {
+    if (!(await askConfirm('این مدرک حذف شود؟', { tone: 'danger', confirmText: 'حذف' }))) return;
+    try { await api.deadlineFileDelete(d.id, fid); setFiles((x) => x.filter((k) => k.id !== fid)); onChanged(); } catch (e) { showToast(e instanceof Error ? e.message : 'حذف نشد.'); }
+  };
+  return (
+    <Modal title={`مدارک «${d.title}»`} onClose={onClose} footer={<button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">بستن</button>}>
+      <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl border-2 border-dashed border-[#C4B5FD] bg-violet-50/50 text-xs font-black text-violet-800 cursor-pointer" data-deadline-attach>
+        {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4" />}پیوست اسکن مدرک (PDF یا عکس)
+        <input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
+      </label>
+      {files.length === 0 ? <p className="text-center text-[11px] font-bold text-[#8C6F66] py-4">هنوز مدرکی پیوست نشده است.</p> : (
+        <div className="flex flex-wrap gap-3">
+          {files.map((f, k) => <AttachmentThumb key={f.id} item={f} load={load} onOpen={() => setView(k)} extra={<button type="button" aria-label="حذف مدرک" onClick={() => void del(f.id)} className="absolute top-1 left-1 p-1 rounded-full bg-white/90 text-rose-600 cursor-pointer"><Trash2 className="w-3 h-3" /></button>} />)}
+        </div>
+      )}
+      {view !== null && <AttachmentViewer items={files} start={view} load={load} onClose={() => setView(null)} />}
+    </Modal>
+  );
+};
+
 /** «سررسیدها»: insurance, inspection, licences … with their warnings. */
 const DeadlinesSection: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
   const { showToast } = useAppContext();
   const [list, setList] = useState<Deadline[] | null>(null);
   const [form, setForm] = useState<{ d: Partial<Deadline>; renew?: boolean } | null>(null);
+  const [filesOf, setFilesOf] = useState<Deadline | null>(null);
   const load = useCallback(() => { api.deadlines().then((r) => setList(r.deadlines)).catch(() => setList([])); }, []);
   useEffect(() => { load(); }, [load]);
   const remove = async (d: Deadline) => {
@@ -362,6 +399,7 @@ const DeadlinesSection: React.FC<{ onChanged: () => void }> = ({ onChanged }) =>
                   <div className="text-xs font-black text-[#3A241F] truncate">{d.title}</div>
                   <div className="text-[10px] font-bold text-[#8C6F66]">{d.category} · سررسید {formatTaskDate(d.date)} · {n < 0 ? `${toPersianDigits(-n)} روز گذشته` : n === 0 ? 'امروز' : `${toPersianDigits(n)} روز مانده`}</div>
                 </div>
+                <button type="button" onClick={() => setFilesOf(d)} className="px-2.5 py-1.5 rounded-xl border border-violet-200 text-violet-800 text-[11px] font-black cursor-pointer flex items-center gap-1" title="مدارک پیوست" aria-label="مدارک پیوست" data-deadline-files><Paperclip className="w-3.5 h-3.5" />{(d.files || []).length > 0 && <span>{toPersianDigits((d.files || []).length)}</span>}</button>
                 <button type="button" onClick={() => setForm({ d, renew: true })} className="px-3 py-1.5 rounded-xl border border-emerald-200 text-emerald-800 text-[11px] font-black cursor-pointer" title="تمدید" aria-label="تمدید"><Repeat className="w-3.5 h-3.5 inline ml-1" /><span className="max-sm:sr-only">تمدید</span></button>
                 <button type="button" onClick={() => setForm({ d })} className="p-2 text-[#8C6F66] hover:text-[#3A241F] cursor-pointer" aria-label="ویرایش"><Pencil className="w-4 h-4" /></button>
                 <button type="button" onClick={() => remove(d)} className="p-2 text-[#8C6F66] hover:text-rose-700 cursor-pointer" aria-label="حذف"><Trash2 className="w-4 h-4" /></button>
@@ -370,6 +408,7 @@ const DeadlinesSection: React.FC<{ onChanged: () => void }> = ({ onChanged }) =>
           })}
         </div>
       )}
+      {filesOf && <DeadlineFiles d={filesOf} onClose={() => setFilesOf(null)} onChanged={load} />}
       {form && <DeadlineForm d={form.d} renew={form.renew} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(); onChanged(); }} />}
     </div>
   );

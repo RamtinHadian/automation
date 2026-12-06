@@ -116,8 +116,10 @@ func deadlinesPut(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var raw []byte
 	var prevIDs []string
+	var prevFiles []any
 	if store.Pool.QueryRow(ctx, `SELECT data FROM reminder_deadlines WHERE id = $1 AND user_id = $2`, id, me.ID()).Scan(&raw) == nil {
 		prevIDs = jsonx.Strings(jsonx.Decode(raw), "reminderIds")
+		prevFiles = jsonx.Arr(jsonx.Decode(raw), "files")
 	} else {
 		var n int
 		_ = store.Pool.QueryRow(ctx, `SELECT count(*) FROM reminder_deadlines WHERE user_id = $1`, me.ID()).Scan(&n)
@@ -146,6 +148,9 @@ func deadlinesPut(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := jsonx.M{"id": id, "title": title, "category": clean(jsonx.Str(body, "category"), 60), "date": date, "time": clock, "warnDays": warn, "note": note, "reminderIds": ids, "updatedAt": nowISO()}
+	if len(prevFiles) > 0 {
+		data["files"] = prevFiles // the attached scans stay when the dates are changed or renewed
+	}
 	if _, err := store.Pool.Exec(ctx, `INSERT INTO reminder_deadlines (id, user_id, data) VALUES ($1, $2, $3::jsonb) ON CONFLICT (id) DO UPDATE SET data = $3::jsonb`, id, me.ID(), jsonx.Encode(data)); err != nil {
 		internalError(w)
 		return
@@ -162,6 +167,7 @@ func deadlinesDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	removeDeadlineReminders(r, me.ID(), jsonx.Strings(jsonx.Decode(raw), "reminderIds"))
+	_, _ = store.Pool.Exec(r.Context(), `DELETE FROM deadline_files WHERE deadline_id = $1 AND user_id = $2`, id, me.ID())
 	_, _ = store.Pool.Exec(r.Context(), `DELETE FROM reminder_deadlines WHERE id = $1 AND user_id = $2`, id, me.ID())
 	httpx.OK(w)
 }
