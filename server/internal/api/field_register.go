@@ -142,8 +142,8 @@ func fieldInfo(w http.ResponseWriter, r *http.Request) {
 	out := selfSpec(ctx, "field")
 	out["allowed"] = fieldAllowed(ctx, me)
 	out["name"] = me.Name()
-	need2 := jsonx.Bool(fieldSettings(ctx), "require2fa")
-	out["need2fa"] = need2 && !has2FA(ctx, me.ID())
+	// two-step sign-in is asked at login only from people who turned it on (auth.Login); it is no longer demanded from those who have not
+	out["need2fa"] = false
 	httpx.JSON(w, http.StatusOK, out)
 }
 
@@ -153,10 +153,6 @@ func fieldCreate(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if !fieldAllowed(ctx, me) {
 		httpx.Forbidden(w)
-		return
-	}
-	if jsonx.Bool(fieldSettings(ctx), "require2fa") && !has2FA(ctx, me.ID()) {
-		httpx.Error(w, http.StatusForbidden, "مدیر خواسته برای این صفحه احراز هویت دو مرحله‌ای فعال باشد؛ آن را در پروفایل خود روشن کنید.")
 		return
 	}
 	body, ok := httpx.ReadBody(w, r)

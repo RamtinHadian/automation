@@ -6,7 +6,7 @@ import { PackageSearch, Plus, Receipt, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
 import { toPersianDigits } from '../../lib/jalali';
-import { fold, matchesQuery } from '../../lib/customerSearch';
+import { fold, matchesQuery, titledName } from '../../lib/customerSearch';
 import { formatMoney, fromDisplay, toDisplay, unitName } from '../../lib/money';
 import { WarehousePicker, WarehouseProduct } from './WarehousePicker';
 import { issuerById, issuersOf, officialProblems } from '../../lib/proformaIssuer';
@@ -69,7 +69,7 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
     if (kind !== 'OFFICIAL' || !customer) return [] as string[];
     const merged = {
       sellerName: issuer.name, sellerNationalId: issuer.nationalId, sellerEconomicCode: issuer.economicCode, sellerAddress: issuer.address, sellerPostalCode: issuer.postalCode, sellerProvince: issuer.province, sellerCity: issuer.city,
-      buyerName: customer.name || customer.company, buyerNationalId: customer.kind === 'COMPANY' ? customer.nationalId : customer.nationalCode, buyerAddress: customer.address, buyerPostalCode: customer.postalCode, buyerProvince: customer.province, buyerCity: customer.city,
+      buyerName: titledName(customer) || customer.company, buyerNationalId: customer.kind === 'COMPANY' ? customer.nationalId : customer.nationalCode, buyerAddress: customer.address, buyerPostalCode: customer.postalCode, buyerProvince: customer.province, buyerCity: customer.city,
     };
     return officialProblems(merged as Parameters<typeof officialProblems>[0], items as never);
   }, [kind, customer, issuer, items]);

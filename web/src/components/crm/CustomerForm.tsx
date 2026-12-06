@@ -16,6 +16,25 @@ import { api } from '../../lib/api';
 import { askConfirm } from '../../lib/confirmDialog';
 import { requiredOf } from '../../lib/formConfig';
 
+
+const TITLES = ['آقای', 'خانم', 'دکتر', 'مهندس', 'استاد', 'حاج‌آقا', 'حاجی', 'سرکار خانم', 'جناب'];
+/** The title that is written BEFORE the name on invoices and proformas (آقای، خانم، دکتر، مهندس …): several can be chosen («آقای مهندس»). */
+const TitleChips: React.FC<{ value: string; onChange: (v: string) => void }> = ({ value, onChange }) => {
+  const parts = value.split(/\s+/).filter(Boolean);
+  const toggle = (t: string) => onChange((parts.includes(t) ? parts.filter((x) => x !== t) : [...parts, t]).join(' '));
+  return (
+    <div className="mb-3" data-title-chips>
+      <span className="block text-[11px] font-black text-[#3A241F] mb-1.5">لقب (قبل از نام در پیش‌فاکتور و فاکتور می‌آید)</span>
+      <div className="flex flex-wrap gap-1.5">
+        {TITLES.map((t) => (
+          <button key={t} type="button" onClick={() => toggle(t)} aria-pressed={parts.includes(t)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border cursor-pointer ${parts.includes(t) ? 'bg-[#6E1B1B] text-white border-[#6E1B1B]' : 'bg-white text-[#3A241F] border-[#EBDBCE] hover:bg-[#FAF5F1]'}`}>{t}</button>
+        ))}
+        <input className="px-3 py-1.5 rounded-full text-[11px] font-bold border border-[#EBDBCE] bg-[#FAF5F1] w-32" value={parts.filter((x) => !TITLES.includes(x)).join(' ')} onChange={(e) => onChange([...parts.filter((x) => TITLES.includes(x)), ...e.target.value.split(/\s+/).filter(Boolean)].join(' '))} placeholder="لقب دیگر…" />
+      </div>
+    </div>
+  );
+};
+
 const STATUS_LABEL: Record<CustomerStatus, string> = { LEAD: 'مشتری بالقوه', ACTIVE: 'مشتری فعال', INQUIRER: 'پرسشگر', INACTIVE: 'غیرفعال' };
 const COMPANY_TYPES = ['سهامی خاص', 'سهامی عام', 'مسئولیت محدود', 'تضامنی', 'نسبی', 'تعاونی', 'مؤسسه / انجمن', 'شخص حقیقی با کد اقتصادی', 'سایر'];
 
@@ -438,6 +457,7 @@ export const CustomerForm: React.FC<{
               </div>
             </Section>
             <Section title="مالک یا مسئول فروشگاه">
+              <TitleChips value={c.prefix || ''} onChange={(v) => patch({ prefix: v })} />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className={label}>نام</label>
@@ -467,6 +487,7 @@ export const CustomerForm: React.FC<{
         ) : !isCompany ? (
           <Section title="مشخصات شخص">
             {/* first the name; Enter walks on: name -> family name -> the mobile number */}
+            <TitleChips value={c.prefix || ''} onChange={(v) => patch({ prefix: v })} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className={label}>نام</label>

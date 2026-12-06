@@ -19,7 +19,7 @@ import { formatMoney, fromDisplay, toDisplay, unitName } from '../../lib/money';
 import { WarehousePicker, WarehouseProduct } from './WarehousePicker';
 import { DeliveryMinutesDialog } from '../minutes/DeliveryMinutesDialog';
 import { ProformaShareDialog } from './ProformaShare';
-import { fold, matchesQuery } from '../../lib/customerSearch';
+import { fold, matchesQuery, titledName } from '../../lib/customerSearch';
 
 const toman = formatMoney;
 const parseNumber = (s: string) => {
@@ -155,7 +155,7 @@ export const ProformaModal: React.FC<{
       buyerCounty: o.buyerCounty ?? '',
       buyerCity: o.buyerCity ?? customer?.city ?? '',
       paymentType: o.paymentType ?? 'CASH',
-      buyerName: o.buyerName ?? (customer?.name || deal.customerName),
+      buyerName: o.buyerName ?? titledName(customer, deal.customerName),
       buyerCompany: o.buyerCompany ?? customer?.company ?? '',
       buyerPhones: o.buyerPhones ?? (customer?.phones || []).join('، '),
       buyerAddress: o.buyerAddress ?? customer?.address ?? '',

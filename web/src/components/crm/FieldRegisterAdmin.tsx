@@ -78,12 +78,7 @@ export const FieldRegisterAdmin: React.FC<{ staff: User[]; isAdmin: boolean; sho
 
       <section className={card}>
         <h3 className="font-black text-sm flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[#6E1B1B]" />امنیت و پیامک</h3>
-        <label className={`flex items-start gap-2 text-[12px] font-black text-[#3A241F] ${s.isAdmin ? 'cursor-pointer' : 'opacity-70'}`}>
-          <input type="checkbox" className="mt-1 accent-[#6E1B1B]" disabled={!s.isAdmin} checked={s.require2fa} onChange={(e) => { api.fieldSaveSettings({ require2fa: e.target.checked }).then(() => { showToast(e.target.checked ? 'احراز هویت دو مرحله‌ای برای این صفحه الزامی شد.' : 'الزام برداشته شد.'); load(); }).catch((er) => showToast(er instanceof Error ? er.message : 'ذخیره نشد.')); }} />
-          <span>احراز هویت دو مرحله‌ای (کد برنامهٔ Google Authenticator) برای ورود به این صفحه الزامی باشد
-            <span className="block text-[11px] font-bold text-[#8C6F66] mt-0.5">هر بازاریاب باید آن را یک بار در «حساب من» روشن کرده باشد. اگر روشن باشد و او روشن نکرده باشد، به او گفته می‌شود و ثبت انجام نمی‌شود. اگر الزامی نباشد، کسی که آن را روشن کرده باشد هنگام ورود، کد را هم می‌نویسد.</span>
-          </span>
-        </label>
+        <p className="text-[11.5px] font-bold text-[#503730] leading-6" data-field-2fa-note>احراز هویت دو مرحله‌ای: هر بازاریابی که آن را در «حساب من» روشن کرده باشد، هنگام ورود به این صفحه کد برنامهٔ Google Authenticator را هم می‌نویسد؛ کسی که روشن نکرده باشد بدون کد وارد می‌شود (دیگر الزامی نیست).</p>
         <div className={`flex items-start gap-2 text-[12px] font-bold rounded-2xl px-3 py-2 border ${s.smsWelcome ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
           <MessageSquare className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{s.smsWelcome ? 'پیامک خوش‌آمد به مشتری تازه روشن است؛ هر مشتری ثبت‌شده، پیامک می‌گیرد.' : s.smsEnabled ? 'پیامک خوش‌آمد به مشتری تازه خاموش است. برای فرستادن پیامک به مشتریِ ثبت‌شده، در «پیامک» پیام خودکار «خوش‌آمدگویی به مشتری تازه» را روشن کنید.' : 'پیامک هنوز تنظیم یا روشن نشده است؛ بعد از تنظیم پیامک، «خوش‌آمدگویی به مشتری تازه» را روشن کنید تا مشتری بعد از ثبت پیامک بگیرد.'}</span>

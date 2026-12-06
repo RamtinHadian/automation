@@ -99,3 +99,10 @@ export function relevance(c: Customer, line: string | undefined, query: string):
   }
   return total;
 }
+
+/** The name as it is written on proformas and invoices: the chosen title first («آقای مهندس رضایی»). */
+export const titledName = (c: { prefix?: string; name?: string } | undefined | null, fallback = ''): string => {
+  const name = ((c && c.name) || fallback || '').trim();
+  const p = ((c && c.prefix) || '').trim();
+  return p && name && !name.startsWith(p) ? `${p} ${name}` : name;
+};

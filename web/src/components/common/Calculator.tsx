@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Calculator as CalcIcon, History, X } from 'lucide-react';
+import { Calculator as CalcIcon, Delete, History, X } from 'lucide-react';
+import { numberToPersianWords } from '../../lib/numberWords';
 
 // A pocket calculator in the style of a phone's: dark body, round keys, orange operators. It opens from the button next to the phone button,
 // floats above every page, can be dragged by its top part (mouse, finger or pen) and remembers where it was left.
@@ -59,6 +60,24 @@ const words = (raw: string): string => {
   }
   if (rest > 0 && out.length < 3) out.push(faDigits(rest));
   return (raw.startsWith('-') ? 'منفی ' : '') + out.join(' و ') + (n >= 1e12 ? '' : '');
+};
+
+const DEC_NAMES = ['', 'دهم', 'صدم', 'هزارم', 'ده‌هزارم', 'صدهزارم', 'میلیونیم', 'ده‌میلیونیم', 'صدمیلیونیم', 'میلیاردیم'];
+/** 3.14 -> «سه و چهارده صدم», 0.5 -> «پنج دهم»: the whole number in letters, with the decimals read as a fraction. */
+const fullWords = (raw: string): string => {
+  const v = parseFloat(raw);
+  if (!isFinite(v) || raw === 'خطا') return '';
+  const neg = v < 0;
+  const [ip, dp = ''] = raw.replace('-', '').split('.');
+  if (ip.replace(/\d/g, '').length || ip.length > 15) return '';
+  const dec = dp.replace(/0+$/, '').slice(0, 9);
+  const whole = Math.floor(Number(ip));
+  let t = numberToPersianWords(whole);
+  if (dec) {
+    const d = numberToPersianWords(Number(dec)) + ' ' + DEC_NAMES[dec.length];
+    t = whole === 0 ? d : `${t} و ${d}`;
+  }
+  return (neg && v !== 0 ? 'منفی ' : '') + t;
 };
 
 type Tok = number | '+' | '-' | '×' | '÷';
@@ -149,6 +168,11 @@ export const CalculatorHost: React.FC = () => {
   };
   const sign = () => cur !== 'خطا' && cur !== '0' && setCur(cur.startsWith('-') ? cur.slice(1) : '-' + cur);
   const percent = () => cur !== 'خطا' && (setCur(fmt(parseFloat(cur) / 100)), setFresh(true));
+  const unary = (f: (x: number) => number) => {
+    if (cur === 'خطا') return;
+    setCur(fmt(f(parseFloat(cur))));
+    setFresh(true);
+  };
   const back = () => !fresh && cur !== 'خطا' && setCur(cur.length <= 1 || (cur.length === 2 && cur.startsWith('-')) ? '0' : cur.slice(0, -1));
 
   // the keyboard works while the calculator is open and no field is being typed in
@@ -246,16 +270,21 @@ export const CalculatorHost: React.FC = () => {
           ))}
         </div>
       ) : (
-        <div className="h-[124px] px-3 flex flex-col justify-end items-end overflow-hidden" dir="ltr">
+        <div className="h-[150px] px-3 flex flex-col justify-end items-end overflow-hidden" dir="ltr">
           <div className="text-[15px] text-white/55 h-6 truncate max-w-full" dir="ltr">{expr}</div>
           <div className="font-light leading-none truncate max-w-full" style={{ fontSize: show(cur).length > 17 ? 26 : show(cur).length > 14 ? 31 : show(cur).length > 11 ? 38 : show(cur).length > 8 ? 46 : 56 }} dir="ltr" data-calc-display>
             {show(cur)}
           </div>
           <div className="text-[12px] text-orange-300/90 h-4 truncate max-w-full mt-1" dir="rtl" data-calc-words>{words(cur)}</div>
+          <div className="text-[11px] text-white/70 leading-4 h-8 overflow-hidden max-w-full text-right" dir="rtl" title={fullWords(cur)} data-calc-fullwords>{fullWords(cur)}</div>
         </div>
       )}
 
       <div className="grid grid-cols-4 gap-2.5 mt-2">
+        {key(<Delete className="w-6 h-6" />, back, 'fn', false, false, 'پاک‌کردن یک رقم')}
+        {key('√', () => unary((x) => (x < 0 ? NaN : Math.sqrt(x))), 'fn', false, false, 'جذر')}
+        {key('x²', () => unary((x) => x * x), 'fn', false, false, 'مجذور')}
+        {key('1/x', () => unary((x) => (x === 0 ? NaN : 1 / x)), 'fn', false, false, 'معکوس')}
         {key(cur === '0' && !toks.length ? 'C' : 'C', clear, 'fn', false, false, 'پاک‌کردن')}
         {key('±', sign, 'fn', false, false, 'تغییر علامت')}
         {key('%', percent, 'fn', false, false, 'درصد')}

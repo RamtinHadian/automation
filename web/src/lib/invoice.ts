@@ -1,6 +1,7 @@
 import type { Customer, Deal, DealInvoice, ProformaFields, SystemSettings, User } from '../types';
 import { issuerOf, officialProblems } from './proformaIssuer';
 import { buildProformaHtml, nextProformaNumber, ProformaRenderInput } from './proformaPdf';
+import { titledName } from './customerSearch';
 import { canSub } from './permissions';
 import { proformaReleased } from './proformaApproval';
 
@@ -36,7 +37,7 @@ export function invoiceBlocker(deal: Deal, settings: SystemSettings, customer?: 
     const merged = {
       sellerName: f.sellerName ?? issuer.name, sellerNationalId: f.sellerNationalId ?? issuer.nationalId, sellerEconomicCode: f.sellerEconomicCode ?? issuer.economicCode,
       sellerAddress: f.sellerAddress ?? issuer.address, sellerPostalCode: f.sellerPostalCode ?? issuer.postalCode, sellerProvince: f.sellerProvince ?? issuer.province, sellerCity: f.sellerCity ?? issuer.city,
-      buyerName: f.buyerName ?? (customer?.name || deal.customerName), buyerNationalId: f.buyerNationalId ?? (customer?.kind === 'COMPANY' ? customer.nationalId : customer?.nationalCode),
+      buyerName: f.buyerName ?? titledName(customer, deal.customerName), buyerNationalId: f.buyerNationalId ?? (customer?.kind === 'COMPANY' ? customer.nationalId : customer?.nationalCode),
       buyerAddress: f.buyerAddress ?? customer?.address, buyerPostalCode: f.buyerPostalCode ?? customer?.postalCode, buyerProvince: f.buyerProvince ?? customer?.province, buyerCity: f.buyerCity ?? customer?.city,
     };
     const lacks = officialProblems(merged as Parameters<typeof officialProblems>[0], deal.items || []);
