@@ -12,6 +12,7 @@ import { downloadCsv } from '../../lib/csv';
 import { formatMoney, unitName, fromDisplay, toDisplay } from '../../lib/money';
 import { canSub } from '../../lib/permissions';
 import { Contract, ContractStatus } from '../../types';
+import { buildContractHtml, buildRegisterHtml, printHtml } from '../../lib/contractHtml';
 import { Modal, field, label } from '../crm/crmUi';
 import { PersonPicker, customerItems, staffItems } from '../common/PersonPicker';
 import { MoneyInput, digitsOf, groupedFa } from '../common/MoneyInput';
@@ -59,28 +60,6 @@ const daysLeft = (c: Contract): number | null => {
 };
 
 const blank = (me: { id: string; fullName: string }): Contract => ({ id: uid(), title: '', kind: 'sale', partyName: '', partyContact: '', subject: '', body: '', notes: '', status: 'DRAFT', authorId: me.id, authorName: me.fullName, createdAt: new Date().toISOString(), ownerId: me.id, ownerName: me.fullName });
-
-/** A printed page of a contract (a hidden frame prints it, so no pop-up window is needed). */
-const printContract = (c: Contract, company: string) => {
-  const esc = (t: string) => t.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch] as string));
-  const html = `<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><title>${esc(c.title)}</title><style>
-    @page{size:A4;margin:18mm 16mm}body{font-family:Vazirmatn,Tahoma,sans-serif;color:#111;font-size:13px;line-height:2.1}
-    .top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #333;padding-bottom:8px;margin-bottom:14px}
-    h1{font-size:18px;margin:0 0 4px}.meta{font-size:11px;color:#444;line-height:1.8;text-align:left}.body{white-space:pre-wrap;text-align:justify}
-    .sign{display:flex;justify-content:space-around;margin-top:46px;font-size:12px}.sign div{width:40%;text-align:center;border-top:1px solid #555;padding-top:6px}</style></head><body>
-    <div class="top"><div><h1>${esc(c.title)}</h1><div>${esc(company)}${c.partyName ? ' ـ ' + esc(c.partyName) : ''}</div></div>
-    <div class="meta">${c.number ? 'شمارهٔ ثبت: ' + esc(toPersianDigits(c.number)) + '<br>' : ''}${c.registeredAt ? 'تاریخ ثبت: ' + esc(formatTaskDate(c.registeredAt.slice(0, 10))) : ''}</div></div>
-    <div class="body">${esc(c.body || '')}</div>
-    <div class="sign"><div>${esc(company)}</div><div>${esc(c.partyName || 'طرف قرارداد')}</div></div></body></html>`;
-  const f = document.createElement('iframe');
-  f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
-  f.srcdoc = html;
-  f.onload = () => {
-    try { f.contentWindow?.focus(); f.contentWindow?.print(); } catch { /* the print window is blocked */ }
-    window.setTimeout(() => f.remove(), 60000);
-  };
-  document.body.appendChild(f);
-};
 
 /** The icon button of a phone: an icon only (the name stays for screen readers and as a tooltip). */
 const Ib: React.FC<{ icon: React.ElementType; text: string; onClick: () => void; tone?: string; disabled?: boolean; busy?: boolean; data?: string }> = ({ icon: Icon, text, onClick, tone = 'bg-white text-[#3A241F] border-[#EBDBCE] hover:bg-[#FAF5F1]', disabled, busy, data }) => (
@@ -273,7 +252,7 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
       footer={
         <div className="flex flex-wrap items-center gap-2 w-full max-sm:flex-nowrap max-sm:justify-between" data-icon-footer>
           {exists && !isRegistered(c.status) && <Ib icon={Trash2} text="حذف پیش‌نویس" onClick={() => void remove()} tone="bg-white text-rose-700 border-rose-200 hover:bg-rose-50" />}
-          <Ib icon={Printer} text="چاپ" onClick={() => printContract(c, company)} disabled={!c.body.trim()} />
+          <Ib icon={Printer} text="چاپ" onClick={() => printHtml(buildContractHtml(c, settings, kindLabel(c.kind)))} disabled={!c.body.trim()} />
           <span className="flex-1 max-sm:hidden" />
           {editable && <Ib icon={FileText} text="ذخیره پیش‌نویس" onClick={() => void save('DRAFT')} busy={busy === 'DRAFT'} data="save-draft" />}
           {editable && c.status === 'DRAFT' && exists && <Ib icon={Repeat2} text="به گردش بده" onClick={() => void circulate()} busy={busy === 'circulate'} tone="bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100" data="circulate" />}
@@ -394,7 +373,7 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
 
 /** «قراردادها»: the contracts of the company, and the register («دفتر ثبت») of the secretariat. */
 export const ContractsView: React.FC = () => {
-  const { currentUser } = useAppContext();
+  const { currentUser, settings } = useAppContext();
   const [list, setList] = useState<Contract[] | null>(null);
   const [rights, setRights] = useState({ secretariat: false, seeAll: false });
   const [err, setErr] = useState('');
@@ -427,15 +406,7 @@ export const ContractsView: React.FC = () => {
   const create = () => setOpen(blank(currentUser));
 
   const exportRegister = () => downloadCsv('دفتر-ثبت-قراردادها.csv', [['شمارهٔ ثبت', 'تاریخ ثبت', 'عنوان', 'طرف قرارداد', 'نوع', `مبلغ (${unitName()})`, 'شروع', 'پایان', 'وضعیت', 'ثبت‌کننده'], ...registered.map((c) => [c.number, (c.registeredAt || '').slice(0, 10), c.title, c.partyName, kindLabel(c.kind), c.amount ? toDisplay(c.amount) : '', c.startDate || '', c.endDate || '', STATUS[c.status].label, c.registeredByName || ''])]);
-  const printRegister = () => {
-    const esc = (t: string) => String(t).replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch] as string));
-    const rows = registered.map((c) => `<tr><td>${esc(toPersianDigits(c.number || ''))}</td><td>${esc(c.registeredAt ? formatTaskDate(c.registeredAt.slice(0, 10)) : '')}</td><td>${esc(c.title)}</td><td>${esc(c.partyName)}</td><td>${esc(kindLabel(c.kind))}</td><td>${esc(STATUS[c.status].label)}</td></tr>`).join('');
-    const f = document.createElement('iframe');
-    f.style.cssText = 'position:fixed;width:0;height:0;border:0';
-    f.srcdoc = `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>@page{size:A4 landscape;margin:12mm}body{font-family:Vazirmatn,Tahoma,sans-serif;font-size:12px}h1{font-size:16px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #444;padding:5px 7px;text-align:right}th{background:#eee}</style></head><body><h1>دفتر ثبت قراردادها</h1><table><tr><th>شمارهٔ ثبت</th><th>تاریخ ثبت</th><th>عنوان</th><th>طرف قرارداد</th><th>نوع</th><th>وضعیت</th></tr>${rows}</table></body></html>`;
-    f.onload = () => { try { f.contentWindow?.focus(); f.contentWindow?.print(); } catch { /* blocked */ } window.setTimeout(() => f.remove(), 60000); };
-    document.body.appendChild(f);
-  };
+  const printRegister = () => printHtml(buildRegisterHtml(registered, settings, kindLabel, (st) => STATUS[st as ContractStatus]?.label || st));
 
   const card = (c: Contract) => {
     const d = daysLeft(c);
