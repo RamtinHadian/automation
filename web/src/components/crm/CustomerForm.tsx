@@ -436,6 +436,7 @@ export const CustomerForm: React.FC<{
         {isShop ? (
           <>
             <Section title="مشخصات فروشگاه">
+              <TitleChips value={c.prefix || ''} onChange={(v) => patch({ prefix: v })} />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2">
                   <label className={label}>نام فروشگاه</label>
@@ -457,7 +458,6 @@ export const CustomerForm: React.FC<{
               </div>
             </Section>
             <Section title="مالک یا مسئول فروشگاه">
-              <TitleChips value={c.prefix || ''} onChange={(v) => patch({ prefix: v })} />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className={label}>نام</label>
@@ -501,6 +501,7 @@ export const CustomerForm: React.FC<{
           </Section>
         ) : (
           <Section title="مشخصات رسمی شرکت">
+            <TitleChips value={c.prefix || ''} onChange={(v) => patch({ prefix: v })} />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="sm:col-span-2">
                 <label className={label}>نام شرکت</label>
