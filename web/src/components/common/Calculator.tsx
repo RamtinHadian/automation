@@ -98,7 +98,7 @@ const calc = (toks: Tok[]): number => {
 };
 
 const KEY = 'hm_calc_pos_v1';
-const W = 300;
+const BASE_W = 300;
 
 export const CalculatorHost: React.FC = () => {
   const open = useOpen();
@@ -107,6 +107,9 @@ export const CalculatorHost: React.FC = () => {
   const [fresh, setFresh] = useState(false); // the next digit starts a new number (after = or an operator)
   const [history, setHistory] = useState<{ line: string; raw: string }[]>([]);
   const [showHist, setShowHist] = useState(false);
+  // the box grows with the number: a long number (and its words) gets a wider, taller box so everything fits
+  const digitsLen = cur.replace(/[^0-9]/g, '').length;
+  const W = Math.min(typeof window !== 'undefined' ? window.innerWidth - 8 : 600, BASE_W + (digitsLen > 9 ? 60 : 0) + (digitsLen > 12 ? 60 : 0) + (digitsLen > 15 ? 60 : 0));
   const [pos, setPos] = useState<{ x: number; y: number }>(() => {
     try {
       const p = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -122,7 +125,7 @@ export const CalculatorHost: React.FC = () => {
   const clamp = useCallback((x: number, y: number) => {
     const h = box.current?.offsetHeight || 460;
     return { x: Math.min(Math.max(4, x), Math.max(4, window.innerWidth - W - 4)), y: Math.min(Math.max(4, y), Math.max(4, window.innerHeight - Math.min(h, 120))) };
-  }, []);
+  }, [W]);
   useEffect(() => {
     if (!open) return;
     const on = () => setPos((p) => clamp(p.x, p.y));
@@ -270,13 +273,13 @@ export const CalculatorHost: React.FC = () => {
           ))}
         </div>
       ) : (
-        <div className="h-[150px] px-3 flex flex-col justify-end items-end overflow-hidden" dir="ltr">
+        <div className="min-h-[150px] px-3 flex flex-col justify-end items-end" dir="ltr">
           <div className="text-[15px] text-white/55 h-6 truncate max-w-full" dir="ltr">{expr}</div>
-          <div className="font-light leading-none truncate max-w-full" style={{ fontSize: show(cur).length > 17 ? 26 : show(cur).length > 14 ? 31 : show(cur).length > 11 ? 38 : show(cur).length > 8 ? 46 : 56 }} dir="ltr" data-calc-display>
+          <div className="font-light leading-none max-w-full whitespace-nowrap" style={{ fontSize: Math.max(24, Math.min(56, Math.floor((W - 36) / (Math.max(show(cur).length, 1) * 0.56)))) }} dir="ltr" data-calc-display>
             {show(cur)}
           </div>
-          <div className="text-[12px] text-orange-300/90 h-4 truncate max-w-full mt-1" dir="rtl" data-calc-words>{words(cur)}</div>
-          <div className="text-[11px] text-white/70 leading-4 h-8 overflow-y-auto max-w-full text-right" dir="rtl" data-calc-fullwords>{fullWords(cur)}</div>
+          <div className="text-[12px] text-orange-300/90 leading-5 max-w-full mt-1 text-right break-words" dir="rtl" data-calc-words>{words(cur)}</div>
+          <div className="text-[11px] text-white/70 leading-5 max-w-full text-right break-words" dir="rtl" data-calc-fullwords>{fullWords(cur)}</div>
         </div>
       )}
 
