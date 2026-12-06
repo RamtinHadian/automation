@@ -1,4 +1,5 @@
 import fontUrl from 'vazirmatn/fonts/webfonts/Vazirmatn[wght].woff2?url';
+import { titledName } from './customerSearch';
 import { Customer, Deal, SystemSettings } from '../types';
 import { formatMoney, unitName } from './money';
 import { toPersianDigits } from './jalali';
@@ -136,7 +137,7 @@ export function buildThermalHtml(deal: Deal, customer: Customer | undefined, set
   <hr class="hr">
   <div class="kv"><span class="k">شمارهٔ فاکتور</span><span class="v">${toPersianDigits(inv.number || '—')}</span></div>
   <div class="kv"><span class="k">تاریخ</span><span class="v">${toPersianDigits(formatTaskDate(inv.issuedAt.slice(0, 10)))}</span></div>
-  <div class="kv"><span class="k">مشتری</span><span class="v">${esc(deal.customerName || customer?.name || '')}</span></div>
+  <div class="kv"><span class="k">مشتری</span><span class="v">${esc(customer ? titledName(customer, deal.customerName) : deal.customerName || '')}</span></div>
   ${phone ? `<div class="kv"><span class="k">تلفن</span><span class="v" dir="ltr">${toPersianDigits(esc(phone))}</span></div>` : ''}
   <hr class="hr">
   ${rows || '<div style="text-align:center">—</div>'}

@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { titledName } from './customerSearch';
 import fontUrl from 'vazirmatn/fonts/webfonts/Vazirmatn[wght].woff2?url';
 import { issuerOf, MAIN_ISSUER_ID, titleFor } from './proformaIssuer';
 import { proformaReleased } from './proformaApproval';
@@ -128,7 +129,8 @@ export function buildProformaHtml(input: ProformaRenderInput, mode: 'print' | 'p
   const buyerEco = f.buyerEconomicCode ?? customer?.economicCode ?? '';
   const buyerPostal = f.buyerPostalCode ?? customer?.postalCode ?? '';
   const hasCodes = official || items.some((i) => i.code);
-  const buyerName = f.buyerName ?? (customer?.name || deal.customerName);
+  // the customer's title (آقای، خانم، دکتر …) goes before the name, also on documents made before the title was chosen
+  const buyerName = f.buyerName == null ? titledName(customer, deal.customerName) : customer && f.buyerName.trim() === (customer.name || '').trim() ? titledName(customer) : f.buyerName;
   const buyerCompany = f.buyerCompany ?? customer?.company ?? '';
   const buyerPhones = f.buyerPhones ?? (customer?.phones || []).join('، ');
   const buyerAddress = f.buyerAddress ?? customer?.address ?? '';

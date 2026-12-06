@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { titledName } from './customerSearch';
 import fontUrl from 'vazirmatn/fonts/webfonts/Vazirmatn[wght].woff2?url';
 import { issuerOf } from './proformaIssuer';
 import { proformaReleased } from './proformaApproval';
@@ -63,7 +64,7 @@ export function buildOfficialHtml(input: ProformaRenderInput, mode: 'print' | 'p
     phone: f.sellerPhone ?? issuer.phone ?? '',
   };
   const buyer = {
-    name: f.buyerName ?? (customer?.kind === 'COMPANY' ? customer.company || customer.name : customer?.name || deal.customerName),
+    name: f.buyerName ?? (customer?.kind === 'COMPANY' ? customer.company || customer.name : titledName(customer, deal.customerName)),
     eco: f.buyerEconomicCode ?? customer?.economicCode ?? '',
     nid: f.buyerNationalId ?? (customer?.kind === 'COMPANY' ? customer.nationalId : customer?.nationalCode) ?? '',
     reg: customer?.registrationNumber ?? '',
