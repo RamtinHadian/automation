@@ -23,16 +23,16 @@ const useOpen = () =>
   );
 
 const FA = '۰۱۲۳۴۵۶۷۸۹';
-// the calculator shows English digits (FA is only used to read Persian digits typed on the keyboard)
-const fa = (s: string) => s;
+// the calculator shows Persian digits with the Persian separators (٬ for thousands, ٫ for the decimal point); inside it keeps plain numbers
+const fa = (s: string) => s.replace(/\d/g, (d) => FA[Number(d)]);
 
 /** 1234567.5 -> ۱٬۲۳۴٬۵۶۷٫۵ (the number as typed: keeps a trailing point and zeros). */
 const show = (raw: string) => {
   if (raw === 'خطا') return raw;
   const neg = raw.startsWith('-');
   const [i, d] = raw.replace('-', '').split('.');
-  const grouped = i.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return fa((neg ? '-' : '') + grouped) + (d !== undefined ? '.' + d : '');
+  const grouped = i.replace(/\B(?=(\d{3})+(?!\d))/g, '٬');
+  return fa((neg ? '-' : '') + grouped) + (d !== undefined ? '٫' + fa(d) : '');
 };
 
 const fmt = (n: number) => {
@@ -105,7 +105,7 @@ export const CalculatorHost: React.FC = () => {
   const [toks, setToks] = useState<Tok[]>([]);
   const [cur, setCur] = useState('0');
   const [fresh, setFresh] = useState(false); // the next digit starts a new number (after = or an operator)
-  const [history, setHistory] = useState<string[]>([]);
+  const [history, setHistory] = useState<{ line: string; raw: string }[]>([]);
   const [showHist, setShowHist] = useState(false);
   const [pos, setPos] = useState<{ x: number; y: number }>(() => {
     try {
@@ -155,8 +155,8 @@ export const CalculatorHost: React.FC = () => {
     if (cur === 'خطا' || !toks.length || (fresh && typeof toks[toks.length - 1] === 'string' && toks.length < 2)) return;
     const all = fresh && typeof toks[toks.length - 1] === 'string' ? toks.slice(0, -1) : [...toks, parseFloat(cur)];
     const r = calc(all as Tok[]);
-    const line = fa(all.map((t) => (typeof t === 'number' ? fmt(t) : t)).join(' ')) + ' = ' + show(fmt(r));
-    setHistory((h) => [line, ...h].slice(0, 20));
+    const line = all.map((t) => (typeof t === 'number' ? show(fmt(t)) : t)).join(' ') + ' = ' + show(fmt(r));
+    setHistory((h) => [{ line, raw: fmt(r) }, ...h].slice(0, 20));
     setToks([]);
     setCur(fmt(r));
     setFresh(true);
@@ -200,7 +200,7 @@ export const CalculatorHost: React.FC = () => {
 
   if (!open) return null;
 
-  const expr = fa(toks.map((t) => (typeof t === 'number' ? fmt(t) : t)).join(' ') + (fresh || !toks.length ? '' : ' ' + cur));
+  const expr = toks.map((t) => (typeof t === 'number' ? show(fmt(t)) : t)).join(' ') + (fresh || !toks.length ? '' : ' ' + show(cur));
   const startDrag = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('button')) return;
     e.preventDefault();
@@ -264,8 +264,8 @@ export const CalculatorHost: React.FC = () => {
         <div className="h-[110px] overflow-y-auto px-2 text-right text-xs text-white/70 space-y-1.5" dir="rtl">
           {history.length === 0 && <div className="text-white/40 pt-8 text-center">هنوز محاسبه‌ای نشده است.</div>}
           {history.map((h, i) => (
-            <button key={i} type="button" onClick={() => { setCur(h.split(' = ')[1].replace(/,/g, '')); setFresh(true); setShowHist(false); }} className="block w-full text-right hover:text-white cursor-pointer">
-              {h}
+            <button key={i} type="button" onClick={() => { setCur(h.raw); setFresh(true); setShowHist(false); }} className="block w-full text-right hover:text-white cursor-pointer" dir="ltr">
+              {h.line}
             </button>
           ))}
         </div>
@@ -276,7 +276,7 @@ export const CalculatorHost: React.FC = () => {
             {show(cur)}
           </div>
           <div className="text-[12px] text-orange-300/90 h-4 truncate max-w-full mt-1" dir="rtl" data-calc-words>{words(cur)}</div>
-          <div className="text-[11px] text-white/70 leading-4 h-8 overflow-hidden max-w-full text-right" dir="rtl" title={fullWords(cur)} data-calc-fullwords>{fullWords(cur)}</div>
+          <div className="text-[11px] text-white/70 leading-4 h-8 overflow-y-auto max-w-full text-right" dir="rtl" data-calc-fullwords>{fullWords(cur)}</div>
         </div>
       )}
 
@@ -295,8 +295,8 @@ export const CalculatorHost: React.FC = () => {
         {key('−', () => op('-'), 'op', false, lastOp === '-')}
         {['1', '2', '3'].map((d) => <React.Fragment key={d}>{key(fa(d), () => digit(d))}</React.Fragment>)}
         {key('+', () => op('+'), 'op', false, lastOp === '+')}
-        {key('0', () => digit('0'), 'num', true)}
-        {key('.', () => digit('.'))}
+        {key(fa('0'), () => digit('0'), 'num', true)}
+        {key('٫', () => digit('.'), 'num', false, false, 'اعشار')}
         {key('=', equals, 'op')}
       </div>
     </div>
