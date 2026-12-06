@@ -384,7 +384,7 @@ export const ContractsView: React.FC = () => {
         <Ib icon={FilePlus2} text="قرارداد تازه" onClick={create} tone="bg-[#6E1B1B] text-white border-[#6E1B1B] hover:bg-[#581717]" data="new-contract" />
       </div>
 
-      <SubTabs tone="maroon" value={tab} onChange={(k) => setTab(k as 'list' | 'register')} tabs={[{ id: 'list', label: 'قراردادها', Icon: FileSignature, count: all.length }, { id: 'register', label: 'دبیرخانه', Icon: Stamp, badge: rights.secretariat ? awaiting.length : 0 }]} />
+      <SubTabs tone="maroon" value={tab} onChange={(k) => setTab(k as 'list' | 'register')} tabs={rights.secretariat ? [{ id: 'list', label: 'قراردادها', Icon: FileSignature, count: all.length }, { id: 'register', label: 'دبیرخانه', Icon: Stamp, badge: awaiting.length }] : [{ id: 'list', label: 'قراردادها', Icon: FileSignature, count: all.length }]} />
 
       {err && <div className="py-8 text-center text-xs font-bold text-rose-600">{err}</div>}
       {!err && list === null && <div className="py-12 text-center text-xs font-bold text-gray-400">در حال بارگذاری…</div>}
@@ -412,7 +412,7 @@ export const ContractsView: React.FC = () => {
         </>
       )}
 
-      {!err && list !== null && tab === 'register' && (
+      {!err && list !== null && tab === 'register' && rights.secretariat && (
         <div className="space-y-4" data-contract-register>
           <div className="rounded-2xl border border-[#EBDBCE] bg-[#FAF5F1]/60 px-3.5 py-3 text-[11.5px] font-bold text-[#503730] leading-6">
             دبیرخانه هر قرارداد را در «دفتر ثبت» شماره می‌دهد (مثل <b dir="ltr">{toPersianDigits('ق-1405-0001')}</b>؛ شماره هر سال از نو شروع می‌شود). قرارداد ثبت‌شده قفل است، حذف نمی‌شود و تاریخچهٔ تغییر وضعیتش نگه داشته می‌شود.

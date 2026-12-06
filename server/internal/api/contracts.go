@@ -31,9 +31,9 @@ import (
 
 func contractsAllowed(me auth.User) bool { return !subOff(me, "files.contracts") }
 
-// the secretariat: registers the contracts, keeps the register
+// the secretariat: only the CEO (the authorised signer) and the person the CEO names (flag canRegisterContracts); registers the contracts, keeps the register
 func contractsSecretariat(me auth.User) bool {
-	return me.IsAdmin() || jsonx.Bool(me.M, "canRegisterContracts")
+	return jsonx.Bool(me.M, "canSignOfficialLetters") || jsonx.Bool(me.M, "canRegisterContracts")
 }
 
 func contractsSeeAll(me auth.User) bool {
