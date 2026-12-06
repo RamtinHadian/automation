@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { askConfirm } from '../../lib/confirmDialog';
 import { Bell, BellRing, Check, Clock, ListTodo, Paperclip, Loader2, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
@@ -11,6 +11,7 @@ import { JalaliDateField } from '../tasks/TasksView';
 import { Modal, field, label } from '../crm/crmUi';
 import { PersonPickerMulti } from '../common/PersonPicker';
 import { AttachmentThumb, AttachmentViewer } from '../common/AttachmentViewer';
+import { toWebpIfImage } from '../../lib/imageWebp';
 import { Task, TaskPriority, User } from '../../types';
 import { adminMenuHidden } from '../../lib/permissions';
 
@@ -302,7 +303,18 @@ const DeadlineForm: React.FC<{ d: Partial<Deadline>; renew?: boolean; onClose: (
   const { showToast } = useAppContext();
   const [f, setF] = useState({ title: d.title || '', category: d.category || DEADLINE_KINDS[0], date: renew ? '' : d.date || '', time: d.time || '09:00', warnDays: d.warnDays || [30, 7, 1, 0], note: d.note || '' });
   const [busy, setBusy] = useState(false);
-  const [pending, setPending] = useState<File[]>([]);
+  const [pending, setPending] = useState<{ file: File; url: string }[]>([]);
+  const [viewPending, setViewPending] = useState<number | null>(null);
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+  useEffect(() => () => pendingRef.current.forEach((p) => p.url && URL.revokeObjectURL(p.url)), []);
+  // a picture is turned into WebP the moment it is chosen, so the thumbnail and the size shown are those of the file that will be saved
+  const addPending = async (got: File[]) => {
+    const conv = await Promise.all(got.map((g) => toWebpIfImage(g)));
+    setPending((x) => [...x, ...conv.map((file) => ({ file, url: file.type.startsWith('image/') ? URL.createObjectURL(file) : '' }))]);
+  };
+  const loadPending = useCallback((id: string) => Promise.resolve<Blob>(pendingRef.current[Number(id)].file), []);
+  const removePending = (k: number) => setPending((x) => { if (x[k]?.url) URL.revokeObjectURL(x[k].url); return x.filter((_, i) => i !== k); });
   const toggle = (n: number) => setF((x) => ({ ...x, warnDays: x.warnDays.includes(n) ? x.warnDays.filter((k) => k !== n) : [...x.warnDays, n] }));
   const save = async () => {
     if (!f.title.trim() || !f.date) return showToast('عنوان و تاریخ سررسید را بنویسید.');
@@ -311,7 +323,7 @@ const DeadlineForm: React.FC<{ d: Partial<Deadline>; renew?: boolean; onClose: (
       const id = d.id || 'dl-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
       await api.deadlineSave({ id, ...f, title: f.title.trim() });
       let failed = 0;
-      for (const file of pending) { try { await api.deadlineFileAdd(id, file); } catch { failed++; } } // pictures are turned into WebP on the way
+      for (const { file } of pending) { try { await api.deadlineFileAdd(id, file); } catch { failed++; } } // pictures are turned into WebP on the way
       showToast(failed ? `سررسید ثبت شد، ولی ${toPersianDigits(failed)} مدرک پیوست نشد (حجم یا نوع فایل)؛ از دکمهٔ «مدارک» دوباره امتحان کنید.` : renew ? 'تمدید ثبت شد و هشدارهای تازه ساخته شد.' : pending.length ? 'سررسید و مدارک ثبت شد.' : 'سررسید ثبت شد؛ سر وقت به شما هشدار می‌دهد.');
       onSaved();
     } catch (e) { showToast(e instanceof Error ? e.message : 'ذخیره نشد.'); } finally { setBusy(false); }
@@ -333,19 +345,23 @@ const DeadlineForm: React.FC<{ d: Partial<Deadline>; renew?: boolean; onClose: (
         <span className={label}>پیوست مدارک (اسکن بیمه‌نامه، کارت خودرو … — PDF یا عکس){d.files?.length ? ` · ${toPersianDigits(d.files.length)} مدرک از قبل دارد` : ''}</span>
         <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl border-2 border-dashed border-[#C4B5FD] bg-violet-50/50 text-xs font-black text-violet-800 cursor-pointer">
           <Paperclip className="w-4 h-4" />انتخاب فایل
-          <input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { const got = Array.from(e.target.files || []); if (got.length) setPending((x) => [...x, ...got]); e.target.value = ''; }} data-deadline-form-attach />
+          <input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { const got = Array.from(e.target.files || []); if (got.length) void addPending(got); e.target.value = ''; }} data-deadline-form-attach />
         </label>
         {pending.length > 0 && (
-          <div className="flex flex-wrap gap-2 mt-2">
-            {pending.map((file, k) => (
-              <span key={k} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white border border-[#EBDBCE] text-[11px] font-bold text-[#3A241F] max-w-full">
-                <Paperclip className="w-3 h-3 text-violet-600 shrink-0" /><span className="truncate max-w-[180px]" dir="auto">{file.name}</span>
-                <button type="button" aria-label="برداشتن" onClick={() => setPending((x) => x.filter((_, i) => i !== k))} className="text-rose-500 cursor-pointer">×</button>
-              </span>
+          <div className="flex flex-wrap gap-2.5 mt-2.5">
+            {pending.map((p, k) => (
+              <div key={k} className="relative" data-deadline-pending>
+                <button type="button" onClick={() => setViewPending(k)} className="block w-24 h-24 rounded-xl overflow-hidden border border-[#EBDBCE] bg-[#FAF5F1] cursor-pointer hover:shadow-md" title={p.file.name} aria-label={`نمایش ${p.file.name}`}>
+                  {p.url ? <img src={p.url} alt={p.file.name} className="w-full h-full object-cover" /> : <span className="flex flex-col items-center justify-center h-full gap-1 text-[#6E1B1B]"><Paperclip className="w-6 h-6" /><span className="text-[10px] font-black">PDF</span></span>}
+                </button>
+                <button type="button" aria-label="برداشتن" onClick={() => removePending(k)} className="absolute top-1 left-1 w-5 h-5 rounded-full bg-white/90 text-rose-600 text-xs font-black leading-none cursor-pointer">×</button>
+                <div className="text-[10px] font-bold text-[#6B514A] w-24 truncate mt-0.5" dir="auto">{p.file.name}</div>
+              </div>
             ))}
           </div>
         )}
       </div>
+    {viewPending !== null && <AttachmentViewer items={pending.map((p, k) => ({ id: String(k), name: p.file.name, mime: p.file.type }))} start={viewPending} load={loadPending} onClose={() => setViewPending(null)} />}
     </Modal>
   );
 };
