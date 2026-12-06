@@ -252,7 +252,7 @@ func voipSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s := supportSettings(r.Context())
-	key, model := jsonx.Str(s, "aiKey"), jsonx.Str(s, "aiModel")
+	key, model := aiPick(s, "calls")
 	if key == "" || model == "" {
 		httpx.Error(w, http.StatusBadRequest, "اول کلید API و نام مدل را در پنل ادمین، تنظیمات پشتیبانی، بخش «پاسخ هوشمند» ذخیره کنید.")
 		return

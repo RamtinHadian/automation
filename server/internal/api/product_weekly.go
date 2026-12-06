@@ -225,7 +225,7 @@ func whWeeklyAi(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 150*time.Second)
 	defer cancel()
 	s := supportSettings(ctx)
-	key, model := jsonx.Str(s, "aiKey"), jsonx.Str(s, "aiModel")
+	key, model := aiPick(s, "product")
 	if key == "" || model == "" {
 		httpx.Error(w, http.StatusBadRequest, "اول کلید API و نام مدل را در پنل ادمین، تنظیمات هوش مصنوعی ذخیره کنید.")
 		return

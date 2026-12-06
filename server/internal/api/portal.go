@@ -1,6 +1,7 @@
 package api
 
 import (
+	"net/url"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -140,7 +141,7 @@ func supportGetSettings(w http.ResponseWriter, r *http.Request) {
 	s := supportSettings(r.Context())
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"portalEnabled": s["portalEnabled"], "portalSmsLogin": jsonx.Bool(s, "portalSmsLogin"), "aiEnabled": jsonx.Bool(s, "aiEnabled"), "aiModel": jsonx.Str(s, "aiModel"), "aiSttModel": sttModel(s), "aiTtsModel": jsonx.Str(s, "aiTtsModel"), "aiTtsVoice": ttsVoice(s), "aiTtsEnabled": jsonx.Bool(s, "aiTtsEnabled"),
-		"aiLastError": s["aiLastError"], "aiPrompt": jsonx.Str(s, "aiPrompt"), "aiKeySet": jsonx.Str(s, "aiKey") != "", "aiBaseUrl": aiBaseURL,
+		"aiTools": publicAiTools(s), "aiRoutes": jsonx.Sub(s, "aiRoutes"), "aiLastError": s["aiLastError"], "aiPrompt": jsonx.Str(s, "aiPrompt"), "aiKeySet": jsonx.Str(s, "aiKey") != "", "aiBaseUrl": aiBaseURL,
 	})
 }
 
@@ -164,8 +165,12 @@ func supportSaveSettings(w http.ResponseWriter, r *http.Request) {
 	if v, ok := body["aiEnabled"].(bool); ok {
 		s["aiEnabled"] = v
 	}
-	s["aiModel"] = clean(jsonx.Str(body, "aiModel"), 80)
-	s["aiPrompt"] = clean(jsonx.Str(body, "aiPrompt"), 3000)
+	if _, has := body["aiModel"]; has { // a save that only carries the AI tools leaves these as they were
+		s["aiModel"] = clean(jsonx.Str(body, "aiModel"), 80)
+	}
+	if _, has := body["aiPrompt"]; has {
+		s["aiPrompt"] = clean(jsonx.Str(body, "aiPrompt"), 3000)
+	}
 	if m := clean(jsonx.Str(body, "aiSttModel"), 80); m != "" {
 		s["aiSttModel"] = m
 	}
@@ -192,6 +197,20 @@ func supportSaveSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if v, _ := body["clearKey"].(bool); v {
 		delete(s, "aiKey")
+	}
+	// the AI tools and the choice of a tool for each place
+	if _, has := body["aiTools"]; has {
+		tools, msg := mergeAiTools(s, jsonx.Arr(body, "aiTools"))
+		if msg != "" {
+			httpx.Error(w, http.StatusBadRequest, msg)
+			return
+		}
+		s["aiTools"] = tools
+	}
+	if _, has := body["aiRoutes"]; has {
+		s["aiRoutes"] = mergeAiRoutes(jsonx.Arr(s, "aiTools"), jsonx.Sub(body, "aiRoutes"))
+	} else if _, has := body["aiTools"]; has {
+		s["aiRoutes"] = mergeAiRoutes(jsonx.Arr(s, "aiTools"), jsonx.Sub(s, "aiRoutes"))
 	}
 	if jsonx.Bool(s, "aiEnabled") && (jsonx.Str(s, "aiKey") == "" || jsonx.Str(s, "aiModel") == "") {
 		httpx.Error(w, http.StatusBadRequest, "برای روشن‌کردن پاسخ هوشمند، هم کلید API و هم نام مدل را وارد کنید.")
@@ -226,8 +245,12 @@ func aiChatOpts(ctx context.Context, key, model string, msgs []aiMsg, maxTokens 
 }
 
 func aiChatCall(ctx context.Context, key, model string, msgs []aiMsg, maxTokens int, wait time.Duration) (string, error) {
+	key, base := aiSplitKey(key)
+	if base == "" {
+		base = aiBaseURL
+	}
 	payload, _ := json.Marshal(map[string]any{"model": model, "messages": msgs, "temperature": 0.3, "max_tokens": maxTokens})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, aiBaseURL+"/chat/completions", bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/chat/completions", bytes.NewReader(payload))
 	if err != nil {
 		return "", err
 	}
@@ -241,6 +264,12 @@ func aiChatCall(ctx context.Context, key, model string, msgs []aiMsg, maxTokens 
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if resp.StatusCode != http.StatusOK {
 		if e := classifyAI(resp.StatusCode, string(raw)); e != nil {
+			if base != aiBaseURL { // another service than togpt: its own name in the message
+				if u, perr := url.Parse(base); perr == nil {
+					e.Msg = strings.ReplaceAll(e.Msg, "togpt.ir", u.Host)
+					e.Msg = strings.ReplaceAll(e.Msg, "togpt", u.Host)
+				}
+			}
 			return "", e
 		}
 		return "", fmt.Errorf("پاسخ %d از سرویس هوش مصنوعی", resp.StatusCode)
@@ -265,14 +294,22 @@ func supportAiTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s := supportSettings(r.Context())
-	if jsonx.Str(s, "aiKey") == "" || jsonx.Str(s, "aiModel") == "" {
+	tKey, tModel := jsonx.Str(s, "aiKey"), jsonx.Str(s, "aiModel")
+	if id := r.URL.Query().Get("tool"); id != "" { // test one defined tool
+		var okT bool
+		if tKey, tModel, okT = aiToolByID(s, id); !okT {
+			httpx.Error(w, http.StatusBadRequest, "اول نشانی، نام مدل و کلید این ابزار را ذخیره کنید.")
+			return
+		}
+	}
+	if tKey == "" || tModel == "" {
 		httpx.Error(w, http.StatusBadRequest, "اول کلید API و نام مدل را ذخیره کنید.")
 		return
 	}
 	// the service is sometimes slow to start answering (a large model, a busy hour): wait longer than a normal answer does
 	ctx, cancel := context.WithTimeout(r.Context(), 110*time.Second)
 	defer cancel()
-	text, err := aiChatOpts(ctx, jsonx.Str(s, "aiKey"), jsonx.Str(s, "aiModel"), []aiMsg{{Role: "user", Content: "یک جملهٔ کوتاه فارسی بنویس که نشان بدهد کار می‌کنی."}}, 200, 100*time.Second)
+	text, err := aiChatOpts(ctx, tKey, tModel, []aiMsg{{Role: "user", Content: "یک جملهٔ کوتاه فارسی بنویس که نشان بدهد کار می‌کنی."}}, 200, 100*time.Second)
 	if err != nil {
 		if e, ok := err.(*aiErr); ok {
 			httpx.Error(w, http.StatusBadGateway, e.Msg)
@@ -290,7 +327,8 @@ func answerWithAI(ticketID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 70*time.Second)
 	defer cancel()
 	s := supportSettings(ctx)
-	if !jsonx.Bool(s, "aiEnabled") || jsonx.Str(s, "aiKey") == "" || jsonx.Str(s, "aiModel") == "" {
+	supKey, supModel := aiPick(s, "support")
+	if !jsonx.Bool(s, "aiEnabled") || supKey == "" || supModel == "" {
 		return
 	}
 	doc, ok := loadTicket(ctx, ticketID)
@@ -326,7 +364,7 @@ func answerWithAI(ticketID string) {
 	if len(msgs) > 14 {
 		msgs = append(msgs[:1], msgs[len(msgs)-12:]...)
 	}
-	text, err := aiChat(ctx, jsonx.Str(s, "aiKey"), jsonx.Str(s, "aiModel"), msgs)
+	text, err := aiChat(ctx, supKey, supModel, msgs)
 	if err != nil || text == "" {
 		log.Printf("support ai: %v", err)
 		return

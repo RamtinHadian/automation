@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { AiToolsCard } from './AiToolsCard';
 import { AlertTriangle, Bot, CalendarClock, Sparkles } from 'lucide-react';
 import { api } from '../../lib/api';
 import { SupportSettings } from '../../types';
@@ -200,6 +201,8 @@ export const AiSettingsCard: React.FC = () => {
           {sset?.aiKeySet && <button type="button" onClick={async () => { await save({ aiEnabled: false, aiKey: '', clearKey: true }); setAiOn(false); }} className="px-5 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl text-rose-700 text-xs font-black cursor-pointer">پاک‌کردن کلید</button>}
         </div>
       </section>
+
+      <AiToolsCard sset={sset} onSaved={setSset} />
 
       <section className={card} data-ai-assistant>
         <h4 className="font-black text-sm flex items-center gap-2"><Bot className="w-4 h-4 text-teal-600" />پاسخ هوشمند پشتیبانی</h4>

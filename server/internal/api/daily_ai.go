@@ -228,7 +228,7 @@ func reportAiDaily(w http.ResponseWriter, r *http.Request) {
 		aiPayload, _ = json.Marshal(jsonx.M{"period": jsonx.M{"from": from, "to": to, "workdays": len(workdays)}, "stats": stats, "reports": feed})
 	}
 	s := supportSettings(ctx)
-	key, model := jsonx.Str(s, "aiKey"), jsonx.Str(s, "aiModel")
+	key, model := aiPick(s, "daily")
 	if key == "" || model == "" {
 		httpx.Error(w, http.StatusBadRequest, "اول کلید API و نام مدل را در پنل ادمین، تنظیمات پشتیبانی، بخش «پاسخ هوشمند» ذخیره کنید.")
 		return

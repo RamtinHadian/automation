@@ -594,7 +594,7 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   fieldSaveSettings: (b: { require2fa?: boolean; slug?: string; allowedUsers?: string[]; onlyUsers?: string[] }) => request<{ require2fa: boolean }>('PUT', '/api/field/settings', b),
   fieldNewKey: (userId?: string) => request<{ key: string }>('POST', '/api/field/site-keys', { userId }),
   fieldDeleteKey: (key: string) => request<{ ok: true }>('DELETE', `/api/field/site-keys/${encodeURIComponent(key)}`),
-  supportAiTest: () => request<{ reply: string }>('POST', '/api/support/ai-test', {}),
+  supportAiTest: (tool?: string) => request<{ reply: string }>('POST', `/api/support/ai-test${tool ? '?tool=' + encodeURIComponent(tool) : ''}`, {}),
   ticketAssign: (id: string, handlerId: string) => request<SupportTicket>('POST', `/api/support/tickets/${encodeURIComponent(id)}/assign`, { handlerId }),
   reportAiSales: (rangeLabel: string, data: unknown) => request<StoredReport>('POST', '/api/reports/ai-sales', { rangeLabel, data }),
   customerCallReport: (id: string) => request<{ customer: Customer; deals: Deal[]; activities: CrmActivity[] }>('GET', `/api/customers/${encodeURIComponent(id)}/call-report`),

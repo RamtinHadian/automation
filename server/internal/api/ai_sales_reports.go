@@ -304,7 +304,7 @@ func buildSalesPayload(ctx context.Context, days int) jsonx.M {
 // writeSalesReport asks the AI for the report on a payload and keeps it; it returns the stored row.
 func writeSalesReport(ctx context.Context, payload jsonx.M, trigger, by string) (jsonx.M, error) {
 	s := supportSettings(ctx)
-	key, model := jsonx.Str(s, "aiKey"), jsonx.Str(s, "aiModel")
+	key, model := aiPick(s, "reports")
 	if key == "" || model == "" {
 		return nil, &aiErr{Kind: "setup", Msg: "اول کلید API و نام مدل را در پنل ادمین، تنظیمات پشتیبانی، بخش «پاسخ هوشمند» ذخیره کنید."}
 	}

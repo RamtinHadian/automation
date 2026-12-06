@@ -48,7 +48,7 @@ func contractsAi(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s := supportSettings(r.Context())
-	key, model := jsonx.Str(s, "aiKey"), jsonx.Str(s, "aiModel")
+	key, model := aiPick(s, "contracts")
 	if key == "" || model == "" {
 		httpx.Error(w, http.StatusBadRequest, "هوش مصنوعی هنوز راه‌اندازی نشده است. مدیر سیستم کلید API و نام مدل را در تنظیمات سامانه، بخش «هوش مصنوعی» وارد کند.")
 		return

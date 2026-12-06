@@ -36,7 +36,7 @@ func letterAi(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s := supportSettings(r.Context())
-	key, model := jsonx.Str(s, "aiKey"), jsonx.Str(s, "aiModel")
+	key, model := aiPick(s, "letters")
 	if key == "" || model == "" {
 		httpx.Error(w, http.StatusBadRequest, "هوش مصنوعی هنوز راه‌اندازی نشده است. مدیر سیستم کلید API و نام مدل را در پنل ادمین، تنظیمات پشتیبانی، بخش «پاسخ هوشمند» ذخیره می‌کند.")
 		return

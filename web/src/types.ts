@@ -1143,6 +1143,9 @@ export interface SupportSettings {
   /** the key itself never comes back from the server */
   aiKeySet: boolean;
   aiBaseUrl: string;
+  /** other AI tools (service address, model; the key never comes back) and which tool answers each place */
+  aiTools?: { id: string; name: string; baseUrl: string; model: string; keySet: boolean }[];
+  aiRoutes?: Record<string, string>;
 }
 
 /** One person at a meeting: a colleague (userId set) or an outsider (name only). */

@@ -92,7 +92,7 @@ func aiFunnelStart(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	s := supportSettings(ctx)
-	if jsonx.Str(s, "aiKey") == "" || jsonx.Str(s, "aiModel") == "" {
+	if fk, fm := aiPick(s, "funnel"); fk == "" || fm == "" {
 		httpx.Error(w, http.StatusBadRequest, "اول کلید API و نام مدل را در پنل ادمین، تنظیمات هوش مصنوعی ذخیره کنید.")
 		return
 	}
@@ -243,7 +243,8 @@ func aiFunnelStart(w http.ResponseWriter, r *http.Request) {
 	aiFunnelJobs[job.ID] = job
 	aiFunnelMu.Unlock()
 
-	go runAiFunnel(job, facts, jsonx.Str(s, "aiKey"), jsonx.Str(s, "aiModel"))
+	fKey, fModel := aiPick(s, "funnel")
+	go runAiFunnel(job, facts, fKey, fModel)
 	httpx.JSON(w, http.StatusOK, map[string]any{"id": job.ID, "total": job.Total})
 }
 
