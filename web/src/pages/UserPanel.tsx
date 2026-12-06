@@ -34,6 +34,7 @@ import { useSepidarConnected } from '../lib/sepidarCustomerFields';
 import { CompanyCalls } from '../components/common/CompanyCalls';
 import { ReminderPopup, RemindersView } from '../components/reminders/Reminders';
 import { MinutesView } from '../components/minutes/MinutesView';
+import { ContractsView } from '../components/contracts/ContractsView';
 import { SupportView } from '../components/support/SupportView';
 import { useCompanyName } from '../lib/useCompanyName';
 import { TasksView } from '../components/tasks/TasksView';
@@ -99,6 +100,7 @@ import {
   Landmark,
   BellRing,
   ScrollText,
+  FileSignature,
   Phone,
   ChevronUp,
   Network,
@@ -155,7 +157,7 @@ export default function UserPanel() {
   } = useAppContext();
 
   // Top Main Menu: 'files' (ارسال فایل) vs 'letters' (نامه)
-  const [filesSection, setFilesSection] = useState<'files' | 'chat' | 'leave' | 'board' | 'reminders' | 'minutes' | 'orders' | 'workflow'>('files');
+  const [filesSection, setFilesSection] = useState<'files' | 'chat' | 'leave' | 'board' | 'reminders' | 'minutes' | 'contracts' | 'orders' | 'workflow'>('files');
   const [workflowWaiting, setWorkflowWaiting] = useState(0);
   const [ordersUnread, setOrdersUnread] = useState(0);
   // the vertical menu layout is off until a person switches it on (kept in this browser)
@@ -318,7 +320,7 @@ export default function UserPanel() {
     if (t === 'customer' || t === 'deal') return 'crm';
     if (t === 'task' || t === 'report') return 'tasks';
     if (t === 'letter' || t === 'icorr') return 'letters';
-    if (t === 'file' || t === 'chat' || t === 'leave' || t === 'announcement' || t === 'minutes' || t === 'workflow') return 'files';
+    if (t === 'file' || t === 'chat' || t === 'leave' || t === 'announcement' || t === 'minutes' || t === 'contract' || t === 'workflow') return 'files';
     if (n.kind === 'file' || n.kind === 'chat') return 'files';
     if (n.kind === 'letter') return 'letters';
     if (n.kind === 'task') return 'tasks';
@@ -383,6 +385,9 @@ export default function UserPanel() {
       setFilesSection('minutes');
       setMainMenuTab('files');
       window.dispatchEvent(new Event('open-minutes-item'));
+    } else if (type === 'contract') {
+      setFilesSection('contracts');
+      setMainMenuTab('files');
     } else if (type === 'reminder') {
       setFilesSection('reminders');
       setMainMenuTab('files');
@@ -1323,7 +1328,7 @@ export default function UserPanel() {
               className="mx-4 sm:mx-6 mb-2" /* no wrapper around it: a sticky bar cannot leave its parent, so it could not stay at the top while the page scrolls */
               value={filesSection}
               onChange={(k) => setFilesSection(k as typeof filesSection)}
-              tabs={([['files', 'ارسال و دریافت فایل‌ها', Send], ['chat', 'گفتگو', MessageCircle], ['leave', 'مرخصی و مساعده', CalendarCheck2], ['board', 'تابلو اعلانات', Megaphone], ['reminders', 'یادآور', BellRing], ['minutes', 'صورتجلسه', ScrollText], ['orders', 'دستورهای اداری', FileText], ['workflow', 'گردشکارها', Workflow]] as const).filter(([id]) => id === 'orders' || canSub(currentUser, 'files.' + (id === 'files' ? 'transfer' : id))).map(([id, label, Icon]) => ({ id, label, Icon, badge: id === 'chat' ? chatUnread : id === 'orders' ? ordersUnread : id === 'workflow' ? workflowWaiting : 0 }))}
+              tabs={([['files', 'ارسال و دریافت فایل‌ها', Send], ['chat', 'گفتگو', MessageCircle], ['leave', 'مرخصی و مساعده', CalendarCheck2], ['board', 'تابلو اعلانات', Megaphone], ['reminders', 'یادآور', BellRing], ['minutes', 'صورتجلسه', ScrollText], ['contracts', 'قراردادها', FileSignature], ['orders', 'دستورهای اداری', FileText], ['workflow', 'گردشکارها', Workflow]] as const).filter(([id]) => id === 'orders' || canSub(currentUser, 'files.' + (id === 'files' ? 'transfer' : id))).map(([id, label, Icon]) => ({ id, label, Icon, badge: id === 'chat' ? chatUnread : id === 'orders' ? ordersUnread : id === 'workflow' ? workflowWaiting : 0 }))}
             />
             {filesSection === 'workflow' ? (
               <WorkflowView onWaiting={setWorkflowWaiting} />
@@ -1331,6 +1336,8 @@ export default function UserPanel() {
               <OrdersView onUnread={setOrdersUnread} />
             ) : filesSection === 'minutes' ? (
               <MinutesView />
+            ) : filesSection === 'contracts' ? (
+              <ContractsView />
             ) : filesSection === 'reminders' ? (
               <RemindersView />
             ) : filesSection === 'board' ? (

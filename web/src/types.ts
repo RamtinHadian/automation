@@ -65,6 +65,10 @@ export interface User {
   agentOwnerId?: string;
   /** sees a pop-up for every incoming call of the company, not only the calls of the own extension */
   canSeeAllCalls?: boolean;
+  /** the secretariat of the contracts: registers a contract (gives it its number in the register) and moves it between the later statuses */
+  canRegisterContracts?: boolean;
+  /** sees every contract of the company (without it: only the own contracts and those he is responsible for) */
+  canSeeAllContracts?: boolean;
   /** what the person may ask of the accounting program (Sepidar): view, customer, quotation, invoice, receipt */
   sepidarPerms?: string[];
   /** sub-menus the administrator switched off for this person (see lib/permissions.ts); everything else of the menus they may enter is open */
@@ -1368,4 +1372,35 @@ export interface SurveyQuestion {
   type: 'TEXT' | 'SCALE' | 'MULTI' | 'SINGLE';
   text: string;
   options?: string[];
+}
+
+/** A contract of the company (see ContractsView and the server's contracts.go). */
+export type ContractStatus = 'DRAFT' | 'SUBMITTED' | 'REGISTERED' | 'ACTIVE' | 'COMPLETED' | 'TERMINATED';
+export interface Contract {
+  id: string;
+  title: string;
+  /** the sort of contract (id of CONTRACT_KINDS) */
+  kind: string;
+  partyName: string;
+  partyContact?: string;
+  customerId?: string;
+  subject?: string;
+  amount?: number;
+  startDate?: string;
+  endDate?: string;
+  ownerId?: string;
+  ownerName?: string;
+  body: string;
+  notes?: string;
+  status: ContractStatus;
+  /** the number in the secretariat's register, «ق-1405-0001»: given by the secretariat, never by the writer */
+  number?: string;
+  registeredAt?: string;
+  registeredByName?: string;
+  statusNote?: string;
+  statusAt?: string;
+  authorId?: string;
+  authorName?: string;
+  createdAt?: string;
+  history?: { at: string; by: string; byId?: string; action: string; note?: string }[];
 }

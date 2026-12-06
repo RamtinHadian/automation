@@ -233,6 +233,7 @@ func Router(cfg config.Config) http.Handler {
 	registerSepidar(mux)
 	registerReminders(mux)
 	registerMinutes(mux)
+	registerContracts(mux)
 	registerCampaigns(mux)
 	registerInbox(mux)
 	registerAiFunnel(mux)

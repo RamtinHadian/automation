@@ -418,6 +418,27 @@ var schema = []string{
 	$$ LANGUAGE plpgsql`,
 	`DROP TRIGGER IF EXISTS minutes_protect ON minutes`,
 	`CREATE TRIGGER minutes_protect BEFORE DELETE ON minutes FOR EACH ROW EXECUTE FUNCTION protect_final_minutes()`,
+	// contracts («قراردادها») with the secretariat register: one document per contract; the register number counts anew every Jalali year
+	`CREATE TABLE IF NOT EXISTS contracts (
+	  id TEXT PRIMARY KEY,
+	  author_id TEXT NOT NULL,
+	  data JSONB NOT NULL,
+	  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+	  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+	)`,
+	`CREATE INDEX IF NOT EXISTS contracts_author_idx ON contracts (author_id)`,
+	`CREATE TABLE IF NOT EXISTS contract_seq (year INT PRIMARY KEY, n INT NOT NULL)`,
+	// the register is a record: a contract that has a number in it cannot be deleted, not even by a mistaken query
+	`CREATE OR REPLACE FUNCTION protect_registered_contracts() RETURNS trigger AS $$
+	BEGIN
+	  IF COALESCE(OLD.data->>'number', '') <> '' THEN
+	    RAISE EXCEPTION 'a registered contract cannot be deleted';
+	  END IF;
+	  RETURN OLD;
+	END;
+	$$ LANGUAGE plpgsql`,
+	`DROP TRIGGER IF EXISTS contracts_protect ON contracts`,
+	`CREATE TRIGGER contracts_protect BEFORE DELETE ON contracts FOR EACH ROW EXECUTE FUNCTION protect_registered_contracts()`,
 	// the bridge to the accounting program Sepidar: asks (jobs), what is known about each record there (links) and copies of its data (cache)
 	`CREATE TABLE IF NOT EXISTS sepidar_jobs (
 	  id TEXT PRIMARY KEY,

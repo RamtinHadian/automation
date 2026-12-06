@@ -1,0 +1,457 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle, BookMarked, CheckCircle2, ChevronDown, Download, FileSignature, FilePlus2, FileText, Gavel, Loader2, Pencil, Plus, Printer, Search, Send, Sparkles, Stamp, Trash2, Wand2, X, XCircle,
+} from 'lucide-react';
+import { api } from '../../lib/api';
+import { useAppContext } from '../../context/AppContext';
+import { askConfirm } from '../../lib/confirmDialog';
+import { toPersianDigits } from '../../lib/jalali';
+import { fold } from '../../lib/customerSearch';
+import { formatTaskDate, formatDateTime, todayIso } from '../../lib/taskDates';
+import { downloadCsv } from '../../lib/csv';
+import { formatMoney, unitName, fromDisplay, toDisplay } from '../../lib/money';
+import { canSub } from '../../lib/permissions';
+import { Contract, ContractStatus } from '../../types';
+import { Modal, field, label } from '../crm/crmUi';
+import { PersonPicker, customerItems, staffItems } from '../common/PersonPicker';
+import { MoneyInput } from '../common/MoneyInput';
+import { SubTabs } from '../common/SubTabs';
+import { JalaliDateField } from '../tasks/TasksView';
+
+const uid = () => 'ct-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+export const CONTRACT_KINDS: { id: string; label: string }[] = [
+  { id: 'sale', label: 'فروش کالا یا خدمات' },
+  { id: 'purchase', label: 'خرید کالا یا خدمات' },
+  { id: 'service', label: 'خدمات و پشتیبانی' },
+  { id: 'contractor', label: 'پیمانکاری و اجرا' },
+  { id: 'agency', label: 'نمایندگی و بازاریابی' },
+  { id: 'partnership', label: 'همکاری و مشارکت' },
+  { id: 'rent', label: 'اجاره' },
+  { id: 'employment', label: 'کار و استخدام' },
+  { id: 'nda', label: 'محرمانگی (NDA)' },
+  { id: 'other', label: 'سایر' },
+];
+const kindLabel = (id: string) => CONTRACT_KINDS.find((k) => k.id === id)?.label || id || '—';
+
+const STATUS: Record<ContractStatus, { label: string; cls: string }> = {
+  DRAFT: { label: 'پیش‌نویس', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
+  SUBMITTED: { label: 'در انتظار ثبت دبیرخانه', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  REGISTERED: { label: 'ثبت‌شده', cls: 'bg-sky-50 text-sky-800 border-sky-200' },
+  ACTIVE: { label: 'جاری', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  COMPLETED: { label: 'خاتمه‌یافته', cls: 'bg-violet-50 text-violet-800 border-violet-200' },
+  TERMINATED: { label: 'فسخ‌شده', cls: 'bg-rose-50 text-rose-800 border-rose-200' },
+};
+const HISTORY_TEXT: Record<string, string> = { created: 'ساخته شد', submitted: 'برای دبیرخانه فرستاده شد', registered: 'در دبیرخانه ثبت شد', 'status:ACTIVE': 'جاری شد (امضا شده)', 'status:COMPLETED': 'خاتمه یافت', 'status:TERMINATED': 'فسخ شد' };
+
+const isRegistered = (s: ContractStatus) => s !== 'DRAFT' && s !== 'SUBMITTED';
+const daysLeft = (c: Contract): number | null => {
+  if (!c.endDate || c.status === 'COMPLETED' || c.status === 'TERMINATED') return null;
+  return Math.round((new Date(c.endDate + 'T12:00:00').getTime() - new Date(todayIso() + 'T12:00:00').getTime()) / 86400000);
+};
+
+const blank = (me: { id: string; fullName: string }): Contract => ({ id: uid(), title: '', kind: 'sale', partyName: '', partyContact: '', subject: '', body: '', notes: '', status: 'DRAFT', authorId: me.id, authorName: me.fullName, createdAt: new Date().toISOString(), ownerId: me.id, ownerName: me.fullName });
+
+/** A printed page of a contract (a hidden frame prints it, so no pop-up window is needed). */
+const printContract = (c: Contract, company: string) => {
+  const esc = (t: string) => t.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch] as string));
+  const html = `<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><title>${esc(c.title)}</title><style>
+    @page{size:A4;margin:18mm 16mm}body{font-family:Vazirmatn,Tahoma,sans-serif;color:#111;font-size:13px;line-height:2.1}
+    .top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #333;padding-bottom:8px;margin-bottom:14px}
+    h1{font-size:18px;margin:0 0 4px}.meta{font-size:11px;color:#444;line-height:1.8;text-align:left}.body{white-space:pre-wrap;text-align:justify}
+    .sign{display:flex;justify-content:space-around;margin-top:46px;font-size:12px}.sign div{width:40%;text-align:center;border-top:1px solid #555;padding-top:6px}</style></head><body>
+    <div class="top"><div><h1>${esc(c.title)}</h1><div>${esc(company)}${c.partyName ? ' ـ ' + esc(c.partyName) : ''}</div></div>
+    <div class="meta">${c.number ? 'شمارهٔ ثبت: ' + esc(toPersianDigits(c.number)) + '<br>' : ''}${c.registeredAt ? 'تاریخ ثبت: ' + esc(formatTaskDate(c.registeredAt.slice(0, 10))) : ''}</div></div>
+    <div class="body">${esc(c.body || '')}</div>
+    <div class="sign"><div>${esc(company)}</div><div>${esc(c.partyName || 'طرف قرارداد')}</div></div></body></html>`;
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+  f.srcdoc = html;
+  f.onload = () => {
+    try { f.contentWindow?.focus(); f.contentWindow?.print(); } catch { /* the print window is blocked */ }
+    window.setTimeout(() => f.remove(), 60000);
+  };
+  document.body.appendChild(f);
+};
+
+/** The icon button of a phone: an icon only (the name stays for screen readers and as a tooltip). */
+const Ib: React.FC<{ icon: React.ElementType; text: string; onClick: () => void; tone?: string; disabled?: boolean; busy?: boolean; data?: string }> = ({ icon: Icon, text, onClick, tone = 'bg-white text-[#3A241F] border-[#EBDBCE] hover:bg-[#FAF5F1]', disabled, busy, data }) => (
+  <button type="button" onClick={onClick} disabled={disabled || busy} title={text} aria-label={text} data-ct={data} className={`flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl border text-xs font-black cursor-pointer disabled:opacity-50 ${tone}`}>
+    {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Icon className="w-4 h-4 shrink-0" />}
+    <span className="max-sm:sr-only">{text}</span>
+  </button>
+);
+
+/** The AI helper: a draft from a short brief, a check of the written contract, and a rewrite of the selected part. */
+const AiPanel: React.FC<{ c: Contract; company: string; onDraft: (title: string, body: string) => void; bodyRef: React.RefObject<HTMLTextAreaElement | null>; onReplace: (text: string, from: number, to: number) => void }> = ({ c, company, onDraft, bodyRef, onReplace }) => {
+  const { showToast } = useAppContext();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<'' | 'draft' | 'review' | 'improve'>('');
+  const [brief, setBrief] = useState({ duration: '', payment: '', terms: '' });
+  const [check, setCheck] = useState<string[]>([]);
+  const [review, setReview] = useState<{ summary?: string; risks?: { level?: string; where?: string; text?: string; suggestion?: string }[]; missing?: string[] } | null>(null);
+  const [inst, setInst] = useState('');
+  const run = async (mode: 'draft' | 'review' | 'improve') => {
+    setBusy(mode);
+    try {
+      if (mode === 'draft') {
+        if (c.body.trim().length > 40 && !(await askConfirm('متن فعلی قرارداد با پیش‌نویس هوش مصنوعی جایگزین شود؟', { title: 'پیش‌نویس تازه', confirmText: 'بله، جایگزین شود', tone: 'warning' }))) return;
+        const r = await api.contractsAi({ mode, kind: kindLabel(c.kind), ourName: company, partyName: c.partyName, partyContact: c.partyContact, subject: c.subject, amount: c.amount ? `${formatMoney(c.amount)} ${unitName()}` : '', ...brief });
+        if (r.draft?.body) { onDraft(r.draft.title || c.title, r.draft.body); setCheck(r.draft.check || []); showToast('پیش‌نویس نوشته شد؛ آن را بخوانید و ویرایش کنید.'); }
+      } else if (mode === 'review') {
+        const r = await api.contractsAi({ mode, kind: kindLabel(c.kind), ourName: company, partyName: c.partyName, text: c.body });
+        setReview(r.review || null);
+      } else {
+        const el = bodyRef.current;
+        const from = el?.selectionStart ?? 0;
+        const to = el?.selectionEnd ?? 0;
+        if (!el || to - from < 10) { showToast('اول بخشی از متن قرارداد را در کادر انتخاب کنید.'); return; }
+        const r = await api.contractsAi({ mode, text: c.body.slice(from, to), instruction: inst });
+        if (r.text) { onReplace(r.text, from, to); showToast('بخش انتخاب‌شده بازنویسی شد.'); }
+      }
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'دستیار هوش مصنوعی جواب نداد.');
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <div className="rounded-2xl border border-violet-200 bg-violet-50/50" data-contract-ai>
+      <button type="button" onClick={() => setOpen((v) => !v)} className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-black text-violet-800 cursor-pointer">
+        <span className="flex items-center gap-1.5"><Sparkles className="w-4 h-4" />دستیار هوش مصنوعی برای نوشتن قرارداد</span>
+        <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="px-3.5 pb-3.5 space-y-3">
+          <p className="text-[10.5px] font-bold text-violet-900/80 leading-5">دستیار فقط کمک نویسنده است: متن را بخوانید و ویرایش کنید، و برای قراردادهای مهم حتماً وکیل متن را ببیند. اطلاعاتی که ندارد را «……» خالی می‌گذارد.</p>
+          <div className="grid sm:grid-cols-3 gap-2">
+            <div><label className={label}>مدت یا تاریخ‌ها</label><input className={field} value={brief.duration} onChange={(e) => setBrief({ ...brief, duration: e.target.value })} placeholder="مثلاً یک‌ساله از ابتدای ۱۴۰۶" /></div>
+            <div><label className={label}>نحوهٔ پرداخت</label><input className={field} value={brief.payment} onChange={(e) => setBrief({ ...brief, payment: e.target.value })} placeholder="مثلاً ۵۰٪ پیش‌پرداخت، بقیه هنگام تحویل" /></div>
+            <div><label className={label}>شرایط خاص</label><input className={field} value={brief.terms} onChange={(e) => setBrief({ ...brief, terms: e.target.value })} placeholder="گارانتی، جریمه، محرمانگی…" /></div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Ib icon={Wand2} text="نوشتن پیش‌نویس از روی مشخصات" onClick={() => void run('draft')} busy={busy === 'draft'} disabled={!!busy} tone="bg-violet-600 text-white border-violet-600 hover:bg-violet-700" data="ai-draft" />
+            <Ib icon={Gavel} text="بررسی ریسک و بندهای ناقص" onClick={() => void run('review')} busy={busy === 'review'} disabled={!!busy || c.body.trim().length < 80} tone="bg-white text-violet-800 border-violet-300 hover:bg-violet-100" data="ai-review" />
+          </div>
+          <div className="flex flex-wrap gap-2 items-end">
+            <div className="flex-1 min-w-[160px]"><label className={label}>بازنویسی بخش انتخاب‌شده</label><input className={field} value={inst} onChange={(e) => setInst(e.target.value)} placeholder="دستور (اختیاری): مثلاً رسمی‌تر و کوتاه‌تر" /></div>
+            <Ib icon={Pencil} text="بازنویسی متن انتخاب‌شده" onClick={() => void run('improve')} busy={busy === 'improve'} disabled={!!busy} tone="bg-white text-violet-800 border-violet-300 hover:bg-violet-100" data="ai-improve" />
+          </div>
+          {check.length > 0 && (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 p-2.5" data-ai-check>
+              <div className="text-[11px] font-black text-amber-900 mb-1">قبل از امضا بررسی یا پر کنید:</div>
+              <ul className="text-[11px] font-bold text-amber-900 leading-5 list-disc pr-4 space-y-0.5">{check.map((t, i) => <li key={i}>{t}</li>)}</ul>
+            </div>
+          )}
+          {review && (
+            <div className="rounded-xl bg-white border border-violet-200 p-3 space-y-2" data-ai-review>
+              {review.summary && <p className="text-[11.5px] font-bold text-[#3A241F] leading-6">{review.summary}</p>}
+              {(review.risks || []).map((r, i) => (
+                <div key={i} className={`rounded-lg border p-2 text-[11px] leading-5 ${r.level === 'high' ? 'bg-rose-50 border-rose-200' : r.level === 'medium' ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200'}`}>
+                  <div className="font-black flex items-center gap-1.5"><AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${r.level === 'high' ? 'text-rose-600' : r.level === 'medium' ? 'text-amber-600' : 'text-slate-500'}`} />{r.where ? `${r.where}: ` : ''}{r.text}</div>
+                  {r.suggestion && <div className="mt-0.5 font-bold text-[#503730]">پیشنهاد: {r.suggestion}</div>}
+                </div>
+              ))}
+              {(review.missing || []).length > 0 && (
+                <div className="text-[11px] font-bold text-[#503730] leading-5"><b>بندهای ناقص:</b> {(review.missing || []).join('، ')}</div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** One contract: written (while it is a draft or waits for a number) or read (after it is registered) with its history. */
+const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boolean; seeAll: boolean }; onClose: () => void; onChanged: () => void }> = ({ initial, rights, onClose, onChanged }) => {
+  const { currentUser, staffList, customers, settings, showToast } = useAppContext();
+  const [c, setC] = useState<Contract>(initial);
+  const [busy, setBusy] = useState('');
+  const [note, setNote] = useState('');
+  const body = useRef<HTMLTextAreaElement | null>(null);
+  const company = settings?.companyName || 'شرکت';
+  const exists = !!initial.createdAt && !!initial.history?.length;
+  const mine = !initial.authorId || initial.authorId === currentUser.id;
+  const editable = !isRegistered(c.status) && (mine || rights.secretariat);
+  const canAi = canSub(currentUser, 'ai.contracts');
+  const set = (p: Partial<Contract>) => setC((x) => ({ ...x, ...p }));
+
+  const save = async (status: 'DRAFT' | 'SUBMITTED') => {
+    if (!c.title.trim()) { showToast('عنوان قرارداد را بنویسید.'); return false; }
+    setBusy(status);
+    try {
+      await api.contractSave({ ...c, status });
+      showToast(status === 'SUBMITTED' ? 'قرارداد برای دبیرخانه فرستاده شد.' : 'پیش‌نویس ذخیره شد.');
+      onChanged();
+      return true;
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'ذخیره نشد.');
+      return false;
+    } finally {
+      setBusy('');
+    }
+  };
+  const register = async () => {
+    // the register number is given on the saved text: what is on the screen is saved first
+    if (editable && !(await save(c.status === 'SUBMITTED' ? 'SUBMITTED' : 'DRAFT'))) return;
+    if (!(await askConfirm('قرارداد در دفتر ثبت دبیرخانه شماره می‌گیرد و پس از آن متنش قفل می‌شود. ثبت شود؟', { title: 'ثبت در دبیرخانه', confirmText: 'بله، ثبت شود', tone: 'warning' }))) return;
+    setBusy('register');
+    try {
+      const r = await api.contractRegister(c.id);
+      showToast(`در دبیرخانه ثبت شد: ${toPersianDigits(r.number)}`);
+      onChanged();
+      onClose();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'ثبت نشد.');
+    } finally {
+      setBusy('');
+    }
+  };
+  const move = async (status: 'ACTIVE' | 'COMPLETED' | 'TERMINATED') => {
+    if (status === 'TERMINATED' && !(await askConfirm('این قرارداد «فسخ‌شده» شود؟', { tone: 'danger', title: 'فسخ قرارداد', confirmText: 'بله، فسخ شود' }))) return;
+    setBusy(status);
+    try {
+      await api.contractStatus(c.id, status, note);
+      showToast('وضعیت قرارداد عوض شد.');
+      onChanged();
+      onClose();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'تغییر نکرد.');
+    } finally {
+      setBusy('');
+    }
+  };
+  const remove = async () => {
+    if (!(await askConfirm('این پیش‌نویس حذف شود؟', { tone: 'danger', confirmText: 'حذف' }))) return;
+    try { await api.contractDelete(c.id); onChanged(); onClose(); } catch (e) { showToast(e instanceof Error ? e.message : 'حذف نشد.'); }
+  };
+
+  const st = STATUS[c.status];
+  return (
+    <Modal
+      wide
+      onTop
+      title={<span className="flex items-center gap-2"><FileSignature className="w-5 h-5 text-[#6E1B1B]" />{c.number ? `قرارداد ${toPersianDigits(c.number)}` : initial.title ? 'قرارداد' : 'قرارداد تازه'}</span>}
+      onClose={onClose}
+      footer={
+        <div className="flex flex-wrap items-center gap-2 w-full max-sm:flex-nowrap max-sm:justify-between" data-icon-footer>
+          {exists && !isRegistered(c.status) && <Ib icon={Trash2} text="حذف پیش‌نویس" onClick={() => void remove()} tone="bg-white text-rose-700 border-rose-200 hover:bg-rose-50" />}
+          <Ib icon={Printer} text="چاپ" onClick={() => printContract(c, company)} disabled={!c.body.trim()} />
+          <span className="flex-1 max-sm:hidden" />
+          {editable && <Ib icon={FileText} text="ذخیره پیش‌نویس" onClick={() => void save('DRAFT')} busy={busy === 'DRAFT'} data="save-draft" />}
+          {editable && <Ib icon={Send} text="ارسال به دبیرخانه" onClick={() => void save('SUBMITTED').then((ok) => ok && onClose())} busy={busy === 'SUBMITTED'} tone="bg-violet-50 text-violet-800 border-violet-200 hover:bg-violet-100" data="submit" />}
+          {editable && rights.secretariat && <Ib icon={Stamp} text="ثبت در دبیرخانه" onClick={() => void register()} busy={busy === 'register'} tone="bg-[#6E1B1B] text-white border-[#6E1B1B] hover:bg-[#581717]" data="register" />}
+          {!editable && <Ib icon={X} text="بستن" onClick={onClose} />}
+        </div>
+      }
+    >
+      <div className="flex flex-wrap items-center gap-2 text-[11px] font-black">
+        <span className={`px-2.5 py-1 rounded-full border ${st.cls}`}>{st.label}</span>
+        {c.number && <span className="px-2.5 py-1 rounded-full border border-[#6E1B1B]/30 text-[#6E1B1B] bg-[#FAF5F1]" dir="ltr">{toPersianDigits(c.number)}</span>}
+        {c.registeredAt && <span className="text-[#8C6F66]">ثبت: {formatTaskDate(c.registeredAt.slice(0, 10))}</span>}
+        {c.authorName && <span className="text-[#8C6F66]">نویسنده: {c.authorName}</span>}
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div className="sm:col-span-2"><label className={label}>عنوان قرارداد *</label><input className={field} value={c.title} disabled={!editable} onChange={(e) => set({ title: e.target.value })} placeholder="مثلاً قرارداد پشتیبانی سالانهٔ شبکه" /></div>
+        <div><label className={label}>نوع قرارداد</label>
+          <select className={field} value={c.kind} disabled={!editable} onChange={(e) => set({ kind: e.target.value })}>{CONTRACT_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select></div>
+        <div><label className={label}>طرف قرارداد *</label><input className={field} value={c.partyName} disabled={!editable} onChange={(e) => set({ partyName: e.target.value })} placeholder="نام شرکت یا شخص" /></div>
+        <div className="sm:col-span-2"><label className={label}>مشخصات و نشانی طرف قرارداد</label><input className={field} value={c.partyContact || ''} disabled={!editable} onChange={(e) => set({ partyContact: e.target.value })} placeholder="شمارهٔ ثبت یا کد ملی، نشانی، تلفن" /></div>
+        <div className="sm:col-span-2"><label className={label}>موضوع قرارداد</label><input className={field} value={c.subject || ''} disabled={!editable} onChange={(e) => set({ subject: e.target.value })} placeholder="خلاصه در یک خط" /></div>
+        <div><label className={label}>مبلغ قرارداد ({unitName()})</label>
+          <MoneyInput value={c.amount ? String(toDisplay(c.amount)) : ''} disabled={!editable} onChange={(d) => set({ amount: d ? fromDisplay(Number(d)) : undefined })} className={field} /></div>
+        <div><label className={label}>مشتری مرتبط (اختیاری)</label>
+          <PersonPicker title="انتخاب مشتری" items={customerItems(customers)} value={c.customerId || ''} onChange={(id) => { const cu = customers.find((x) => x.id === id); set({ customerId: id || undefined, partyName: c.partyName || cu?.name || '' }); }} emptyLabel="بدون مشتری" /></div>
+        <div><label className={label}>تاریخ شروع</label><JalaliDateField value={c.startDate} onChange={(d) => set({ startDate: d })} disabled={!editable} /></div>
+        <div><label className={label}>تاریخ پایان</label><JalaliDateField value={c.endDate} onChange={(d) => set({ endDate: d })} disabled={!editable} /></div>
+        <div className="sm:col-span-2"><label className={label}>مسئول پیگیری در شرکت</label>
+          <PersonPicker title="انتخاب همکار" items={staffItems(staffList.filter((u) => u.isActive !== false))} value={c.ownerId || ''} onChange={(id) => set({ ownerId: id || undefined, ownerName: staffList.find((u) => u.id === id)?.fullName })} emptyLabel="انتخاب همکار" /></div>
+      </div>
+
+      {editable && canAi && <AiPanel c={c} company={company} bodyRef={body} onDraft={(t, b) => set({ title: c.title.trim() ? c.title : t, body: b })} onReplace={(text, from, to) => set({ body: c.body.slice(0, from) + text + c.body.slice(to) })} />}
+
+      <div>
+        <label className={label}>متن قرارداد</label>
+        <textarea ref={body} className={`${field} min-h-[260px] leading-7`} value={c.body} disabled={!editable} onChange={(e) => set({ body: e.target.value })} placeholder="متن قرارداد را اینجا بنویسید، یا از «دستیار هوش مصنوعی» بخواهید پیش‌نویس بنویسد." data-contract-body />
+        {!editable && <div className="mt-1 text-[10.5px] font-bold text-[#8C6F66]">قرارداد ثبت‌شده قفل است؛ برای اصلاح، قرارداد تازه یا الحاقیه بسازید.</div>}
+      </div>
+      <div><label className={label}>یادداشت داخلی</label><textarea className={`${field} min-h-[60px]`} value={c.notes || ''} disabled={!editable} onChange={(e) => set({ notes: e.target.value })} placeholder="فقط برای خودتان؛ چاپ نمی‌شود" /></div>
+
+      {isRegistered(c.status) && rights.secretariat && (
+        <div className="rounded-2xl border border-[#EBDBCE] bg-[#FAF5F1]/70 p-3 space-y-2" data-contract-status>
+          <div className="text-[11px] font-black text-[#3A241F]">وضعیت قرارداد (دبیرخانه)</div>
+          <input className={field} value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیح (اختیاری)" />
+          <div className="flex flex-wrap gap-2">
+            {c.status !== 'ACTIVE' && <Ib icon={CheckCircle2} text="امضا شد؛ جاری" onClick={() => void move('ACTIVE')} busy={busy === 'ACTIVE'} tone="bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100" />}
+            {c.status !== 'COMPLETED' && <Ib icon={BookMarked} text="خاتمه یافت" onClick={() => void move('COMPLETED')} busy={busy === 'COMPLETED'} tone="bg-violet-50 text-violet-800 border-violet-200 hover:bg-violet-100" />}
+            {c.status !== 'TERMINATED' && <Ib icon={XCircle} text="فسخ شد" onClick={() => void move('TERMINATED')} busy={busy === 'TERMINATED'} tone="bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100" />}
+          </div>
+        </div>
+      )}
+
+      {(c.history || []).length > 0 && (
+        <div className="space-y-1" data-contract-history>
+          <div className="text-[11px] font-black text-[#8C6F66]">تاریخچه</div>
+          {(c.history || []).map((h, i) => (
+            <div key={i} className="flex flex-wrap gap-x-2 text-[11px] font-bold text-[#503730]">
+              <span className="text-[#8C6F66]">{formatDateTime(h.at)}</span>
+              <span>{h.by}: {HISTORY_TEXT[h.action] || h.action}{h.action === 'registered' && h.note ? ` (${toPersianDigits(h.note)})` : h.note ? ` — ${h.note}` : ''}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Modal>
+  );
+};
+
+/** «قراردادها»: the contracts of the company, and the register («دفتر ثبت») of the secretariat. */
+export const ContractsView: React.FC = () => {
+  const { currentUser } = useAppContext();
+  const [list, setList] = useState<Contract[] | null>(null);
+  const [rights, setRights] = useState({ secretariat: false, seeAll: false });
+  const [err, setErr] = useState('');
+  const [tab, setTab] = useState<'list' | 'register'>('list');
+  const [q, setQ] = useState('');
+  const [st, setSt] = useState<'all' | ContractStatus>('all');
+  const [kind, setKind] = useState('all');
+  const [open, setOpen] = useState<Contract | null>(null);
+  const [limit, setLimit] = useState(60);
+
+  const load = useCallback(() => {
+    api.contractsList().then((r) => { setList(r.contracts); setRights(r.rights); setErr(''); }).catch((e) => setErr(e instanceof Error ? e.message : 'دریافت قراردادها ممکن نشد.'));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const all = list || [];
+  const shown = useMemo(() => {
+    const needle = fold(q).trim();
+    return all.filter((c) => (st === 'all' || c.status === st) && (kind === 'all' || c.kind === kind)
+      && (!needle || fold(`${c.title} ${c.partyName} ${c.number || ''} ${c.subject || ''} ${c.ownerName || ''} ${c.authorName || ''} ${kindLabel(c.kind)}`).includes(needle)));
+  }, [all, q, st, kind]);
+  const awaiting = all.filter((c) => c.status === 'SUBMITTED');
+  const registered = useMemo(() => all.filter((c) => c.number).sort((a, b) => (a.registeredAt || '').localeCompare(b.registeredAt || '')), [all]);
+  const stats = {
+    total: all.length,
+    active: all.filter((c) => c.status === 'ACTIVE' || c.status === 'REGISTERED').length,
+    awaiting: awaiting.length,
+    soon: all.filter((c) => { const d = daysLeft(c); return d !== null && d >= 0 && d <= 30; }).length,
+  };
+  const create = () => setOpen(blank(currentUser));
+
+  const exportRegister = () => downloadCsv('دفتر-ثبت-قراردادها.csv', [['شمارهٔ ثبت', 'تاریخ ثبت', 'عنوان', 'طرف قرارداد', 'نوع', `مبلغ (${unitName()})`, 'شروع', 'پایان', 'وضعیت', 'ثبت‌کننده'], ...registered.map((c) => [c.number, (c.registeredAt || '').slice(0, 10), c.title, c.partyName, kindLabel(c.kind), c.amount ? toDisplay(c.amount) : '', c.startDate || '', c.endDate || '', STATUS[c.status].label, c.registeredByName || ''])]);
+  const printRegister = () => {
+    const esc = (t: string) => String(t).replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch] as string));
+    const rows = registered.map((c) => `<tr><td>${esc(toPersianDigits(c.number || ''))}</td><td>${esc(c.registeredAt ? formatTaskDate(c.registeredAt.slice(0, 10)) : '')}</td><td>${esc(c.title)}</td><td>${esc(c.partyName)}</td><td>${esc(kindLabel(c.kind))}</td><td>${esc(STATUS[c.status].label)}</td></tr>`).join('');
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;width:0;height:0;border:0';
+    f.srcdoc = `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>@page{size:A4 landscape;margin:12mm}body{font-family:Vazirmatn,Tahoma,sans-serif;font-size:12px}h1{font-size:16px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #444;padding:5px 7px;text-align:right}th{background:#eee}</style></head><body><h1>دفتر ثبت قراردادها</h1><table><tr><th>شمارهٔ ثبت</th><th>تاریخ ثبت</th><th>عنوان</th><th>طرف قرارداد</th><th>نوع</th><th>وضعیت</th></tr>${rows}</table></body></html>`;
+    f.onload = () => { try { f.contentWindow?.focus(); f.contentWindow?.print(); } catch { /* blocked */ } window.setTimeout(() => f.remove(), 60000); };
+    document.body.appendChild(f);
+  };
+
+  const card = (c: Contract) => {
+    const d = daysLeft(c);
+    const s = STATUS[c.status];
+    return (
+      <button key={c.id} type="button" onClick={() => setOpen(c)} className="text-right rounded-2xl border border-[#EBDBCE] bg-white p-3.5 hover:shadow-md hover:border-[#C98B6A] transition-all cursor-pointer space-y-1.5" data-contract-card>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[13px] font-black text-[#3A241F] leading-5 line-clamp-2">{c.title}</div>
+            <div className="text-[11px] font-bold text-[#8C6F66] truncate">{c.partyName || '—'} · {kindLabel(c.kind)}</div>
+          </div>
+          <span className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full border ${s.cls}`}>{s.label}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-bold text-[#503730]">
+          {c.number && <span dir="ltr" className="font-black text-[#6E1B1B]">{toPersianDigits(c.number)}</span>}
+          {c.amount ? <span>{formatMoney(c.amount)} {unitName()}</span> : null}
+          {c.endDate && <span>تا {formatTaskDate(c.endDate)}</span>}
+          {d !== null && d >= 0 && d <= 30 && <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-black">{d === 0 ? 'امروز تمام می‌شود' : `${toPersianDigits(d)} روز مانده`}</span>}
+          {d !== null && d < 0 && <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-black">سررسید گذشته</span>}
+        </div>
+      </button>
+    );
+  };
+
+  return (
+    <div className="px-4 sm:px-6 pb-8 space-y-4" dir="rtl" data-contracts-view>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-black text-lg text-[#3A241F]">قراردادها</h2>
+          <p className="text-xs text-[#8C6F66] mt-0.5">همهٔ قراردادهای شرکت و دفتر ثبت دبیرخانه.</p>
+        </div>
+        <Ib icon={FilePlus2} text="قرارداد تازه" onClick={create} tone="bg-[#6E1B1B] text-white border-[#6E1B1B] hover:bg-[#581717]" data="new-contract" />
+      </div>
+
+      <SubTabs tone="maroon" value={tab} onChange={(k) => setTab(k as 'list' | 'register')} tabs={[{ id: 'list', label: 'قراردادها', Icon: FileSignature, count: all.length }, { id: 'register', label: 'دبیرخانه', Icon: Stamp, badge: rights.secretariat ? awaiting.length : 0 }]} />
+
+      {err && <div className="py-8 text-center text-xs font-bold text-rose-600">{err}</div>}
+      {!err && list === null && <div className="py-12 text-center text-xs font-bold text-gray-400">در حال بارگذاری…</div>}
+
+      {!err && list !== null && tab === 'list' && (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {([['کل قراردادها', stats.total, 'text-[#3A241F]'], ['ثبت‌شده و جاری', stats.active, 'text-emerald-700'], ['در انتظار ثبت دبیرخانه', stats.awaiting, 'text-amber-700'], ['تا ۳۰ روز دیگر تمام می‌شود', stats.soon, 'text-rose-700']] as const).map(([t, n, cls]) => (
+              <div key={t} className="rounded-2xl border border-[#EBDBCE] bg-white px-3 py-2.5"><div className={`text-xl font-black ${cls}`}>{toPersianDigits(n)}</div><div className="text-[10.5px] font-bold text-[#8C6F66] leading-4">{t}</div></div>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <div className="relative flex-1 min-w-[180px]"><Search className="w-4 h-4 text-[#8C6F66] absolute right-3.5 top-1/2 -translate-y-1/2" /><input className={`${field} pr-10`} value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} placeholder="جستجو: عنوان، طرف قرارداد، شماره…" /></div>
+            <select className={`${field} sm:w-auto`} value={st} onChange={(e) => setSt(e.target.value as typeof st)}><option value="all">همهٔ وضعیت‌ها</option>{(Object.keys(STATUS) as ContractStatus[]).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}</select>
+            <select className={`${field} sm:w-auto`} value={kind} onChange={(e) => setKind(e.target.value)}><option value="all">همهٔ انواع</option>{CONTRACT_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select>
+          </div>
+          {shown.length === 0 ? (
+            <div className="text-center text-xs font-bold text-gray-400 py-14 bg-white border border-dashed border-[#EBDBCE] rounded-3xl">{all.length === 0 ? 'هنوز قراردادی نیست. با «قرارداد تازه» شروع کنید؛ هوش مصنوعی هم می‌تواند پیش‌نویس بنویسد.' : 'قراردادی با این شرط پیدا نشد.'}</div>
+          ) : (
+            <>
+              <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">{shown.slice(0, limit).map(card)}</div>
+              {shown.length > limit && <button type="button" onClick={() => setLimit((n) => n + 60)} className="w-full py-3 rounded-2xl border border-dashed border-[#EBDBCE] bg-white text-xs font-black text-[#8C6F66] cursor-pointer">{toPersianDigits(limit)} از {toPersianDigits(shown.length)} نمایش داده شد؛ ادامه…</button>}
+            </>
+          )}
+        </>
+      )}
+
+      {!err && list !== null && tab === 'register' && (
+        <div className="space-y-4" data-contract-register>
+          <div className="rounded-2xl border border-[#EBDBCE] bg-[#FAF5F1]/60 px-3.5 py-3 text-[11.5px] font-bold text-[#503730] leading-6">
+            دبیرخانه هر قرارداد را در «دفتر ثبت» شماره می‌دهد (مثل <b dir="ltr">{toPersianDigits('ق-1405-0001')}</b>؛ شماره هر سال از نو شروع می‌شود). قرارداد ثبت‌شده قفل است، حذف نمی‌شود و تاریخچهٔ تغییر وضعیتش نگه داشته می‌شود.
+            {!rights.secretariat && ' ثبت و تغییر وضعیت فقط با کارمندان دبیرخانه است.'}
+          </div>
+          {awaiting.length > 0 && (
+            <div className="space-y-2">
+              <div className="text-xs font-black text-amber-800">در انتظار ثبت ({toPersianDigits(awaiting.length)})</div>
+              <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">{awaiting.map(card)}</div>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-black text-[#3A241F]">دفتر ثبت ({toPersianDigits(registered.length)} قرارداد)</div>
+            <div className="flex gap-2"><Ib icon={Download} text="خروجی اکسل" onClick={exportRegister} disabled={registered.length === 0} /><Ib icon={Printer} text="چاپ دفتر" onClick={printRegister} disabled={registered.length === 0} /></div>
+          </div>
+          {registered.length === 0 ? (
+            <div className="text-center text-xs font-bold text-gray-400 py-10 bg-white border border-dashed border-[#EBDBCE] rounded-3xl">هنوز قراردادی در دفتر ثبت نشده است.</div>
+          ) : (
+            <div className="overflow-x-auto rounded-2xl border border-[#EBDBCE] bg-white max-sm:hidden">
+              <table className="w-full text-xs">
+                <thead><tr className="bg-[#FAF5F1] text-[#8C6F66] font-black text-[11px]"><th className="p-2.5 text-right">شمارهٔ ثبت</th><th className="p-2.5 text-right">تاریخ ثبت</th><th className="p-2.5 text-right">عنوان</th><th className="p-2.5 text-right">طرف قرارداد</th><th className="p-2.5 text-right">نوع</th><th className="p-2.5 text-right">وضعیت</th></tr></thead>
+                <tbody>
+                  {[...registered].reverse().map((c) => (
+                    <tr key={c.id} onClick={() => setOpen(c)} className="border-t border-[#F3E8DF] hover:bg-[#FAF5F1]/60 cursor-pointer font-bold text-[#3A241F]" data-register-row>
+                      <td className="p-2.5 font-black text-[#6E1B1B]" dir="ltr">{toPersianDigits(c.number || '')}</td>
+                      <td className="p-2.5">{c.registeredAt ? formatTaskDate(c.registeredAt.slice(0, 10)) : ''}</td>
+                      <td className="p-2.5">{c.title}</td><td className="p-2.5">{c.partyName}</td><td className="p-2.5">{kindLabel(c.kind)}</td>
+                      <td className="p-2.5"><span className={`px-2 py-0.5 rounded-full border text-[10px] font-black ${STATUS[c.status].cls}`}>{STATUS[c.status].label}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {registered.length > 0 && <div className="sm:hidden grid gap-3">{[...registered].reverse().map(card)}</div>}
+        </div>
+      )}
+
+      {open && <ContractDialog initial={open} rights={rights} onClose={() => setOpen(null)} onChanged={load} />}
+    </div>
+  );
+};
