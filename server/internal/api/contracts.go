@@ -393,5 +393,8 @@ func registerContracts(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/contracts/{id}/circulate", auth.Require(contractsCirculate))
 	mux.HandleFunc("POST /api/contracts/{id}/step", auth.Require(contractsStep))
 	mux.HandleFunc("POST /api/contracts/{id}/comment", auth.Require(contractsComment))
+	mux.HandleFunc("GET /api/contract-templates", auth.Require(contractTemplatesList))
+	mux.HandleFunc("PUT /api/contract-templates/{id}", auth.Require(contractTemplatesPut))
+	mux.HandleFunc("DELETE /api/contract-templates/{id}", auth.Require(contractTemplatesDelete))
 	mux.HandleFunc("POST /api/contracts/ai", auth.Require(contractsAi))
 }

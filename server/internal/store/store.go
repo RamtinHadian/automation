@@ -428,6 +428,12 @@ var schema = []string{
 	)`,
 	`CREATE INDEX IF NOT EXISTS contracts_author_idx ON contracts (author_id)`,
 	`CREATE TABLE IF NOT EXISTS contract_seq (year INT PRIMARY KEY, n INT NOT NULL)`,
+	// ready-made samples («نمونه قرارداد»): written by hand or by the AI from a demo brief, used later as the start of a new contract
+	`CREATE TABLE IF NOT EXISTS contract_templates (
+	  id TEXT PRIMARY KEY,
+	  data JSONB NOT NULL,
+	  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+	)`,
 	// the register is a record: a contract that has a number in it cannot be deleted, not even by a mistaken query
 	`CREATE OR REPLACE FUNCTION protect_registered_contracts() RETURNS trigger AS $$
 	BEGIN

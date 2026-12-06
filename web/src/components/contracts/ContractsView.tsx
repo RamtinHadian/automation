@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle, BookMarked, CheckCircle2, ChevronDown, Download, FileSignature, FilePlus2, FileText, Gavel, Loader2, MessageSquarePlus, Repeat2, Undo2, Lock, Pencil, Plus, Printer, Search, Send, Sparkles, Stamp, Trash2, Wand2, X, XCircle,
+  AlertTriangle, BookMarked, CheckCircle2, ChevronDown, Download, FileSignature, FilePlus2, FileText, Gavel, Library, BookCopy, Loader2, MessageSquarePlus, Repeat2, Undo2, Lock, Pencil, Plus, Printer, Search, Send, Sparkles, Stamp, Trash2, Wand2, X, XCircle,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
@@ -11,7 +11,7 @@ import { formatTaskDate, formatDateTime, todayIso } from '../../lib/taskDates';
 import { downloadCsv } from '../../lib/csv';
 import { formatMoney, unitName, fromDisplay, toDisplay } from '../../lib/money';
 import { canSub } from '../../lib/permissions';
-import { Contract, ContractStatus } from '../../types';
+import { Contract, ContractStatus, ContractTemplate } from '../../types';
 import { buildContractHtml, buildRegisterHtml, printHtml } from '../../lib/contractHtml';
 import { Modal, field, label } from '../crm/crmUi';
 import { PersonPicker, customerItems, staffItems } from '../common/PersonPicker';
@@ -150,8 +150,45 @@ const AiPanel: React.FC<{ c: Contract; company: string; onDraft: (title: string,
   );
 };
 
+/** A sample contract: written by hand, or by the AI from a demo brief (kind, subject, terms), and kept to start new contracts from. */
+const TemplateDialog: React.FC<{ company: string; onClose: () => void; onSaved: () => void }> = ({ company, onClose, onSaved }) => {
+  const { currentUser, showToast } = useAppContext();
+  const [t, setT] = useState({ id: uid().replace('ct-', 'tp-'), title: '', kind: 'sale', body: '', byAi: false });
+  const [brief, setBrief] = useState({ subject: '', amount: '', duration: '', payment: '', terms: '' });
+  const [busy, setBusy] = useState('');
+  const canAi = canSub(currentUser, 'ai.contracts');
+  const write = async () => {
+    setBusy('ai');
+    try {
+      const r = await api.contractsAi({ mode: 'draft', kind: kindLabel(t.kind), ourName: company, partyName: 'طرف دوم', ...brief });
+      if (r.draft?.body) { setT((x) => ({ ...x, title: x.title.trim() || r.draft?.title || kindLabel(x.kind), body: r.draft!.body!, byAi: true })); showToast('نمونه نوشته شد؛ بخوانید، ویرایش کنید و ذخیره کنید.'); }
+    } catch (e) { showToast(e instanceof Error ? e.message : 'هوش مصنوعی جواب نداد.'); } finally { setBusy(''); }
+  };
+  const save = async () => {
+    if (!t.title.trim() || t.body.trim().length < 20) { showToast('عنوان و متن نمونه را بنویسید.'); return; }
+    setBusy('save');
+    try { await api.contractTemplateSave(t); showToast('نمونه در سامانه ذخیره شد.'); onSaved(); onClose(); } catch (e) { showToast(e instanceof Error ? e.message : 'ذخیره نشد.'); } finally { setBusy(''); }
+  };
+  return (
+    <Modal wide onTop title={<span className="flex items-center gap-2"><BookCopy className="w-5 h-5 text-[#6E1B1B]" />نمونهٔ تازهٔ قرارداد</span>} onClose={onClose}
+      footer={<div className="flex gap-2 w-full justify-end"><Ib icon={X} text="انصراف" onClick={onClose} /><Ib icon={BookCopy} text="ذخیره به‌عنوان نمونه" onClick={() => void save()} busy={busy === 'save'} tone="bg-[#6E1B1B] text-white border-[#6E1B1B] hover:bg-[#581717]" data="save-template" /></div>}>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div className="sm:col-span-2"><label className={label}>عنوان نمونه *</label><input className={field} value={t.title} onChange={(e) => setT({ ...t, title: e.target.value })} placeholder="مثلاً نمونه قرارداد فروش لایسنس نرم‌افزار" /></div>
+        <div><label className={label}>نوع قرارداد</label><select className={field} value={t.kind} onChange={(e) => setT({ ...t, kind: e.target.value })}>{CONTRACT_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select></div>
+        <div><label className={label}>موضوع (برای هوش مصنوعی)</label><input className={field} value={brief.subject} onChange={(e) => setBrief({ ...brief, subject: groupNumbersInText(e.target.value) })} placeholder="مثلاً واگذاری لایسنس مادام‌العمر نرم‌افزار" /></div>
+        <div><label className={label}>مبلغ و پرداخت</label><input className={field} value={brief.payment} onChange={(e) => setBrief({ ...brief, payment: groupNumbersInText(e.target.value) })} placeholder="مثلاً ۵۰٪ پیش‌پرداخت، بقیه سه قسط" /></div>
+        <div><label className={label}>مدت</label><input className={field} value={brief.duration} onChange={(e) => setBrief({ ...brief, duration: groupNumbersInText(e.target.value) })} placeholder="مثلاً یک‌ساله" /></div>
+        <div className="sm:col-span-2"><label className={label}>شرایط خاص</label><input className={field} value={brief.terms} onChange={(e) => setBrief({ ...brief, terms: groupNumbersInText(e.target.value) })} placeholder="گارانتی، جریمه، محرمانگی…" /></div>
+      </div>
+      {canAi && <Ib icon={Wand2} text="بنویس (هوش مصنوعی)" onClick={() => void write()} busy={busy === 'ai'} tone="bg-violet-600 text-white border-violet-600 hover:bg-violet-700" data="template-ai" />}
+      <div><label className={label}>متن نمونه *</label><textarea className={`${field} min-h-[280px] leading-7`} value={t.body} onChange={(e) => setT({ ...t, body: e.target.value, byAi: t.byAi })} placeholder="متن را بنویسید یا با «بنویس» از هوش مصنوعی بخواهید." /></div>
+      <p className="text-[10.5px] font-bold text-[#8C6F66]">جاهای خالی «……» هنگام استفاده از نمونه، برای هر قرارداد پر می‌شود.</p>
+    </Modal>
+  );
+};
+
 /** One contract: written (while it is a draft or waits for a number) or read (after it is registered) with its history. */
-const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boolean; seeAll: boolean }; onClose: () => void; onChanged: () => void }> = ({ initial, rights, onClose, onChanged }) => {
+const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boolean; seeAll: boolean }; templates: ContractTemplate[]; onClose: () => void; onChanged: () => void; onTemplateSaved: () => void }> = ({ initial, rights, templates, onClose, onChanged, onTemplateSaved }) => {
   const { currentUser, staffList, customers, settings, showToast } = useAppContext();
   const [c, setC] = useState<Contract>(initial);
   const [busy, setBusy] = useState('');
@@ -237,6 +274,11 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
       setCText(''); setCQuote(''); onChanged();
     } catch (e) { showToast(e instanceof Error ? e.message : 'کامنت ثبت نشد.'); } finally { setBusy(''); }
   };
+  const saveAsTemplate = async () => {
+    if (c.body.trim().length < 20) { showToast('اول متن قرارداد را بنویسید.'); return; }
+    setBusy('tpl');
+    try { await api.contractTemplateSave({ id: uid().replace('ct-', 'tp-'), title: c.title.trim() || kindLabel(c.kind), kind: c.kind, body: c.body }); showToast('به‌عنوان نمونه ذخیره شد.'); onTemplateSaved(); } catch (e) { showToast(e instanceof Error ? e.message : 'ذخیره نشد.'); } finally { setBusy(''); }
+  };
   const remove = async () => {
     if (!(await askConfirm('این پیش‌نویس حذف شود؟', { tone: 'danger', confirmText: 'حذف' }))) return;
     try { await api.contractDelete(c.id); onChanged(); onClose(); } catch (e) { showToast(e instanceof Error ? e.message : 'حذف نشد.'); }
@@ -252,6 +294,7 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
       footer={
         <div className="flex flex-wrap items-center gap-2 w-full max-sm:flex-nowrap max-sm:justify-between" data-icon-footer>
           {exists && !isRegistered(c.status) && <Ib icon={Trash2} text="حذف پیش‌نویس" onClick={() => void remove()} tone="bg-white text-rose-700 border-rose-200 hover:bg-rose-50" />}
+          {exists || c.body.trim().length >= 20 ? <Ib icon={BookCopy} text="ذخیره به‌عنوان نمونه" onClick={() => void saveAsTemplate()} busy={busy === 'tpl'} disabled={c.body.trim().length < 20} /> : null}
           <Ib icon={Printer} text="چاپ" onClick={() => printHtml(buildContractHtml(c, settings, kindLabel(c.kind)))} disabled={!c.body.trim()} />
           <span className="flex-1 max-sm:hidden" />
           {editable && <Ib icon={FileText} text="ذخیره پیش‌نویس" onClick={() => void save('DRAFT')} busy={busy === 'DRAFT'} data="save-draft" />}
@@ -269,6 +312,12 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
         {c.authorName && <span className="text-[#8C6F66]">نویسنده: {c.authorName}</span>}
       </div>
 
+      {editable && !exists && templates.length > 0 && (
+        <div data-start-template><label className={label}>شروع از نمونه</label>
+          <select className={field} value="" onChange={(e) => { const tp = templates.find((x) => x.id === e.target.value); if (tp) set({ title: c.title.trim() ? c.title : tp.title, kind: tp.kind || c.kind, body: tp.body }); }}>
+            <option value="">انتخاب نمونه (اختیاری)…</option>{templates.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+          </select></div>
+      )}
       <div className="grid sm:grid-cols-2 gap-3">
         <div className="sm:col-span-2"><label className={label}>عنوان قرارداد *</label><input className={field} value={c.title} disabled={!editable} onChange={(e) => set({ title: e.target.value })} placeholder="مثلاً قرارداد پشتیبانی سالانهٔ شبکه" /></div>
         <div><label className={label}>نوع قرارداد</label>
@@ -377,7 +426,10 @@ export const ContractsView: React.FC = () => {
   const [list, setList] = useState<Contract[] | null>(null);
   const [rights, setRights] = useState({ secretariat: false, seeAll: false });
   const [err, setErr] = useState('');
-  const [tab, setTab] = useState<'list' | 'register'>('list');
+  const [tab, setTab] = useState<'list' | 'register' | 'templates'>('list');
+  const [templates, setTemplates] = useState<ContractTemplate[]>([]);
+  const [tplOpen, setTplOpen] = useState(false);
+  const [tplView, setTplView] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [st, setSt] = useState<'all' | ContractStatus>('all');
   const [kind, setKind] = useState('all');
@@ -387,7 +439,8 @@ export const ContractsView: React.FC = () => {
   const load = useCallback(() => {
     api.contractsList().then((r) => { setList(r.contracts); setRights(r.rights); setErr(''); }).catch((e) => setErr(e instanceof Error ? e.message : 'دریافت قراردادها ممکن نشد.'));
   }, []);
-  useEffect(() => { load(); }, [load]);
+  const loadTemplates = useCallback(() => { api.contractTemplates().then((r) => setTemplates(r.templates)).catch(() => { /* the samples are optional */ }); }, []);
+  useEffect(() => { load(); loadTemplates(); }, [load, loadTemplates]);
 
   const all = list || [];
   const shown = useMemo(() => {
@@ -441,7 +494,7 @@ export const ContractsView: React.FC = () => {
         <Ib icon={FilePlus2} text="قرارداد تازه" onClick={create} tone="bg-[#6E1B1B] text-white border-[#6E1B1B] hover:bg-[#581717]" data="new-contract" />
       </div>
 
-      <SubTabs tone="maroon" value={tab} onChange={(k) => setTab(k as 'list' | 'register')} tabs={rights.secretariat ? [{ id: 'list', label: 'قراردادها', Icon: FileSignature, count: all.length }, { id: 'register', label: 'دبیرخانه', Icon: Stamp, badge: awaiting.length }] : [{ id: 'list', label: 'قراردادها', Icon: FileSignature, count: all.length }]} />
+      <SubTabs tone="maroon" value={tab} onChange={(k) => setTab(k as 'list' | 'register' | 'templates')} tabs={[{ id: 'list', label: 'قراردادها', Icon: FileSignature, count: all.length }, { id: 'templates', label: 'نمونه‌ها', Icon: Library, count: templates.length }, ...(rights.secretariat ? [{ id: 'register', label: 'دبیرخانه', Icon: Stamp, badge: awaiting.length }] : [])]} />
 
       {err && <div className="py-8 text-center text-xs font-bold text-rose-600">{err}</div>}
       {!err && list === null && <div className="py-12 text-center text-xs font-bold text-gray-400">در حال بارگذاری…</div>}
@@ -508,7 +561,34 @@ export const ContractsView: React.FC = () => {
         </div>
       )}
 
-      {open && <ContractDialog initial={open} rights={rights} onClose={() => setOpen(null)} onChanged={load} />}
+      {!err && list !== null && tab === 'templates' && (
+        <div className="space-y-3" data-contract-templates>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11.5px] font-bold text-[#8C6F66] flex-1 min-w-[200px]">نمونه‌ها متن آماده‌اند؛ هر وقت قرارداد تازه می‌نویسید می‌توانید از یکی شروع کنید. نمونه را می‌شود با هوش مصنوعی از روی یک خلاصهٔ آزمایشی ساخت.</p>
+            <Ib icon={Plus} text="نمونهٔ تازه" onClick={() => setTplOpen(true)} tone="bg-[#6E1B1B] text-white border-[#6E1B1B] hover:bg-[#581717]" data="new-template" />
+          </div>
+          {templates.length === 0 ? (
+            <div className="text-center text-xs font-bold text-gray-400 py-12 bg-white border border-dashed border-[#EBDBCE] rounded-3xl">هنوز نمونه‌ای نیست. با «نمونهٔ تازه» یکی بسازید.</div>
+          ) : (
+            <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
+              {templates.map((tp) => (
+                <div key={tp.id} className="rounded-2xl border border-[#EBDBCE] bg-white p-3.5 space-y-2" data-template-card>
+                  <div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="text-[13px] font-black text-[#3A241F] leading-5">{tp.title}</div><div className="text-[11px] font-bold text-[#8C6F66]">{kindLabel(tp.kind)}{tp.authorName ? ` · ${tp.authorName}` : ''}</div></div>{tp.byAi && <span className="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full border bg-violet-50 text-violet-800 border-violet-200">هوش مصنوعی</span>}</div>
+                  <p className={`text-[11px] font-bold text-[#6B4A40] leading-6 whitespace-pre-wrap ${tplView === tp.id ? '' : 'line-clamp-3'}`}>{tp.body}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Ib icon={FilePlus2} text="استفاده برای قرارداد تازه" onClick={() => setOpen({ ...blank(currentUser), title: tp.title, kind: tp.kind || 'other', body: tp.body })} data="use-template" />
+                    <Ib icon={FileText} text={tplView === tp.id ? 'بستن متن' : 'دیدن متن'} onClick={() => setTplView(tplView === tp.id ? null : tp.id)} />
+                    {(tp.authorId === currentUser.id || rights.secretariat) && <Ib icon={Trash2} text="حذف نمونه" tone="bg-white text-rose-700 border-rose-200 hover:bg-rose-50" onClick={() => void (async () => { if (await askConfirm('این نمونه حذف شود؟', { tone: 'danger', confirmText: 'حذف' })) { await api.contractTemplateDelete(tp.id).catch(() => undefined); loadTemplates(); } })()} />}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tplOpen && <TemplateDialog company={settings?.companyName || 'شرکت'} onClose={() => setTplOpen(false)} onSaved={loadTemplates} />}
+      {open && <ContractDialog initial={open} rights={rights} templates={templates} onClose={() => setOpen(null)} onChanged={load} onTemplateSaved={loadTemplates} />}
     </div>
   );
 };

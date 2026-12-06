@@ -30,7 +30,8 @@ const baseCss = (settings: SystemSettings) => {
   .head .org { text-align: center; } .head .org b { font-size: 15px; display: block; } .head .org span { font-size: 10.5px; opacity: .75; }
   .head .nums { font-size: 11px; border: 1px solid var(--p); border-radius: 8px; overflow: hidden; }
   .head .nums div { display: flex; justify-content: space-between; gap: 6px; padding: 2px 8px; }
-  h1.t { text-align: center; font-size: 18px; margin: 14px 0 8px; color: var(--p); }
+  h1.t { text-align: center; font-size: 22px; margin: 12px 0 2px; color: var(--p); letter-spacing: 1px; }
+  .sub { text-align: center; font-size: 14px; font-weight: 800; margin: 0 0 10px; }
   table { width: 100%; border-collapse: collapse; }
   th, td { border: 1px solid var(--line); padding: 4px 9px; text-align: right; vertical-align: top; }
   th { background: var(--head); font-weight: 800; }
@@ -76,7 +77,7 @@ export function buildContractHtml(c: Contract, settings: SystemSettings, kindLab
   const numBox = `<div class="nums"><div><span>شمارهٔ قرارداد:</span><b>${esc(c.number ? fa(c.number) : '—')}</b></div><div><span>تاریخ:</span><b>${date ? formatTaskDate(date) : ''}</b></div></div>`;
   return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${esc(c.title)}</title><style>${baseCss(settings)}</style></head><body><div class="page">
 ${headHtml(settings, numBox)}
-<h1 class="t">${esc(c.title)}</h1>${meta}
+<h1 class="t">قرارداد</h1><div class="sub">${esc(c.title)}</div>${meta}
 <div>${body}</div>
 <div class="sign"><div class="s">${esc(org)}<small>طرف اول</small></div><div class="s">${esc(c.partyName || 'طرف قرارداد')}<small>طرف دوم</small></div></div>
 ${footHtml(settings)}</div></body></html>`;

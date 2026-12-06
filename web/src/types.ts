@@ -1378,6 +1378,7 @@ export interface SurveyQuestion {
 
 /** A contract of the company (see ContractsView and the server's contracts.go). */
 export interface ContractFlow { steps: { title: string; personId: string; personName: string; status: 'pending' | 'approved' | 'returned'; at?: string; note?: string }[]; current: number }
+export interface ContractTemplate { id: string; title: string; kind: string; body: string; byAi?: boolean; authorId?: string; authorName?: string; createdAt?: string }
 export interface ContractsConfig { pattern?: string; prefix?: string; start?: number; flow?: { title: string; personId: string }[] }
 export type ContractStatus = 'DRAFT' | 'REVIEW' | 'SUBMITTED' | 'REGISTERED' | 'ACTIVE' | 'COMPLETED' | 'TERMINATED';
 export interface Contract {
