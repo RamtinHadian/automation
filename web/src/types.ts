@@ -789,6 +789,8 @@ export interface SystemSettings {
   proformaTemplate?: ProformaTemplate;
   /** numbering, printed look and the sorts of meeting minutes */
   minutesConfig?: MinutesConfig;
+  /** numbering of the contract register and the circulation steps */
+  contractsConfig?: ContractsConfig;
   companyAddress?: string;
   companyPhone?: string;
   companyEconomicCode?: string;
@@ -1375,7 +1377,9 @@ export interface SurveyQuestion {
 }
 
 /** A contract of the company (see ContractsView and the server's contracts.go). */
-export type ContractStatus = 'DRAFT' | 'SUBMITTED' | 'REGISTERED' | 'ACTIVE' | 'COMPLETED' | 'TERMINATED';
+export interface ContractFlow { steps: { title: string; personId: string; personName: string; status: 'pending' | 'approved' | 'returned'; at?: string; note?: string }[]; current: number }
+export interface ContractsConfig { pattern?: string; prefix?: string; start?: number; flow?: { title: string; personId: string }[] }
+export type ContractStatus = 'DRAFT' | 'REVIEW' | 'SUBMITTED' | 'REGISTERED' | 'ACTIVE' | 'COMPLETED' | 'TERMINATED';
 export interface Contract {
   id: string;
   title: string;
@@ -1403,4 +1407,10 @@ export interface Contract {
   authorName?: string;
   createdAt?: string;
   history?: { at: string; by: string; byId?: string; action: string; note?: string }[];
+  /** the circulation: who must approve, in turn */
+  flow?: ContractFlow;
+  /** what the last circulation decided (when it was returned) */
+  flowLast?: ContractFlow;
+  /** comments are kept for good: they are never changed or removed */
+  comments?: { id: string; at: string; by: string; byId: string; text: string; quote?: string }[];
 }

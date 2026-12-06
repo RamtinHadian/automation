@@ -44,6 +44,25 @@ func contractRegistered(status string) bool {
 	return status == "REGISTERED" || status == "ACTIVE" || status == "COMPLETED" || status == "TERMINATED"
 }
 
+// contractNumber builds the register number from the pattern of the console («تنظیمات ← قراردادها»): {PREFIX} {YYYY} {YY} and a run of N for the serial.
+func contractNumber(cfg jsonx.M, year, seq int) string {
+	pattern := strings.TrimSpace(jsonx.Str(cfg, "pattern"))
+	if pattern == "" || len(pattern) > 60 {
+		pattern = "{PREFIX}-{YYYY}-{NNNN}"
+	}
+	prefix := strings.TrimSpace(jsonx.Str(cfg, "prefix"))
+	if prefix == "" {
+		prefix = "ق"
+	}
+	out := strings.ReplaceAll(pattern, "{PREFIX}", clean(prefix, 12))
+	out = strings.ReplaceAll(out, "{YYYY}", fmt.Sprintf("%d", year))
+	out = strings.ReplaceAll(out, "{YY}", fmt.Sprintf("%02d", year%100))
+	for l := 8; l >= 1; l-- {
+		out = strings.ReplaceAll(out, "{"+strings.Repeat("N", l)+"}", fmt.Sprintf("%0*d", l, seq))
+	}
+	return out
+}
+
 func nowISO() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000Z") }
 
 func addContractHistory(data jsonx.M, me auth.User, action, note string) {
@@ -65,7 +84,7 @@ func contractsList(w http.ResponseWriter, r *http.Request) {
 	q := `SELECT data FROM contracts ORDER BY created_at DESC LIMIT 3000`
 	args := []any{}
 	if !contractsSeeAll(me) {
-		q = `SELECT data FROM contracts WHERE author_id = $1 OR COALESCE(data->>'ownerId', '') = $1 ORDER BY created_at DESC LIMIT 3000`
+		q = `SELECT data FROM contracts WHERE author_id = $1 OR COALESCE(data->>'ownerId', '') = $1 OR data->'flow'->'steps' @> jsonb_build_array(jsonb_build_object('personId', $1::text)) ORDER BY created_at DESC LIMIT 3000`
 		args = append(args, me.ID())
 	}
 	rows, err := store.Pool.Query(r.Context(), q, args...)
@@ -88,7 +107,7 @@ func contractsList(w http.ResponseWriter, r *http.Request) {
 }
 
 // the keys a client may not set: the server keeps them
-var contractServerKeys = []string{"id", "authorId", "authorName", "status", "number", "registeredAt", "registeredById", "registeredByName", "history", "createdAt", "statusNote", "statusAt"}
+var contractServerKeys = []string{"id", "authorId", "authorName", "status", "number", "registeredAt", "registeredById", "registeredByName", "history", "createdAt", "statusNote", "statusAt", "flow", "comments"}
 
 // PUT /api/contracts/{id}: create a contract, or change one that is not registered yet
 func contractsPut(w http.ResponseWriter, r *http.Request) {
@@ -123,6 +142,10 @@ func contractsPut(w http.ResponseWriter, r *http.Request) {
 			httpx.Forbidden(w)
 			return
 		}
+		if jsonx.Str(prev, "status") == "REVIEW" {
+			httpx.Error(w, http.StatusConflict, "قرارداد در گردش است و تا پایان گردش (یا برگشت) تغییر نمی‌کند؛ نظر خود را به‌صورت کامنت بنویسید.")
+			return
+		}
 		if contractRegistered(jsonx.Str(prev, "status")) {
 			httpx.Error(w, http.StatusConflict, "قرارداد ثبت‌شده در دبیرخانه قفل است و متنش تغییر نمی‌کند؛ برای اصلاح، قرارداد تازه‌ای (الحاقیه) بسازید.")
 			return
@@ -155,6 +178,9 @@ func contractsPut(w http.ResponseWriter, r *http.Request) {
 		data["authorName"] = jsonx.Str(prev, "authorName")
 		data["createdAt"] = jsonx.Str(prev, "createdAt")
 		data["history"] = jsonx.Arr(prev, "history")
+		if c := jsonx.Arr(prev, "comments"); len(c) > 0 {
+			data["comments"] = c // the comments are kept as they are: nobody edits or removes them
+		}
 	} else {
 		data["authorName"] = me.Name()
 		data["createdAt"] = nowISO()
@@ -247,7 +273,15 @@ func contractsRegister(w http.ResponseWriter, r *http.Request) {
 		internalError(w)
 		return
 	}
-	data["number"] = fmt.Sprintf("ق-%d-%04d", jy, seq)
+	cfgM := jsonx.Sub(supportSettings(ctx), "contractsConfig")
+	if st := jsonx.Int(cfgM, "start"); st > 1 && seq < st {
+		seq = st
+		if _, err := tx.Exec(ctx, `UPDATE contract_seq SET n = $2 WHERE year = $1`, jy, seq); err != nil {
+			internalError(w)
+			return
+		}
+	}
+	data["number"] = contractNumber(cfgM, jy, seq)
 	data["registeredAt"] = nowISO()
 	data["registeredById"] = me.ID()
 	data["registeredByName"] = me.Name()
@@ -331,6 +365,10 @@ func contractsDelete(w http.ResponseWriter, r *http.Request) {
 		httpx.OK(w)
 		return
 	}
+	if d := jsonx.Decode(raw); len(jsonx.Arr(d, "comments")) > 0 || jsonx.Str(d, "status") == "REVIEW" {
+		httpx.Error(w, http.StatusConflict, "قراردادی که در گردش است یا کامنت دارد حذف نمی‌شود (کامنت‌ها ماندگارند).")
+		return
+	}
 	if contractRegistered(jsonx.Str(jsonx.Decode(raw), "status")) {
 		httpx.Error(w, http.StatusConflict, "قرارداد ثبت‌شده در دبیرخانه در دفتر ثبت می‌ماند و حذف نمی‌شود (در صورت لزوم آن را «فسخ‌شده» کنید).")
 		return
@@ -352,5 +390,8 @@ func registerContracts(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/contracts/{id}/register", auth.Require(contractsRegister))
 	mux.HandleFunc("POST /api/contracts/{id}/status", auth.Require(contractsStatus))
 	mux.HandleFunc("DELETE /api/contracts/{id}", auth.Require(contractsDelete))
+	mux.HandleFunc("POST /api/contracts/{id}/circulate", auth.Require(contractsCirculate))
+	mux.HandleFunc("POST /api/contracts/{id}/step", auth.Require(contractsStep))
+	mux.HandleFunc("POST /api/contracts/{id}/comment", auth.Require(contractsComment))
 	mux.HandleFunc("POST /api/contracts/ai", auth.Require(contractsAi))
 }

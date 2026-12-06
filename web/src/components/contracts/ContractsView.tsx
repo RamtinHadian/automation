@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle, BookMarked, CheckCircle2, ChevronDown, Download, FileSignature, FilePlus2, FileText, Gavel, Loader2, Pencil, Plus, Printer, Search, Send, Sparkles, Stamp, Trash2, Wand2, X, XCircle,
+  AlertTriangle, BookMarked, CheckCircle2, ChevronDown, Download, FileSignature, FilePlus2, FileText, Gavel, Loader2, MessageSquarePlus, Repeat2, Undo2, Lock, Pencil, Plus, Printer, Search, Send, Sparkles, Stamp, Trash2, Wand2, X, XCircle,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
@@ -14,9 +14,16 @@ import { canSub } from '../../lib/permissions';
 import { Contract, ContractStatus } from '../../types';
 import { Modal, field, label } from '../crm/crmUi';
 import { PersonPicker, customerItems, staffItems } from '../common/PersonPicker';
-import { MoneyInput } from '../common/MoneyInput';
+import { MoneyInput, digitsOf, groupedFa } from '../common/MoneyInput';
 import { SubTabs } from '../common/SubTabs';
 import { JalaliDateField } from '../tasks/TasksView';
+
+/** Numbers typed inside a line of text (an amount in the payment terms …) get a separator every three digits, in Persian digits: 1000000 → ۱٬۰۰۰٬۰۰۰. Short numbers (years, days, percentages) stay as they are. */
+const groupNumbersInText = (t: string) =>
+  t.replace(/[0-9۰-۹٠-٩](?:[0-9۰-۹٠-٩٬,،]*[0-9۰-۹٠-٩])?/g, (run) => {
+    const d = digitsOf(run);
+    return d.length >= 4 ? groupedFa(d) : run;
+  });
 
 const uid = () => 'ct-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -36,15 +43,16 @@ const kindLabel = (id: string) => CONTRACT_KINDS.find((k) => k.id === id)?.label
 
 const STATUS: Record<ContractStatus, { label: string; cls: string }> = {
   DRAFT: { label: 'پیش‌نویس', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
+  REVIEW: { label: 'در گردش', cls: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
   SUBMITTED: { label: 'در انتظار ثبت دبیرخانه', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
   REGISTERED: { label: 'ثبت‌شده', cls: 'bg-sky-50 text-sky-800 border-sky-200' },
   ACTIVE: { label: 'جاری', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
   COMPLETED: { label: 'خاتمه‌یافته', cls: 'bg-violet-50 text-violet-800 border-violet-200' },
   TERMINATED: { label: 'فسخ‌شده', cls: 'bg-rose-50 text-rose-800 border-rose-200' },
 };
-const HISTORY_TEXT: Record<string, string> = { created: 'ساخته شد', submitted: 'برای دبیرخانه فرستاده شد', registered: 'در دبیرخانه ثبت شد', 'status:ACTIVE': 'جاری شد (امضا شده)', 'status:COMPLETED': 'خاتمه یافت', 'status:TERMINATED': 'فسخ شد' };
+const HISTORY_TEXT: Record<string, string> = { created: 'ساخته شد', circulated: 'به گردش داده شد', approved: 'تأیید کرد', returned: 'برگرداند', submitted: 'برای دبیرخانه فرستاده شد', registered: 'در دبیرخانه ثبت شد', 'status:ACTIVE': 'جاری شد (امضا شده)', 'status:COMPLETED': 'خاتمه یافت', 'status:TERMINATED': 'فسخ شد' };
 
-const isRegistered = (s: ContractStatus) => s !== 'DRAFT' && s !== 'SUBMITTED';
+const isRegistered = (s: ContractStatus) => s !== 'DRAFT' && s !== 'SUBMITTED' && s !== 'REVIEW';
 const daysLeft = (c: Contract): number | null => {
   if (!c.endDate || c.status === 'COMPLETED' || c.status === 'TERMINATED') return null;
   return Math.round((new Date(c.endDate + 'T12:00:00').getTime() - new Date(todayIso() + 'T12:00:00').getTime()) / 86400000);
@@ -125,9 +133,9 @@ const AiPanel: React.FC<{ c: Contract; company: string; onDraft: (title: string,
         <div className="px-3.5 pb-3.5 space-y-3">
           <p className="text-[10.5px] font-bold text-violet-900/80 leading-5">دستیار فقط کمک نویسنده است: متن را بخوانید و ویرایش کنید، و برای قراردادهای مهم حتماً وکیل متن را ببیند. اطلاعاتی که ندارد را «……» خالی می‌گذارد.</p>
           <div className="grid sm:grid-cols-3 gap-2">
-            <div><label className={label}>مدت یا تاریخ‌ها</label><input className={field} value={brief.duration} onChange={(e) => setBrief({ ...brief, duration: e.target.value })} placeholder="مثلاً یک‌ساله از ابتدای ۱۴۰۶" /></div>
-            <div><label className={label}>نحوهٔ پرداخت</label><input className={field} value={brief.payment} onChange={(e) => setBrief({ ...brief, payment: e.target.value })} placeholder="مثلاً ۵۰٪ پیش‌پرداخت، بقیه هنگام تحویل" /></div>
-            <div><label className={label}>شرایط خاص</label><input className={field} value={brief.terms} onChange={(e) => setBrief({ ...brief, terms: e.target.value })} placeholder="گارانتی، جریمه، محرمانگی…" /></div>
+            <div><label className={label}>مدت یا تاریخ‌ها</label><input className={field} value={brief.duration} onChange={(e) => setBrief({ ...brief, duration: groupNumbersInText(e.target.value) })} placeholder="مثلاً یک‌ساله از ابتدای ۱۴۰۶" /></div>
+            <div><label className={label}>نحوهٔ پرداخت</label><input className={field} value={brief.payment} onChange={(e) => setBrief({ ...brief, payment: groupNumbersInText(e.target.value) })} placeholder="مثلاً ۵۰٪ پیش‌پرداخت، بقیه هنگام تحویل" /></div>
+            <div><label className={label}>شرایط خاص</label><input className={field} value={brief.terms} onChange={(e) => setBrief({ ...brief, terms: groupNumbersInText(e.target.value) })} placeholder="گارانتی، جریمه، محرمانگی…" /></div>
           </div>
           <div className="flex flex-wrap gap-2">
             <Ib icon={Wand2} text="نوشتن پیش‌نویس از روی مشخصات" onClick={() => void run('draft')} busy={busy === 'draft'} disabled={!!busy} tone="bg-violet-600 text-white border-violet-600 hover:bg-violet-700" data="ai-draft" />
@@ -173,7 +181,7 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
   const company = settings?.companyName || 'شرکت';
   const exists = !!initial.createdAt && !!initial.history?.length;
   const mine = !initial.authorId || initial.authorId === currentUser.id;
-  const editable = !isRegistered(c.status) && (mine || rights.secretariat);
+  const editable = (c.status === 'DRAFT' || c.status === 'SUBMITTED') && (mine || rights.secretariat);
   const canAi = canSub(currentUser, 'ai.contracts');
   const set = (p: Partial<Contract>) => setC((x) => ({ ...x, ...p }));
 
@@ -222,6 +230,34 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
       setBusy('');
     }
   };
+  const circulate = async () => {
+    if (!(await save('DRAFT'))) return;
+    if (!(await askConfirm('قرارداد به‌ترتیب برای افراد گردش فرستاده می‌شود و تا پایان گردش متنش قفل است. به گردش داده شود؟', { title: 'گردش قرارداد', confirmText: 'بله، به گردش برود', tone: 'warning' }))) return;
+    setBusy('circulate');
+    try { await api.contractCirculate(c.id); showToast('قرارداد به گردش رفت.'); onChanged(); onClose(); } catch (e) { showToast(e instanceof Error ? e.message : 'به گردش نرفت.'); } finally { setBusy(''); }
+  };
+  const decide = async (decision: 'approve' | 'return') => {
+    if (decision === 'return' && !note.trim()) { showToast('برای برگرداندن، دلیل را در کادر توضیح بنویسید.'); return; }
+    setBusy('step');
+    try { await api.contractStep(c.id, decision, note); showToast(decision === 'approve' ? 'تأیید شد.' : 'قرارداد برگردانده شد.'); onChanged(); onClose(); } catch (e) { showToast(e instanceof Error ? e.message : 'ثبت نشد.'); } finally { setBusy(''); }
+  };
+  const [cText, setCText] = useState('');
+  const [cQuote, setCQuote] = useState('');
+  const quoteSelection = () => {
+    const el = body.current;
+    const t = el ? c.body.slice(el.selectionStart, el.selectionEnd).trim() : '';
+    if (t.length < 3) { showToast('اول بخشی از متن قرارداد را در کادر انتخاب کنید.'); return; }
+    setCQuote(t.slice(0, 400));
+  };
+  const addComment = async () => {
+    if (!cText.trim()) return;
+    setBusy('comment');
+    try {
+      await api.contractComment(c.id, cText.trim(), cQuote || undefined);
+      setC((x) => ({ ...x, comments: [...(x.comments || []), { id: 'new-' + Date.now(), at: new Date().toISOString(), by: currentUser.fullName, byId: currentUser.id, text: cText.trim(), quote: cQuote || undefined }] }));
+      setCText(''); setCQuote(''); onChanged();
+    } catch (e) { showToast(e instanceof Error ? e.message : 'کامنت ثبت نشد.'); } finally { setBusy(''); }
+  };
   const remove = async () => {
     if (!(await askConfirm('این پیش‌نویس حذف شود؟', { tone: 'danger', confirmText: 'حذف' }))) return;
     try { await api.contractDelete(c.id); onChanged(); onClose(); } catch (e) { showToast(e instanceof Error ? e.message : 'حذف نشد.'); }
@@ -240,6 +276,7 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
           <Ib icon={Printer} text="چاپ" onClick={() => printContract(c, company)} disabled={!c.body.trim()} />
           <span className="flex-1 max-sm:hidden" />
           {editable && <Ib icon={FileText} text="ذخیره پیش‌نویس" onClick={() => void save('DRAFT')} busy={busy === 'DRAFT'} data="save-draft" />}
+          {editable && c.status === 'DRAFT' && exists && <Ib icon={Repeat2} text="به گردش بده" onClick={() => void circulate()} busy={busy === 'circulate'} tone="bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100" data="circulate" />}
           {editable && <Ib icon={Send} text="ارسال به دبیرخانه" onClick={() => void save('SUBMITTED').then((ok) => ok && onClose())} busy={busy === 'SUBMITTED'} tone="bg-violet-50 text-violet-800 border-violet-200 hover:bg-violet-100" data="submit" />}
           {editable && rights.secretariat && <Ib icon={Stamp} text="ثبت در دبیرخانه" onClick={() => void register()} busy={busy === 'register'} tone="bg-[#6E1B1B] text-white border-[#6E1B1B] hover:bg-[#581717]" data="register" />}
           {!editable && <Ib icon={X} text="بستن" onClick={onClose} />}
@@ -259,7 +296,7 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
           <select className={field} value={c.kind} disabled={!editable} onChange={(e) => set({ kind: e.target.value })}>{CONTRACT_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select></div>
         <div><label className={label}>طرف قرارداد *</label><input className={field} value={c.partyName} disabled={!editable} onChange={(e) => set({ partyName: e.target.value })} placeholder="نام شرکت یا شخص" /></div>
         <div className="sm:col-span-2"><label className={label}>مشخصات و نشانی طرف قرارداد</label><input className={field} value={c.partyContact || ''} disabled={!editable} onChange={(e) => set({ partyContact: e.target.value })} placeholder="شمارهٔ ثبت یا کد ملی، نشانی، تلفن" /></div>
-        <div className="sm:col-span-2"><label className={label}>موضوع قرارداد</label><input className={field} value={c.subject || ''} disabled={!editable} onChange={(e) => set({ subject: e.target.value })} placeholder="خلاصه در یک خط" /></div>
+        <div className="sm:col-span-2"><label className={label}>موضوع قرارداد</label><input className={field} value={c.subject || ''} disabled={!editable} onChange={(e) => set({ subject: groupNumbersInText(e.target.value) })} placeholder="خلاصه در یک خط" /></div>
         <div><label className={label}>مبلغ قرارداد ({unitName()})</label>
           <MoneyInput value={c.amount ? String(toDisplay(c.amount)) : ''} disabled={!editable} onChange={(d) => set({ amount: d ? fromDisplay(Number(d)) : undefined })} className={field} /></div>
         <div><label className={label}>مشتری مرتبط (اختیاری)</label>
@@ -274,8 +311,8 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
 
       <div>
         <label className={label}>متن قرارداد</label>
-        <textarea ref={body} className={`${field} min-h-[260px] leading-7`} value={c.body} disabled={!editable} onChange={(e) => set({ body: e.target.value })} placeholder="متن قرارداد را اینجا بنویسید، یا از «دستیار هوش مصنوعی» بخواهید پیش‌نویس بنویسد." data-contract-body />
-        {!editable && <div className="mt-1 text-[10.5px] font-bold text-[#8C6F66]">قرارداد ثبت‌شده قفل است؛ برای اصلاح، قرارداد تازه یا الحاقیه بسازید.</div>}
+        <textarea ref={body} className={`${field} min-h-[260px] leading-7`} value={c.body} readOnly={!editable} onChange={(e) => { if (editable) set({ body: e.target.value }); }} placeholder="متن قرارداد را اینجا بنویسید، یا از «دستیار هوش مصنوعی» بخواهید پیش‌نویس بنویسد." data-contract-body />
+        {!editable && <div className="mt-1 text-[10.5px] font-bold text-[#8C6F66] flex items-center gap-1"><Lock className="w-3 h-3" />{c.status === 'REVIEW' ? 'قرارداد در گردش است و متنش قفل است؛ نظرتان را کامنت بگذارید.' : 'قرارداد ثبت‌شده قفل است؛ برای اصلاح، قرارداد تازه یا الحاقیه بسازید.'}</div>}
       </div>
       <div><label className={label}>یادداشت داخلی</label><textarea className={`${field} min-h-[60px]`} value={c.notes || ''} disabled={!editable} onChange={(e) => set({ notes: e.target.value })} placeholder="فقط برای خودتان؛ چاپ نمی‌شود" /></div>
 
@@ -287,6 +324,55 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
             {c.status !== 'ACTIVE' && <Ib icon={CheckCircle2} text="امضا شد؛ جاری" onClick={() => void move('ACTIVE')} busy={busy === 'ACTIVE'} tone="bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100" />}
             {c.status !== 'COMPLETED' && <Ib icon={BookMarked} text="خاتمه یافت" onClick={() => void move('COMPLETED')} busy={busy === 'COMPLETED'} tone="bg-violet-50 text-violet-800 border-violet-200 hover:bg-violet-100" />}
             {c.status !== 'TERMINATED' && <Ib icon={XCircle} text="فسخ شد" onClick={() => void move('TERMINATED')} busy={busy === 'TERMINATED'} tone="bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100" />}
+          </div>
+        </div>
+      )}
+
+      {(c.flow || c.flowLast) && (() => {
+        const f = c.flow || c.flowLast!;
+        const mineNow = c.status === 'REVIEW' && c.flow?.steps[c.flow.current]?.personId === currentUser.id;
+        return (
+          <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-3 space-y-2" data-contract-flow>
+            <div className="text-[11px] font-black text-indigo-900 flex items-center gap-1.5"><Repeat2 className="w-4 h-4" />{c.flow ? 'گردش قرارداد' : 'آخرین گردش (برگشت خورد)'}</div>
+            <ol className="space-y-1">
+              {f.steps.map((st, i) => (
+                <li key={i} className="flex flex-wrap items-center gap-x-2 text-[11px] font-bold text-[#503730]">
+                  <span className={`w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center ${st.status === 'approved' ? 'bg-emerald-500 text-white' : st.status === 'returned' ? 'bg-rose-500 text-white' : c.flow && i === c.flow.current ? 'bg-indigo-600 text-white' : 'bg-white border border-indigo-200 text-indigo-700'}`}>{toPersianDigits(i + 1)}</span>
+                  <span className="font-black">{st.title || 'مرحله'}</span><span>{st.personName}</span>
+                  <span className="text-[#8C6F66]">{st.status === 'approved' ? 'تأیید کرد' : st.status === 'returned' ? 'برگرداند' : c.flow && i === c.flow.current ? 'نوبت اوست' : 'در انتظار'}</span>
+                  {st.note && <span className="basis-full pr-7 text-[#6B4A40]">«{st.note}»</span>}
+                </li>
+              ))}
+            </ol>
+            {mineNow && (
+              <div className="space-y-2 pt-1">
+                <input className={field} value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیح (برای برگرداندن لازم است)" />
+                <div className="flex flex-wrap gap-2">
+                  <Ib icon={CheckCircle2} text="تأیید و ادامهٔ گردش" onClick={() => void decide('approve')} busy={busy === 'step'} tone="bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700" data="flow-approve" />
+                  <Ib icon={Undo2} text="برگرداندن به نویسنده" onClick={() => void decide('return')} busy={busy === 'step'} tone="bg-white text-rose-700 border-rose-200 hover:bg-rose-50" data="flow-return" />
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {exists && (
+        <div className="rounded-2xl border border-[#EBDBCE] bg-white p-3 space-y-2" data-contract-comments>
+          <div className="text-[11px] font-black text-[#3A241F] flex items-center gap-1.5"><MessageSquarePlus className="w-4 h-4" />کامنت‌ها ({toPersianDigits((c.comments || []).length)})</div>
+          <p className="text-[10.5px] font-bold text-[#8C6F66] leading-5">کامنت پس از ثبت قابل ویرایش و حذف نیست.</p>
+          {(c.comments || []).map((m) => (
+            <div key={m.id} className="rounded-xl bg-[#FAF5F1] border border-[#EBDBCE] p-2.5 text-[11.5px] leading-6" data-comment>
+              <div className="flex flex-wrap gap-x-2 text-[10.5px] font-black text-[#8C6F66]"><span className="text-[#3A241F]">{m.by}</span><span>{formatDateTime(m.at)}</span></div>
+              {m.quote && <div className="my-1 pr-2 border-r-2 border-[#C98B6A] text-[#6B4A40] font-bold">«{m.quote}»</div>}
+              <div className="font-bold text-[#3A241F] whitespace-pre-wrap">{m.text}</div>
+            </div>
+          ))}
+          {cQuote && <div className="flex items-start gap-2 text-[11px] font-bold text-[#6B4A40] pr-2 border-r-2 border-[#C98B6A]"><span className="flex-1">«{cQuote}»</span><button type="button" aria-label="برداشتن بخش انتخاب‌شده" onClick={() => setCQuote('')} className="cursor-pointer text-[#8C6F66]"><X className="w-3.5 h-3.5" /></button></div>}
+          <textarea className={`${field} min-h-[64px]`} value={cText} onChange={(e) => setCText(e.target.value)} placeholder="کامنت تازه…" data-comment-input />
+          <div className="flex flex-wrap gap-2">
+            <Ib icon={MessageSquarePlus} text="ثبت کامنت" onClick={() => void addComment()} busy={busy === 'comment'} disabled={!cText.trim()} tone="bg-[#6E1B1B] text-white border-[#6E1B1B] hover:bg-[#581717]" data="add-comment" />
+            <Ib icon={Pencil} text="کامنت روی بخش انتخاب‌شدهٔ متن" onClick={quoteSelection} />
           </div>
         </div>
       )}
