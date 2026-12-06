@@ -302,13 +302,17 @@ const DeadlineForm: React.FC<{ d: Partial<Deadline>; renew?: boolean; onClose: (
   const { showToast } = useAppContext();
   const [f, setF] = useState({ title: d.title || '', category: d.category || DEADLINE_KINDS[0], date: renew ? '' : d.date || '', time: d.time || '09:00', warnDays: d.warnDays || [30, 7, 1, 0], note: d.note || '' });
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<File[]>([]);
   const toggle = (n: number) => setF((x) => ({ ...x, warnDays: x.warnDays.includes(n) ? x.warnDays.filter((k) => k !== n) : [...x.warnDays, n] }));
   const save = async () => {
     if (!f.title.trim() || !f.date) return showToast('عنوان و تاریخ سررسید را بنویسید.');
     setBusy(true);
     try {
-      await api.deadlineSave({ id: d.id || 'dl-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), ...f, title: f.title.trim() });
-      showToast(renew ? 'تمدید ثبت شد و هشدارهای تازه ساخته شد.' : 'سررسید ثبت شد؛ سر وقت به شما هشدار می‌دهد.');
+      const id = d.id || 'dl-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      await api.deadlineSave({ id, ...f, title: f.title.trim() });
+      let failed = 0;
+      for (const file of pending) { try { await api.deadlineFileAdd(id, file); } catch { failed++; } } // pictures are turned into WebP on the way
+      showToast(failed ? `سررسید ثبت شد، ولی ${toPersianDigits(failed)} مدرک پیوست نشد (حجم یا نوع فایل)؛ از دکمهٔ «مدارک» دوباره امتحان کنید.` : renew ? 'تمدید ثبت شد و هشدارهای تازه ساخته شد.' : pending.length ? 'سررسید و مدارک ثبت شد.' : 'سررسید ثبت شد؛ سر وقت به شما هشدار می‌دهد.');
       onSaved();
     } catch (e) { showToast(e instanceof Error ? e.message : 'ذخیره نشد.'); } finally { setBusy(false); }
   };
@@ -325,6 +329,23 @@ const DeadlineForm: React.FC<{ d: Partial<Deadline>; renew?: boolean; onClose: (
         <div className="flex flex-wrap gap-1.5">{WARN_CHOICES.map(([n, t]) => <button key={n} type="button" onClick={() => toggle(n)} aria-pressed={f.warnDays.includes(n)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border cursor-pointer ${f.warnDays.includes(n) ? 'bg-[#7C3AED] text-white border-[#7C3AED]' : 'bg-white text-[#3A241F] border-[#EBDBCE]'}`}>{t}</button>)}</div>
       </div>
       <div><span className={label}>توضیح (اختیاری)</span><input className={field} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="مثلاً شرکت بیمه، شمارهٔ تماس نمایندگی" /></div>
+      <div data-deadline-form-files>
+        <span className={label}>پیوست مدارک (اسکن بیمه‌نامه، کارت خودرو … — PDF یا عکس){d.files?.length ? ` · ${toPersianDigits(d.files.length)} مدرک از قبل دارد` : ''}</span>
+        <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl border-2 border-dashed border-[#C4B5FD] bg-violet-50/50 text-xs font-black text-violet-800 cursor-pointer">
+          <Paperclip className="w-4 h-4" />انتخاب فایل
+          <input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { const got = Array.from(e.target.files || []); if (got.length) setPending((x) => [...x, ...got]); e.target.value = ''; }} data-deadline-form-attach />
+        </label>
+        {pending.length > 0 && (
+          <div className="flex flex-wrap gap-2 mt-2">
+            {pending.map((file, k) => (
+              <span key={k} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white border border-[#EBDBCE] text-[11px] font-bold text-[#3A241F] max-w-full">
+                <Paperclip className="w-3 h-3 text-violet-600 shrink-0" /><span className="truncate max-w-[180px]" dir="auto">{file.name}</span>
+                <button type="button" aria-label="برداشتن" onClick={() => setPending((x) => x.filter((_, i) => i !== k))} className="text-rose-500 cursor-pointer">×</button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
     </Modal>
   );
 };
