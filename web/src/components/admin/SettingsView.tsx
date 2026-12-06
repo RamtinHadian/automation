@@ -66,6 +66,7 @@ import { formatLetterNumber, DEFAULT_LETTER_NUMBERING, NUMBER_PATTERNS, normaliz
 import { useAppContext } from '../../context/AppContext';
 import { MinutesSettingsCard } from './MinutesSettingsCard';
 import { ContractsSettingsCard } from './ContractsSettingsCard';
+import { MenuNamesCard } from './MenuNamesCard';
 import { ProformaDesigner } from './ProformaDesigner';
 import { VoipStatusCard } from './VoipStatusCard';
 import { SmsSettingsCard } from './SmsSettingsCard';
@@ -154,7 +155,7 @@ const sanitizeSettingsWithPersianDigits = (s: SystemSettings): SystemSettings =>
   };
 };
 
-type SettingsSection = 'forms' | 'identity' | 'phone' | 'sms' | 'field' | 'msgr' | 'api' | 'notify' | 'proforma' | 'invoice' | 'minutes' | 'contracts' | 'letters' | 'signature' | 'look' | 'policies' | 'ai' | 'backup' | 'license' | 'workflow';
+type SettingsSection = 'forms' | 'identity' | 'phone' | 'sms' | 'field' | 'msgr' | 'api' | 'notify' | 'proforma' | 'invoice' | 'minutes' | 'contracts' | 'menus' | 'letters' | 'signature' | 'look' | 'policies' | 'ai' | 'backup' | 'license' | 'workflow';
 
 /** Each group of settings has its own tab under the page title. */
 const SETTINGS_SECTIONS: { id: SettingsSection; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
@@ -166,6 +167,7 @@ const SETTINGS_SECTIONS: { id: SettingsSection; label: string; Icon: React.Compo
   { id: 'invoice', label: 'فاکتور', Icon: Receipt },
   { id: 'minutes', label: 'صورتجلسه', Icon: ScrollText },
   { id: 'contracts', label: 'قراردادها و دبیرخانه', Icon: FileSignature },
+  { id: 'menus', label: 'نام منوها', Icon: ListChecks },
   { id: 'look', label: 'فونت و رنگ', Icon: Palette },
   { id: 'policies', label: 'فایل‌ها و محدودیت‌ها', Icon: HardDrive },
   { id: 'notify', label: 'ناتیفیکیشن و صدا', Icon: Bell },
@@ -609,6 +611,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {section === 'minutes' && <MinutesSettingsCard settings={settings} setSettings={setSettings} />}
       {section === 'contracts' && <ContractsSettingsCard settings={settings} setSettings={setSettings} />}
+      {section === 'menus' && <MenuNamesCard settings={settings} setSettings={setSettings} />}
 
       {section === 'invoice' && (
         <>

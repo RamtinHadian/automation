@@ -791,6 +791,8 @@ export interface SystemSettings {
   minutesConfig?: MinutesConfig;
   /** numbering of the contract register and the circulation steps */
   contractsConfig?: ContractsConfig;
+  /** names of menus and sub-menus the administrator changed to fit the company's work: id (e.g. «files», «files.minutes») → name */
+  menuLabels?: Record<string, string>;
   companyAddress?: string;
   companyPhone?: string;
   companyEconomicCode?: string;

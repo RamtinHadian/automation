@@ -157,6 +157,8 @@ export default function UserPanel() {
   } = useAppContext();
 
   // Top Main Menu: 'files' (ارسال فایل) vs 'letters' (نامه)
+  /** the menu names the administrator chose in the console (settings ← نام منوها); the built-in name when none */
+  const mn = (id: string, def: string) => settings.menuLabels?.[id]?.trim() || def;
   const [filesSection, setFilesSection] = useState<'files' | 'chat' | 'leave' | 'board' | 'reminders' | 'minutes' | 'contracts' | 'orders' | 'workflow'>('files');
   const [workflowWaiting, setWorkflowWaiting] = useState(0);
   const [ordersUnread, setOrdersUnread] = useState(0);
@@ -1080,7 +1082,7 @@ export default function UserPanel() {
               }`}
             >
               <ArrowLeftRight className="w-4 h-4" />
-              <span>امور اداری</span>
+              <span>{mn('files', 'امور اداری')}</span>
               {menuBadge('files') > 0 && (
                   <span className="bg-rose-600 text-white text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full font-black shadow-sm">
                     {toPersianDigits(menuBadge('files') > 99 ? '99+' : menuBadge('files'))}
@@ -1099,7 +1101,7 @@ export default function UserPanel() {
                 }`}
               >
                 <Stamp className="w-4 h-4" />
-                <span>نامه</span>
+                <span>{mn('letters', 'نامه')}</span>
                 {menuBadge('letters') > 0 && (
                   <span className="bg-rose-600 text-white text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full font-black shadow-sm">
                     {toPersianDigits(menuBadge('letters') > 99 ? '99+' : menuBadge('letters'))}
@@ -1119,7 +1121,7 @@ export default function UserPanel() {
                 }`}
               >
                 <Users className="w-4 h-4" />
-                <span>مشتریان</span>
+                <span>{mn('crm', 'مشتریان')}</span>
                 <span className={`text-[10px] font-bold ${mainMenuTab === 'crm' ? 'text-white/75' : 'text-[#8C6F66]'}`} data-customer-count>{toPersianDigits(customers.filter((c) => !c.contactType).length)}</span>
                 {menuBadge('crm') > 0 && (
                   <span className="bg-rose-600 text-white text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full font-black shadow-sm">
@@ -1140,7 +1142,7 @@ export default function UserPanel() {
                 }`}
               >
                 <Landmark className="w-4 h-4" />
-                <span>سپیدار</span>
+                <span>{mn('sepidar', 'سپیدار')}</span>
                 {menuBadge('sepidar') > 0 && (
                   <span className="bg-rose-600 text-white text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full font-black shadow-sm">
                     {toPersianDigits(menuBadge('sepidar') > 99 ? '99+' : menuBadge('sepidar'))}
@@ -1160,7 +1162,7 @@ export default function UserPanel() {
                 }`}
               >
                 <Warehouse className="w-4 h-4" />
-                <span>انبار</span>
+                <span>{mn('warehouse', 'انبار')}</span>
                 {menuBadge('warehouse') > 0 && (
                   <span className="bg-rose-600 text-white text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full font-black shadow-sm">
                     {toPersianDigits(menuBadge('warehouse') > 99 ? '99+' : menuBadge('warehouse'))}
@@ -1180,7 +1182,7 @@ export default function UserPanel() {
                 }`}
               >
                 <ShieldCheck className="w-4 h-4" />
-                <span>گارانتی</span>
+                <span>{mn('warranty', 'گارانتی')}</span>
                 {menuBadge('warranty') > 0 && (
                   <span className="bg-rose-600 text-white text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full font-black shadow-sm">
                     {toPersianDigits(menuBadge('warranty') > 99 ? '99+' : menuBadge('warranty'))}
@@ -1200,7 +1202,7 @@ export default function UserPanel() {
                 }`}
               >
                 <Headset className="w-4 h-4" />
-                <span>پشتیبانی</span>
+                <span>{mn('support', 'پشتیبانی')}</span>
                 {menuBadge('support') > 0 && (
                   <span className="bg-rose-600 text-white text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full font-black shadow-sm">
                     {toPersianDigits(menuBadge('support') > 99 ? '99+' : menuBadge('support'))}
@@ -1220,7 +1222,7 @@ export default function UserPanel() {
                 }`}
               >
                 <BarChart3 className="w-4 h-4" />
-                <span>گزارشات</span>
+                <span>{mn('stats', 'گزارشات')}</span>
               </button>
             )}
 
@@ -1235,7 +1237,7 @@ export default function UserPanel() {
                 }`}
               >
                 <Phone className="w-4 h-4" />
-                <span>تماس‌ها</span>
+                <span>{mn('calls', 'تماس‌ها')}</span>
               </button>
             )}
 
@@ -1250,7 +1252,7 @@ export default function UserPanel() {
                 }`}
               >
                 <ClipboardList className="w-4 h-4" />
-                <span>وظایف</span>
+                <span>{mn('tasks', 'وظایف')}</span>
                 {menuBadge('tasks') > 0 && (
                   <span className="bg-rose-600 text-white text-[10px] min-w-[20px] text-center px-1.5 py-0.5 rounded-full font-black shadow-sm">
                     {toPersianDigits(menuBadge('tasks') > 99 ? '99+' : menuBadge('tasks'))}
@@ -1328,7 +1330,7 @@ export default function UserPanel() {
               className="mx-4 sm:mx-6 mb-2" /* no wrapper around it: a sticky bar cannot leave its parent, so it could not stay at the top while the page scrolls */
               value={filesSection}
               onChange={(k) => setFilesSection(k as typeof filesSection)}
-              tabs={([['files', 'ارسال و دریافت فایل‌ها', Send], ['chat', 'گفتگو', MessageCircle], ['leave', 'مرخصی و مساعده', CalendarCheck2], ['board', 'تابلو اعلانات', Megaphone], ['reminders', 'یادآور', BellRing], ['minutes', 'صورتجلسه', ScrollText], ['contracts', 'قراردادها', FileSignature], ['orders', 'دستورهای اداری', FileText], ['workflow', 'گردشکارها', Workflow]] as const).filter(([id]) => id === 'orders' || canSub(currentUser, 'files.' + (id === 'files' ? 'transfer' : id))).map(([id, label, Icon]) => ({ id, label, Icon, badge: id === 'chat' ? chatUnread : id === 'orders' ? ordersUnread : id === 'workflow' ? workflowWaiting : 0 }))}
+              tabs={([['files', 'ارسال و دریافت فایل‌ها', Send], ['chat', 'گفتگو', MessageCircle], ['leave', 'مرخصی و مساعده', CalendarCheck2], ['board', 'تابلو اعلانات', Megaphone], ['reminders', 'یادآور', BellRing], ['minutes', 'صورتجلسه', ScrollText], ['contracts', 'قراردادها', FileSignature], ['orders', 'دستورهای اداری', FileText], ['workflow', 'گردشکارها', Workflow]] as const).filter(([id]) => id === 'orders' || canSub(currentUser, 'files.' + (id === 'files' ? 'transfer' : id))).map(([id, label, Icon]) => ({ id, label: mn('files.' + id, label), Icon, badge: id === 'chat' ? chatUnread : id === 'orders' ? ordersUnread : id === 'workflow' ? workflowWaiting : 0 }))}
             />
             {filesSection === 'workflow' ? (
               <WorkflowView onWaiting={setWorkflowWaiting} />
@@ -2475,16 +2477,16 @@ export default function UserPanel() {
         style={{ background: 'color-mix(in srgb, var(--theme-dark-bg, #3A241F) 94%, transparent)' }}
       >
         {([
-          { id: 'files', label: 'امور اداری', Icon: ArrowLeftRight, show: true, badge: menuBadge('files') },
-          { id: 'letters', label: 'نامه‌ها', Icon: Stamp, show: canAccessLettersMenu, badge: menuBadge('letters') },
-          { id: 'tasks', label: 'وظایف', Icon: ClipboardList, show: canAccessTasksMenu, badge: menuBadge('tasks') },
-          { id: 'crm', label: 'مشتریان', Icon: Users, show: canAccessCrmMenu, badge: menuBadge('crm') },
-          { id: 'sepidar', label: 'سپیدار', Icon: Landmark, show: canAccessSepidarMenu, badge: menuBadge('sepidar') },
-          { id: 'warehouse', label: 'انبار', Icon: Warehouse, show: canAccessWarehouseMenu, badge: menuBadge('warehouse') },
-          { id: 'warranty', label: 'گارانتی', Icon: ShieldCheck, show: canAccessWarrantyMenu && canSub(currentUser, 'warranty.warranty'), badge: menuBadge('warranty') },
-          { id: 'support', label: 'پشتیبانی', Icon: Headset, show: canAccessWarrantyMenu && canSub(currentUser, 'warranty.support'), badge: menuBadge('support') },
-          { id: 'calls', label: 'تماس‌ها', Icon: Phone, show: canAccessCallsMenu, badge: 0 },
-          { id: 'stats', label: 'گزارشات', Icon: BarChart3, show: canAccessStatsMenu, badge: 0 },
+          { id: 'files', label: mn('files', 'امور اداری'), Icon: ArrowLeftRight, show: true, badge: menuBadge('files') },
+          { id: 'letters', label: mn('letters', 'نامه‌ها'), Icon: Stamp, show: canAccessLettersMenu, badge: menuBadge('letters') },
+          { id: 'tasks', label: mn('tasks', 'وظایف'), Icon: ClipboardList, show: canAccessTasksMenu, badge: menuBadge('tasks') },
+          { id: 'crm', label: mn('crm', 'مشتریان'), Icon: Users, show: canAccessCrmMenu, badge: menuBadge('crm') },
+          { id: 'sepidar', label: mn('sepidar', 'سپیدار'), Icon: Landmark, show: canAccessSepidarMenu, badge: menuBadge('sepidar') },
+          { id: 'warehouse', label: mn('warehouse', 'انبار'), Icon: Warehouse, show: canAccessWarehouseMenu, badge: menuBadge('warehouse') },
+          { id: 'warranty', label: mn('warranty', 'گارانتی'), Icon: ShieldCheck, show: canAccessWarrantyMenu && canSub(currentUser, 'warranty.warranty'), badge: menuBadge('warranty') },
+          { id: 'support', label: mn('support', 'پشتیبانی'), Icon: Headset, show: canAccessWarrantyMenu && canSub(currentUser, 'warranty.support'), badge: menuBadge('support') },
+          { id: 'calls', label: mn('calls', 'تماس‌ها'), Icon: Phone, show: canAccessCallsMenu, badge: 0 },
+          { id: 'stats', label: mn('stats', 'گزارشات'), Icon: BarChart3, show: canAccessStatsMenu, badge: 0 },
         ] as const)
           .filter((t) => t.show)
           .map(({ id, label, Icon, badge }) => {
