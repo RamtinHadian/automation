@@ -333,23 +333,32 @@ export const BackupSettingsCard: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-white p-6 rounded-3xl border border-[#EBDBCE] shadow-xs space-y-3 text-xs" data-folders-backup>
-        <h3 className="font-black text-sm text-[#3A241F]">پشتیبان پوشهٔ فایل‌های ارسالی و ضبط تماس‌ها</h3>
-        <p className="text-[#8C6F66] leading-6">نسخهٔ پایگاه‌داده، خودِ فایل‌هایی را که بین همکاران فرستاده می‌شود (پوشهٔ files) و صدای ضبط‌شدهٔ تماس‌ها (پوشهٔ recordings) در خود ندارد. با روشن‌کردن این گزینه هر دو پوشه به پوشهٔ پشتیبان روی سرور کپی می‌شوند (فقط فایل‌های تازه و تغییرکرده؛ فایلی که بعداً پاک شود در کپی می‌ماند) و اگر «کپی ابری» روشن باشد به آن هم می‌روند.</p>
-        <label className="flex items-center gap-2 font-black text-[#3A241F] cursor-pointer"><input type="checkbox" className="w-4 h-4 accent-[#6E1B1B]" checked={!!cfg.foldersEnabled} onChange={(e) => set({ foldersEnabled: e.target.checked })} data-folders-enabled />پوشه‌های فایل و ضبط تماس هم پشتیبان‌گیری شود</label>
-        {cfg.foldersEnabled && (
-          <div className="flex flex-wrap items-center gap-3">
-            <select className="p-2 bg-[#FAF5F1] border border-[#EBDBCE] rounded-xl font-bold" value={cfg.foldersFreq || 'weekly'} onChange={(e) => set({ foldersFreq: e.target.value as 'daily' | 'weekly' })} data-folders-freq>
-              <option value="daily">هر روز (بعد از ساعت ۳ بامداد)</option>
-              <option value="weekly">هر هفته (بعد از ساعت ۳ بامداد)</option>
-            </select>
-            <button type="button" disabled={!!info.foldersPending} onClick={async () => { if (!(await save())) return; try { await api.backupFolders(); showToast('کپی پوشه‌ها شروع شد؛ برای پوشه‌های بزرگ چند دقیقه طول می‌کشد.'); load(); } catch (e) { showToast(e instanceof Error ? e.message : 'ارسال نشد.'); } }} className="px-4 py-2 rounded-xl border border-[#EBDBCE] font-black cursor-pointer disabled:opacity-50" data-folders-now>{info.foldersPending ? 'در حال کپی…' : 'کپی همین حالا'}</button>
-          </div>
-        )}
-        {info.folders && (
-          <div className={`font-bold ${info.folders.result === 'ok' ? 'text-emerald-700' : 'text-rose-700'}`}>{info.folders.result === 'ok' ? '✓ آخرین کپی' : '✗ خطا در آخرین کپی'}: {new Date(info.folders.at).toLocaleString('fa-IR')}{info.folders.size ? ` · حجم کل کپی: ${info.folders.size}` : ''}{info.folders.result === 'error' ? ` · ${info.folders.text}` : ''}</div>
-        )}
-        <p className="text-[#8C6F66] leading-6">کپی پوشه‌ها فعلاً روی سرور و فضای ابری انجام می‌شود (نه پوشهٔ شبکه). اگر پوشهٔ ضبط تماس‌ها بزرگ است، فضای دیسک سرور را در نظر بگیرید.</p>
+      <div className="bg-white p-6 rounded-3xl border border-[#EBDBCE] shadow-xs space-y-4 text-xs" data-folders-backup>
+        <h3 className="font-black text-sm text-[#3A241F]">پشتیبان فایل‌های همکاران و ضبط تماس‌ها (جدا از پایگاه‌داده)</h3>
+        <p className="text-[#8C6F66] leading-6">نسخهٔ پایگاه‌داده، خودِ فایل‌های ارسالی بین همکاران و صدای ضبط‌شدهٔ تماس‌ها را در خود ندارد. هر کدام را جداگانه روشن کنید و زمانش را بگذارید. فقط فایل‌های تازه و تغییرکرده کپی می‌شوند؛ فایلی که بعداً پاک شود در کپی می‌ماند. کپی روی سرور و، اگر «کپی ابری» روشن باشد، در فضای ابری است.</p>
+        {([
+          ['files', 'فایل‌های همکاران (پوشهٔ files)', 'filesBackupEnabled', 'filesBackupFreq'],
+          ['recordings', 'صدای ضبط‌شدهٔ تماس‌ها (پوشهٔ recordings؛ ممکن است بسیار بزرگ باشد)', 'recBackupEnabled', 'recBackupFreq'],
+        ] as const).map(([t, title, en, fq]) => {
+          const on = !!cfg[en];
+          const st = info.folders?.[t];
+          return (
+            <div key={t} className="rounded-2xl border border-[#EBDBCE] p-3.5 space-y-2" data-folder-target={t}>
+              <label className="flex items-center gap-2 font-black text-[#3A241F] cursor-pointer"><input type="checkbox" className="w-4 h-4 accent-[#6E1B1B]" checked={on} onChange={(e) => set({ [en]: e.target.checked })} data-folder-enabled={t} />{title}</label>
+              {on && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <select className="p-2 bg-[#FAF5F1] border border-[#EBDBCE] rounded-xl font-bold" value={cfg[fq] || 'weekly'} onChange={(e) => set({ [fq]: e.target.value as 'daily' | 'weekly' })} data-folder-freq={t}>
+                    <option value="daily">هر روز (بعد از ساعت ۳ بامداد)</option>
+                    <option value="weekly">هر هفته (بعد از ساعت ۳ بامداد)</option>
+                  </select>
+                  <button type="button" disabled={!!info.foldersPending?.[t]} onClick={async () => { if (!(await save())) return; try { await api.backupFolders(t); showToast('کپی شروع شد؛ برای پوشهٔ بزرگ چند دقیقه طول می‌کشد.'); load(); } catch (e) { showToast(e instanceof Error ? e.message : 'ارسال نشد.'); } }} className="px-4 py-2 rounded-xl border border-[#EBDBCE] font-black cursor-pointer disabled:opacity-50" data-folder-now={t}>{info.foldersPending?.[t] ? 'در حال کپی…' : 'کپی همین حالا'}</button>
+                </div>
+              )}
+              {st && <div className={`font-bold ${st.result === 'ok' ? 'text-emerald-700' : 'text-rose-700'}`}>{st.result === 'ok' ? '✓ آخرین کپی' : '✗ خطا در آخرین کپی'}: {new Date(st.at).toLocaleString('fa-IR')}{st.size ? ` · حجم کپی: ${st.size}` : ''}{st.result === 'error' ? ` · ${st.text}` : ''}</div>}
+            </div>
+          );
+        })}
+        <p className="text-[#8C6F66] leading-6">کپی فعلاً روی سرور و فضای ابری انجام می‌شود (نه پوشهٔ شبکه). فضای دیسک سرور را برای ضبط تماس‌ها در نظر بگیرید.</p>
       </div>
 
       <div className="flex justify-end">

@@ -96,14 +96,18 @@ func listBackups(w http.ResponseWriter, r *http.Request) {
 		cloud = jsonRaw(raw)
 	}
 	_, cloudPending := os.Stat(filepath.Join(dir, ".cloudtest-request"))
-	var folders any
-	if raw, err := os.ReadFile(filepath.Join(dir, ".folders.json")); err == nil {
-		folders = jsonRaw(raw)
-	}
-	_, fRunning := os.Stat(filepath.Join(dir, ".folders-running"))
+	fstat := map[string]any{}
+	fpend := map[string]bool{}
 	_, fReq := os.Stat(filepath.Join(dir, ".folders-request"))
+	for _, t := range []string{"files", "recordings"} {
+		if raw, err := os.ReadFile(filepath.Join(dir, ".folders-"+t+".json")); err == nil {
+			fstat[t] = jsonRaw(raw)
+		}
+		_, run := os.Stat(filepath.Join(dir, ".folders-"+t+".running"))
+		fpend[t] = run == nil || fReq == nil
+	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"enabled": enabled, "items": items, "status": status, "pending": pending == nil,
-		"nettest": nettest, "nettestPending": testPending == nil, "cloud": cloud, "cloudPending": cloudPending == nil, "restore": restore, "folders": folders, "foldersPending": fRunning == nil || fReq == nil})
+		"nettest": nettest, "nettestPending": testPending == nil, "cloud": cloud, "cloudPending": cloudPending == nil, "restore": restore, "folders": fstat, "foldersPending": fpend})
 }
 
 func requestBackup(w http.ResponseWriter, r *http.Request) {
@@ -132,7 +136,11 @@ func requestFoldersBackup(w http.ResponseWriter, r *http.Request) {
 		httpx.Forbidden(w)
 		return
 	}
-	if err := os.WriteFile(filepath.Join(backupDir(), ".folders-request"), []byte(time.Now().Format(time.RFC3339)), 0o644); err != nil {
+	want := r.URL.Query().Get("which")
+	if want != "files" && want != "recordings" {
+		want = "all"
+	}
+	if err := os.WriteFile(filepath.Join(backupDir(), ".folders-request"), []byte(want), 0o644); err != nil {
 		httpx.Error(w, http.StatusServiceUnavailable, "سرویس پشتیبان‌گیری در دسترس نیست.")
 		return
 	}

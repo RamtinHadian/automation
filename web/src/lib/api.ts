@@ -246,8 +246,8 @@ export interface BackupInfo {
   nettestPending: boolean;
   cloud: { result: 'ok' | 'error'; at: string; text: string } | null;
   cloudPending: boolean;
-  folders?: { result: 'ok' | 'error'; at: string; text: string; size?: string } | null;
-  foldersPending?: boolean;
+  folders?: Partial<Record<'files' | 'recordings', { result: 'ok' | 'error'; at: string; text: string; size?: string }>>;
+  foldersPending?: Partial<Record<'files' | 'recordings', boolean>>;
   restore: { result: 'ok' | 'error'; at: string; text: string } | null;
 }
 
@@ -272,8 +272,10 @@ export interface BackupSettings {
   cloudFolder?: string;
   hasCloudToken?: boolean;
   /** also copy the folder of sent files and the call recordings */
-  foldersEnabled?: boolean;
-  foldersFreq?: 'daily' | 'weekly';
+  filesBackupEnabled?: boolean;
+  filesBackupFreq?: 'daily' | 'weekly';
+  recBackupEnabled?: boolean;
+  recBackupFreq?: 'daily' | 'weekly';
 }
 
 export interface VoipStatRow {
@@ -709,7 +711,7 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   backupSettings: () => request<BackupSettings>('GET', '/api/backups/settings'),
   backupSaveSettings: (b: BackupSettings & { netPassword: string; cloudToken?: string }) => request<BackupSettings>('PUT', '/api/backups/settings', b),
   backupNetTest: () => request<{ ok: true }>('POST', '/api/backups/net-test'),
-  backupFolders: () => request<{ ok: true }>('POST', '/api/backups/folders'),
+  backupFolders: (which: 'files' | 'recordings') => request<{ ok: true }>('POST', `/api/backups/folders?which=${which}`),
   backupCloudTest: () => request<{ ok: true }>('POST', '/api/backups/cloud-test'),
   backupRestore: (file: string) => request<{ ok: true }>('POST', '/api/backups/restore', { file, confirm: true }),
   restoreStatus: async () => (await (await fetch('/api/backups/restore-status')).json()) as { restoring: boolean; result?: 'ok' | 'error'; text?: string },

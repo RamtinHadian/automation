@@ -10,7 +10,7 @@ BACKUPS=/backups
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-30}"
 mkdir -p "$BACKUPS"
 
-json() { printf '%s' "$1" | tr -d '\r\n' | tr '"\\' "''" | cut -c1-300; }
+json() { printf '%s' "$1" | tr '\t' ' ' | tr -d '\r\n' | tr '"\\' "''" | cut -c1-300; }
 q() { psql -tAq -c "$1" 2>/dev/null; }
 cfg() { q "SELECT COALESCE(data->>'$1','') FROM settings WHERE key='backup'"; }
 strip0() { printf '%s' "$1" | sed 's/^0*\([0-9]\)/\1/'; }
@@ -172,41 +172,49 @@ take() { # $1 = auto | manual | prerestore
   return 0
 }
 
-# ---------- the folders of sent files and call recordings ----------
-# The database copy does not hold the FILES that are sent between colleagues (/files) nor the phone system's call recordings (/recordings). When the
-# admin switches it on (Settings -> Backup), both folders are mirrored into $BACKUPS/folders (only what is new or changed is copied; a file removed from
-# the source stays in the copy), daily or weekly, and to the cloud folder when the cloud copy is on.
-folders_status() { # $1 ok|error, $2 text
-  printf '{"result":"%s","at":"%s","text":"%s","size":"%s"}\n' "$1" "$(date -Iseconds)" "$(json "$2")" "$(du -sh "$BACKUPS/folders" 2>/dev/null | cut -f1)" > "$BACKUPS/.folders.json"
+# ---------- the folders of sent files (/files) and call recordings (/recordings) ----------
+# The database copy does not hold the FILES that are sent between colleagues nor the phone system's call recordings. Each folder has its own switch and
+# its own schedule in the admin console (Settings -> Backup): "files" (filesBackupEnabled / filesBackupFreq) and "recordings" (recBackupEnabled /
+# recBackupFreq; the old single switch foldersEnabled still counts for both until the new ones are saved). A folder is mirrored into $BACKUPS/folders/<name>
+# (only what is new or changed is copied; a file removed from the source stays in the copy), daily or weekly, and to the cloud folder when the cloud copy is on.
+fld_status() { # $1 target, $2 ok|error, $3 text
+  printf '{"result":"%s","at":"%s","text":"%s","size":"%s"}
+' "$2" "$(date -Iseconds)" "$(json "$3")" "$(du -sh "$BACKUPS/folders/$1" 2>/dev/null | cut -f1)" > "$BACKUPS/.folders-$1.json"
 }
-folders_run() {
-  [ -f "$BACKUPS/.folders-running" ] && return 0
-  : > "$BACKUPS/.folders-running"
-  mkdir -p "$BACKUPS/folders"
+fld_cfg() { # $1 target, $2 enabled|freq
+  case "$1" in files) k=filesBackup ;; *) k=recBackup ;; esac
+  if [ "$2" = enabled ]; then sfx=Enabled; else sfx=Freq; fi
+  v=$(cfg "$k$sfx")
+  if [ "$2" = enabled ] && [ -z "$v" ]; then v=$(cfg foldersEnabled); fi
+  if [ "$2" = freq ] && [ -z "$v" ]; then v=$(cfg foldersFreq); fi
+  echo "$v"
+}
+fld_run() { # $1 = files | recordings
+  t="$1"
+  [ -f "$BACKUPS/.folders-$t.running" ] && return 0
+  : > "$BACKUPS/.folders-$t.running"
+  mkdir -p "$BACKUPS/folders/$t"
   msg=""; bad=0
-  for d in files recordings; do
-    [ -d "/$d" ] || { msg="$msg /$d is not mounted;"; continue; }
-    mkdir -p "$BACKUPS/folders/$d"
-    if command -v rsync > /dev/null 2>&1; then
-      rsync -a "/$d/" "$BACKUPS/folders/$d/" 2> "$BACKUPS/.folders-error.txt" || { bad=1; msg="$msg $d: $(tail -c 120 "$BACKUPS/.folders-error.txt" | tr '\n' ' ');"; }
-    else
-      cp -au "/$d/." "$BACKUPS/folders/$d/" 2> "$BACKUPS/.folders-error.txt" || { bad=1; msg="$msg $d: $(tail -c 120 "$BACKUPS/.folders-error.txt" | tr '\n' ' ');"; }
-    fi
-  done
-  if [ "$(cfg cloudEnabled)" = "true" ] && reason=$(cloud_ready); then
-    folder=$(cloud_folder)
-    for d in files recordings; do
-      [ -d "$BACKUPS/folders/$d" ] && { rc_run copy "$BACKUPS/folders/$d" "cloud:$folder/$d" > /dev/null 2>&1 || { bad=1; msg="$msg cloud copy of $d failed;"; }; }
-    done
+  if [ ! -d "/$t" ]; then bad=1; msg="/$t is not mounted";
+  elif command -v rsync > /dev/null 2>&1; then
+    rsync -a "/$t/" "$BACKUPS/folders/$t/" 2> "$BACKUPS/.folders-$t-error.txt" || { bad=1; msg="$(tail -c 150 "$BACKUPS/.folders-$t-error.txt" | tr '
+' ' ')"; }
+  else
+    cp -au "/$t/." "$BACKUPS/folders/$t/" 2> "$BACKUPS/.folders-$t-error.txt" || { bad=1; msg="$(tail -c 150 "$BACKUPS/.folders-$t-error.txt" | tr '
+' ' ')"; }
   fi
-  rm -f "$BACKUPS/.folders-running"
-  if [ $bad -eq 0 ]; then folders_status ok "copied${msg:+ ($msg)}"; else folders_status error "$msg"; fi
+  if [ $bad -eq 0 ] && [ "$(cfg cloudEnabled)" = "true" ] && reason=$(cloud_ready); then
+    rc_run copy "$BACKUPS/folders/$t" "cloud:$(cloud_folder)/$t" > /dev/null 2>&1 || { bad=1; msg="cloud copy failed"; }
+  fi
+  rm -f "$BACKUPS/.folders-$t.running"
+  if [ $bad -eq 0 ]; then fld_status "$t" ok "copied"; else fld_status "$t" error "$msg"; fi
 }
-folders_due() {
-  [ "$(cfg foldersEnabled)" = "true" ] || return 1
-  [ -f "$BACKUPS/.folders-running" ] && return 1
-  freq=$(cfg foldersFreq); days=7; [ "$freq" = daily ] && days=1
-  last=$(cat "$BACKUPS/.last-folders-epoch" 2>/dev/null || echo 0)
+fld_due() { # $1 = files | recordings
+  t="$1"
+  [ "$(fld_cfg "$t" enabled)" = "true" ] || return 1
+  [ -f "$BACKUPS/.folders-$t.running" ] && return 1
+  days=7; [ "$(fld_cfg "$t" freq)" = daily ] && days=1
+  last=$(cat "$BACKUPS/.last-folders-$t" 2>/dev/null || echo 0)
   [ $(( $(date +%s) - last )) -ge $(( days * 86400 - 3600 )) ] || return 1
   [ "$(strip0 "$(date +%H)")" -ge 3 ]
 }
@@ -280,10 +288,15 @@ while true; do
     date +%Y%m%d > "$BACKUPS/.last-auto-date"; date +%s > "$BACKUPS/.last-auto-epoch"
     take auto
   fi
-  [ -f "$BACKUPS/.folders-request" ] && { rm -f "$BACKUPS/.folders-request"; ( folders_run ) & }
-  if [ $((tick % 30)) -eq 0 ] && folders_due; then
-    date +%s > "$BACKUPS/.last-folders-epoch"
-    ( folders_run ) &
+  if [ -f "$BACKUPS/.folders-request" ]; then
+    want=$(cat "$BACKUPS/.folders-request"); rm -f "$BACKUPS/.folders-request"
+    case "$want" in files|all) ( fld_run files ) & ;; esac
+    case "$want" in recordings|all) ( fld_run recordings ) & ;; esac
+  fi
+  if [ $((tick % 30)) -eq 0 ]; then
+    for t in files recordings; do
+      if fld_due "$t"; then date +%s > "$BACKUPS/.last-folders-$t"; ( fld_run "$t" ) & fi
+    done
   fi
   tick=$((tick + 1))
   sleep 1

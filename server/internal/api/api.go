@@ -15,7 +15,13 @@ import (
 
 func empty() []json.RawMessage { return []json.RawMessage{} }
 
-func jsonRaw(b []byte) json.RawMessage { return json.RawMessage(b) }
+// jsonRaw hands a status file to the browser as it is; a damaged file (not valid JSON) is left out instead of breaking the whole answer
+func jsonRaw(b []byte) json.RawMessage {
+	if !json.Valid(b) {
+		return json.RawMessage("null")
+	}
+	return json.RawMessage(b)
+}
 
 // collectionHandler decides who may write or delete what in one stored collection.
 // A collection without a delete function (settings, audit) cannot be deleted from.
