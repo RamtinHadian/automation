@@ -75,6 +75,16 @@ export const findSavedContact = (customers: Customer[], number: string) => {
   return key.length < 7 ? undefined : phoneIndex(customers).get(key);
 };
 
+/** The name a call shows for a customer: «company - name», and for a company ALSO its representative (the one whose mobile rang, else the main one): «· نماینده: …». */
+export const callPartyName = (c: Customer, number = '') => {
+  const key = digitsOf(number).slice(-10);
+  const same = (p?: string) => key.length >= 7 && digitsOf(p || '').slice(-10) === key;
+  let name = c.company && c.company !== c.name ? `${c.company} - ${c.name}` : c.name;
+  const rep = (same(c.repMobile) && c.repName) || (c.reps || []).find((r) => same(r.mobile) && r.name)?.name || c.repName || '';
+  if (rep && !name.includes(rep)) name += ` · نماینده: ${rep}`;
+  return name;
+};
+
 export const useSavedContact = (number: string) => findSavedContact(useAppContext().customers, number);
 
 /** The colleague whose own mobile (the numbers on the user card) this is: such a number is never «unknown», nothing is offered to save. */
@@ -89,7 +99,7 @@ export const useStaffByPhone = (number: string) => findStaffByPhone(useAppContex
 export const savedCallTitle = (c: Customer) => {
   const type = contactTypeOf(c);
   const kind = type === 'CUSTOMER' ? 'مشتری' : CONTACT_TYPES.find((t) => t.id === type)?.label || 'دفتر تلفن';
-  return `تماس ورودی از ${kind}: ${c.name}`;
+  return `تماس ورودی از ${kind}: ${callPartyName(c)}`;
 };
 
 /** The title of a call notice once the number is known: a saved person (customer, supplier …) or a colleague's own mobile; a missed call keeps «بی‌پاسخ». */
@@ -111,7 +121,7 @@ export const SavedContactLine: React.FC<{ number: string; compact?: boolean }> =
   const type = CONTACT_TYPES.find((t) => t.id === contactTypeOf(c))?.label;
   return (
     <span className={`font-black text-emerald-800 ${compact ? 'text-[11px]' : 'text-xs'}`} data-saved-contact>
-      ذخیره‌شده: {c.name}{c.company && c.company !== c.name ? ` · ${c.company}` : ''}{type ? ` (${type})` : ''}
+      ذخیره‌شده: {callPartyName(c, number)}{type ? ` (${type})` : ''}
     </span>
   );
 };

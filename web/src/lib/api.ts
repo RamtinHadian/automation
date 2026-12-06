@@ -864,6 +864,18 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   contractTemplateDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/contract-templates/${encodeURIComponent(id)}`),
   contractDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/contracts/${encodeURIComponent(id)}`),
   contractsAi: (b: Record<string, unknown>) => request<{ draft?: { title?: string; body?: string; check?: string[] }; review?: { summary?: string; risks?: { level?: string; where?: string; text?: string; suggestion?: string }[]; missing?: string[] }; text?: string }>('POST', '/api/contracts/ai', b),
+  minutesScanAdd: async (id: string, file: File) => {
+    const res = await fetch(`/api/minutes/${encodeURIComponent(id)}/scans?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { Authorization: `Bearer ${getToken() || ''}`, 'Content-Type': 'application/octet-stream' }, body: file });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, (j as { error?: string }).error || 'upload failed');
+    return j as { id: string; name: string; mime: string; size: number; at: string; by: string };
+  },
+  minutesScanBlob: async (id: string, sid: string) => {
+    const res = await fetch(`/api/minutes/${encodeURIComponent(id)}/scans/${encodeURIComponent(sid)}`, { headers: { Authorization: `Bearer ${getToken() || ''}` } });
+    if (!res.ok) throw new ApiError(res.status, 'download failed');
+    return res.blob();
+  },
+  minutesScanDelete: (id: string, sid: string) => request<{ ok: true }>('DELETE', `/api/minutes/${encodeURIComponent(id)}/scans/${encodeURIComponent(sid)}`),
   minutesList: () => request<{ minutes: import('../types').Minutes[] }>('GET', '/api/minutes'),
   minutesSave: (m: import('../types').Minutes) => request<{ ok: true }>('PUT', `/api/minutes/${encodeURIComponent(m.id)}`, m),
   minutesDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/minutes/${encodeURIComponent(id)}`),

@@ -1156,6 +1156,8 @@ export interface MinutesDecision {
   ownerUserId?: string;
   /** YYYY-MM-DD */
   due?: string;
+  /** HH:MM: when the reminder of the responsible person pops up on the deadline day (09:00 when empty) */
+  dueTime?: string;
 }
 
 /** Meeting minutes («صورتجلسه»). */
@@ -1176,6 +1178,8 @@ export interface Minutes {
   agenda: string[];
   discussion?: string;
   decisions: MinutesDecision[];
+  /** the scanned, hand-signed copies attached after the sheet was printed and signed */
+  scans?: { id: string; name: string; mime: string; size: number; at: string; by: string; byId?: string }[];
   /** YYYY-MM-DD and HH:MM of the next meeting */
   nextDate?: string;
   nextTime?: string;

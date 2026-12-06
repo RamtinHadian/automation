@@ -1,6 +1,6 @@
 import { CustomerSelect } from '../common/CustomerSelect';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, FileImage, Sparkles, Loader2, FilePlus2, Pencil, Plus, Printer, Search, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { ChevronDown, FileImage, Paperclip, ScanLine, Sparkles, Loader2, FilePlus2, Pencil, Plus, Printer, Search, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
 import { askConfirm } from '../../lib/confirmDialog';
@@ -126,6 +126,44 @@ export const sample = (cfg: MinutesConfig, list: Minutes[], who: string, people:
 
 const statusBadge = (s: string) =>
   s === 'FINAL' ? <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">نهایی</span> : <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">پیش‌نویس</span>;
+
+/** The scan of the hand-signed paper copy of a finalised sheet: attach it to the same sheet, open it later. */
+const ScanBox: React.FC<{ m: Minutes; onChanged: () => void }> = ({ m, onChanged }) => {
+  const { showToast, currentUser } = useAppContext();
+  const [busy, setBusy] = useState(false);
+  const scans = m.scans || [];
+  const add = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true);
+    try { await api.minutesScanAdd(m.id, f); showToast('اسکن امضاشده به صورتجلسه پیوست شد.'); onChanged(); } catch (e) { showToast(e instanceof Error ? e.message : 'پیوست نشد.'); } finally { setBusy(false); }
+  };
+  const open = async (sid: string, name: string) => {
+    try { const b = await api.minutesScanBlob(m.id, sid); const u = URL.createObjectURL(b); const w = window.open(u, '_blank'); if (!w) downloadBlob(b, name); window.setTimeout(() => URL.revokeObjectURL(u), 60000); } catch { showToast('باز نشد.'); }
+  };
+  const del = async (sid: string) => {
+    if (!(await askConfirm('این پیوست حذف شود؟', { tone: 'danger', confirmText: 'حذف' }))) return;
+    try { await api.minutesScanDelete(m.id, sid); onChanged(); } catch (e) { showToast(e instanceof Error ? e.message : 'حذف نشد.'); }
+  };
+  return (
+    <div className="rounded-xl border border-dashed border-[#EBDBCE] bg-[#FAF5F1]/60 p-2.5 space-y-1.5" data-minutes-scans>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-black text-[#3A241F] flex items-center gap-1.5"><ScanLine className="w-3.5 h-3.5" />اسکن نسخهٔ امضاشده ({toPersianDigits(scans.length)})</span>
+        <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-[#EBDBCE] hover:bg-[#FAF5F1] cursor-pointer" title="پیوست اسکن (PDF یا عکس)">
+          {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Paperclip className="w-3.5 h-3.5" />}
+          <span className="max-sm:sr-only">پیوست اسکن</span>
+          <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(e) => { void add(e.target.files?.[0]); e.target.value = ''; }} data-minutes-scan-input />
+        </label>
+      </div>
+      {scans.map((s) => (
+        <div key={s.id} className="flex items-center gap-2 text-[11px] font-bold text-[#503730]">
+          <button type="button" onClick={() => void open(s.id, s.name)} className="truncate text-sky-800 hover:underline cursor-pointer" dir="auto">{s.name}</button>
+          <span className="text-[10px] text-[#8C6F66] shrink-0">{s.by} · {formatDateTime(s.at)}</span>
+          {currentUser.role === 'SUPER_ADMIN' && <button type="button" aria-label="حذف پیوست" onClick={() => void del(s.id)} className="text-rose-500 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>}
+        </div>
+      ))}
+    </div>
+  );
+};
 
 export const MinutesView: React.FC = () => {
   const { currentUser, staffList, settings, showToast } = useAppContext();
@@ -276,6 +314,7 @@ export const MinutesView: React.FC = () => {
                   {m.status === 'FINAL' && m.finalizedAt && <span>نهایی و بایگانی‌شده: {formatDateTime(m.finalizedAt)}</span>}
                   {m.correctsNumber && <span>اصلاحیهٔ {toPersianDigits(m.correctsNumber)}</span>}
                 </div>
+                {m.status === 'FINAL' && <ScanBox m={m} onChanged={load} />}
                 <div className="flex flex-wrap gap-2 pt-1">
                   <button type="button" onClick={() => openMinutesPrint(m, settings)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-[#EBDBCE] hover:bg-[#FAF5F1] cursor-pointer" data-minutes-print>
                     <Printer className="w-3.5 h-3.5" />
@@ -746,6 +785,12 @@ export const MinutesEditor: React.FC<{ initial: Minutes; all: Minutes[]; cfg: Mi
                 <div>
                   <span className={label}>مهلت اجرا</span>
                   <JalaliDateField value={d.due} onChange={(due) => setDecision(i, { due })} />
+                  {d.due && d.ownerUserId && (
+                    <div className="mt-1.5" data-decision-time>
+                      <span className="block text-[10px] font-black text-[#8C6F66]">ساعت یادآور روی صفحهٔ مسئول</span>
+                      <input type="time" className={field} value={d.dueTime || ''} onChange={(e) => setDecision(i, { dueTime: e.target.value || undefined })} />
+                    </div>
+                  )}
                   {d.due && (
                     <button type="button" onClick={() => setDecision(i, { due: undefined })} className="text-[10px] font-black text-rose-600 mt-1 cursor-pointer">حذف تاریخ</button>
                   )}

@@ -427,6 +427,18 @@ var schema = []string{
 	  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 	)`,
 	`CREATE INDEX IF NOT EXISTS contracts_author_idx ON contracts (author_id)`,
+	// the scanned, hand-signed copy of a finalised minutes sheet
+	`CREATE TABLE IF NOT EXISTS minutes_scans (
+	  id TEXT PRIMARY KEY,
+	  minutes_id TEXT NOT NULL,
+	  name TEXT NOT NULL,
+	  mime TEXT NOT NULL,
+	  size INT NOT NULL,
+	  uploaded_by TEXT NOT NULL,
+	  data BYTEA NOT NULL,
+	  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+	)`,
+	`CREATE INDEX IF NOT EXISTS minutes_scans_idx ON minutes_scans (minutes_id)`,
 	`CREATE TABLE IF NOT EXISTS contract_seq (year INT PRIMARY KEY, n INT NOT NULL)`,
 	// ready-made samples («نمونه قرارداد»): written by hand or by the AI from a demo brief, used later as the start of a new contract
 	`CREATE TABLE IF NOT EXISTS contract_templates (

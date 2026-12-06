@@ -5,6 +5,9 @@ import { toPersianDigits } from '../../lib/jalali';
 import { formatTaskDate, formatDateTime } from '../../lib/taskDates';
 import { matchesAll } from '../../lib/searchAll';
 import { RecordingButton } from './CallLog';
+import { callPartyName, findSavedContact } from './UnknownNumber';
+import { Customer } from '../../types';
+import { useAppContext } from '../../context/AppContext';
 import { SubTabs } from './SubTabs';
 import { fullPhone, useVoipArea } from '../../lib/voipArea';
 
@@ -23,8 +26,9 @@ const FILTERS: [Filter, string][] = [
 ];
 
 /** One call written as a sentence: who rang whom, on which extension, and which colleague sits at it. */
-function sentence(c: VoipCall, area: string): React.ReactNode {
-  const other = c.customerName || c.name;
+function sentence(c: VoipCall, area: string, customers: Customer[]): React.ReactNode {
+  const cu = c.direction === 'internal' ? undefined : (c.customerId ? customers.find((x) => x.id === c.customerId) : undefined) || findSavedContact(customers, c.number);
+  const other = (cu ? callPartyName(cu, c.number) : '') || c.customerName || c.name;
   const num = <b dir="ltr" className="font-black">{toPersianDigits(c.direction === 'internal' ? c.number : fullPhone(c.number, area))}</b>;
   const person = other ? (
     <>
@@ -50,6 +54,7 @@ function sentence(c: VoipCall, area: string): React.ReactNode {
  */
 export const CompanyCalls: React.FC = () => {
   const area = useVoipArea();
+  const { customers } = useAppContext();
   const [calls, setCalls] = useState<VoipCall[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
@@ -166,7 +171,7 @@ export const CompanyCalls: React.FC = () => {
                       <Icon className="w-4 h-4" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-[#3A241F] leading-6">{sentence(c, area)}</div>
+                      <div className="text-xs font-bold text-[#3A241F] leading-6">{sentence(c, area, customers)}</div>
                       <div className="text-[10px] font-bold text-[#8C6F66] mt-0.5">
                         {STATUS_TEXT[c.status] || c.status}
                         {c.duration > 0 ? ` · مدت ${dur(c.duration)}` : ''}

@@ -170,7 +170,65 @@ func minutesPut(w http.ResponseWriter, r *http.Request) {
 			notify.Notify(ctx, given, notify.Note{Kind: "task", Label: "مصوبه ارجاع‌شده", Title: "در صورتجلسه کاری به شما ارجاع شد (" + me.Name() + ")", Body: jsonx.Str(data, "title"), Ref: ref("minutes", id)}, me.ID())
 		}
 	}
+	// when the sheet becomes final, every decision that has a responsible colleague becomes a TASK of theirs (with the deadline) and, when a day is set, a REMINDER
+	// that pops up on their screen at the chosen time (the clock of the decision, 09:00 when none is given)
+	if jsonx.Str(data, "status") == "FINAL" && !wasFinal {
+		minutesDecisionsToWork(ctx, data, id, me)
+	}
 	httpx.OK(w)
+}
+
+func minutesDecisionsToWork(ctx context.Context, data jsonx.M, id string, me auth.User) {
+	title := jsonx.Str(data, "title")
+	number := jsonx.Str(data, "number")
+	for i, d := range jsonx.Arr(data, "decisions") {
+		o, ok := d.(map[string]any)
+		if !ok {
+			continue
+		}
+		uid, _ := o["ownerUserId"].(string)
+		text := strings.TrimSpace(jsonx.Str(o, "text"))
+		if uid == "" || text == "" || len(inactiveAmong(ctx, []string{uid})) > 0 {
+			continue
+		}
+		due := strings.TrimSpace(jsonx.Str(o, "due"))
+		if !remDate.MatchString(due) {
+			due = ""
+		}
+		clock := strings.TrimSpace(jsonx.Str(o, "dueTime"))
+		if !remClock.MatchString(clock) {
+			clock = "09:00"
+		}
+		desc := "مصوبهٔ صورتجلسه «" + title + "»" + func() string {
+			if number != "" {
+				return " (شمارهٔ " + number + ")"
+			}
+			return ""
+		}()
+		tid := "tk-" + randomHex(6)
+		now := nowISO()
+		doc := jsonx.M{"id": tid, "title": clean(text, 150), "description": desc + " — " + text, "status": "TODO", "priority": "MEDIUM", "creatorId": me.ID(), "creatorName": me.Name(),
+			"assigneeIds": []string{uid}, "checklist": []any{}, "comments": []any{}, "createdAt": now, "updatedAt": now, "sourceMinutesId": id}
+		if due != "" {
+			doc["dueDate"] = due
+		}
+		if _, err := store.Pool.Exec(ctx, `INSERT INTO tasks (id, creator_id, assignee_ids, data) VALUES ($1, $2, $3, $4::jsonb)`, tid, me.ID(), []string{uid}, jsonx.Encode(doc)); err != nil {
+			continue
+		}
+		o["taskId"] = tid
+		if due != "" {
+			if t, err := time.ParseInLocation("2006-01-02 15:04", due+" "+clock, remTehran); err == nil && t.After(time.Now()) {
+				rid := "rm-" + randomHex(6)
+				if _, err := store.Pool.Exec(ctx, `INSERT INTO reminders (id, user_id, title, note, due_at, repeat) VALUES ($1, $2, $3, $4, $5, 'none')`,
+					rid, uid, clean("مصوبه: "+text, 120), desc, t.UTC()); err == nil {
+					o["reminderId"] = rid
+				}
+			}
+		}
+		_ = i
+	}
+	// the sheet keeps which task and reminder each decision made (the archive itself stays locked for people; this is the server's own note)
+	_, _ = store.Pool.Exec(ctx, `UPDATE minutes SET data = jsonb_set(data, '{decisions}', $2::jsonb) WHERE id = $1`, id, jsonx.Encode(data["decisions"]))
 }
 
 // DELETE /api/minutes/{id}
@@ -206,6 +264,9 @@ func registerMinutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/minutes", auth.Require(minutesList))
 	mux.HandleFunc("PUT /api/minutes/{id}", auth.Require(minutesPut))
 	mux.HandleFunc("DELETE /api/minutes/{id}", auth.Require(minutesDelete))
+	mux.HandleFunc("POST /api/minutes/{id}/scans", auth.Require(minutesScanAdd))
+	mux.HandleFunc("GET /api/minutes/{id}/scans/{sid}", auth.Require(minutesScanGet))
+	mux.HandleFunc("DELETE /api/minutes/{id}/scans/{sid}", auth.Require(minutesScanDelete))
 	mux.HandleFunc("POST /api/minutes/ai", auth.Require(minutesAi))
 	mux.HandleFunc("POST /api/minutes/transcribe", auth.Require(minutesTranscribeStart))
 	mux.HandleFunc("GET /api/minutes/transcribe/{id}", auth.Require(minutesTranscribeGet))

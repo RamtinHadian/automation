@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"automation/server/internal/notify"
+	"automation/server/internal/jsonx"
 	"automation/server/internal/store"
 )
 
@@ -71,12 +72,60 @@ func customerByPhone(ctx context.Context, number string) (id, name string, ok bo
 	if len(digits) > 10 {
 		digits = digits[len(digits)-10:]
 	}
+	var raw []byte
 	err := store.Pool.QueryRow(ctx,
-		`SELECT id, COALESCE(NULLIF(data->>'company', ''), '') || CASE WHEN COALESCE(data->>'company','') <> '' THEN ' - ' ELSE '' END || COALESCE(data->>'name', '')
-		 FROM crm_customers
+		`SELECT id, data FROM crm_customers
 		 WHERE EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(data->'phones', '[]'::jsonb)) p
-		               WHERE right(regexp_replace(p, '\D', '', 'g'), $2) = $1) LIMIT 1`, digits, len(digits)).Scan(&id, &name)
-	return id, name, err == nil
+		               WHERE right(regexp_replace(p, '\D', '', 'g'), $2) = $1)
+		    OR right(regexp_replace(COALESCE(data->>'repMobile', ''), '\D', '', 'g'), $2) = $1
+		    OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(data->'reps', '[]'::jsonb)) r
+		               WHERE right(regexp_replace(COALESCE(r->>'mobile', ''), '\D', '', 'g'), $2) = $1) LIMIT 1`, digits, len(digits)).Scan(&id, &raw)
+	if err != nil {
+		return "", "", false
+	}
+	return id, customerCallName(jsonx.Decode(raw), digits), true
+}
+
+func lastDigits(s string, n int) string {
+	var d strings.Builder
+	for _, r := range s {
+		if r >= '0' && r <= '9' {
+			d.WriteRune(r)
+		}
+	}
+	x := d.String()
+	if len(x) > n {
+		x = x[len(x)-n:]
+	}
+	return x
+}
+
+// customerCallName is the name a call shows for a customer: «company - name», and for a company the REPRESENTATIVE too («· نماینده: …»): the one
+// whose mobile rang, or else the main representative of the company.
+func customerCallName(c jsonx.M, digits string) string {
+	name := jsonx.Str(c, "name")
+	if co := jsonx.Str(c, "company"); co != "" {
+		name = co + " - " + name
+	}
+	rep := ""
+	if lastDigits(jsonx.Str(c, "repMobile"), len(digits)) == digits && jsonx.Str(c, "repName") != "" {
+		rep = jsonx.Str(c, "repName")
+	}
+	if rep == "" {
+		for _, v := range jsonx.Arr(c, "reps") {
+			if m, ok := v.(map[string]any); ok && lastDigits(jsonx.Str(m, "mobile"), len(digits)) == digits && jsonx.Str(m, "name") != "" {
+				rep = jsonx.Str(m, "name")
+				break
+			}
+		}
+	}
+	if rep == "" {
+		rep = jsonx.Str(c, "repName")
+	}
+	if rep != "" && !strings.Contains(name, rep) {
+		name += " · نماینده: " + rep
+	}
+	return name
 }
 
 // callers remembers who is calling, by the id of the channel (older phone systems name the caller only when the channel

@@ -1,4 +1,4 @@
-import { findSavedContact, UnknownNumberActions } from './UnknownNumber';
+import { callPartyName, findSavedContact, UnknownNumberActions } from './UnknownNumber';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BarChart3, FileText, Pause, Play, PhoneCall, PhoneIncoming, PhoneMissed, PhoneOutgoing, Phone, Search, X, Users, UserPlus } from 'lucide-react';
@@ -161,7 +161,8 @@ export const CallList: React.FC<{ calls: VoipCall[]; showUser?: boolean; onCall?
         const Icon = missed ? PhoneMissed : c.direction === 'out' ? PhoneOutgoing : c.direction === 'internal' ? Users : PhoneIncoming;
         const shownNumber = c.direction === 'internal' ? c.number : fullPhone(c.number, area);
         const saved = c.direction === 'internal' ? undefined : findSavedContact(customers, c.number);
-        const who = c.customerName || saved?.name || c.name || shownNumber;
+        const byId = c.customerId ? customers.find((x) => x.id === c.customerId) : undefined;
+        const who = (byId || saved ? callPartyName((byId || saved)!, c.number) : '') || c.customerName || c.name || shownNumber;
         const callable = onCall && c.number && /^[0-9*#+]+$/.test(c.number);
         return (
           <div key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
