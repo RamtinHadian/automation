@@ -189,6 +189,42 @@ fld_cfg() { # $1 target, $2 enabled|freq
   if [ "$2" = freq ] && [ -z "$v" ]; then v=$(cfg foldersFreq); fi
   echo "$v"
 }
+# fld_net sends what is new or changed in a mirrored folder to the SAME network folder the database copies go to (Settings -> Backup -> network folder).
+fld_net() { # $1 = files | recordings; prints a short text; returns 0 ok, 1 error, 2 not enabled
+  t="$1"
+  [ "$(cfg netEnabled)" = "true" ] || return 2
+  if ! net_args; then rm -f "$auth"; echo "network folder is not fully set up"; return 1; fi
+  net_mkdirs
+  marker="$BACKUPS/.last-net-$t"; cmds=$(mktemp); failed=0
+  started=$(mktemp)
+  cd "$BACKUPS/folders" || { rm -f "$auth" "$cmds" "$started"; echo "folder copy is missing"; return 1; }
+  # only what is new since the last successful send (everything the first time)
+  if [ -f "$marker" ]; then find "$t" -type f -newer "$marker" > "$cmds.list" 2>/dev/null; else find "$t" -type f > "$cmds.list" 2>/dev/null; fi
+  : > "$cmds"
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    case "$f" in *'"'*|*';'*) continue ;; esac
+    acc=""; oldifs=$IFS; IFS=/
+    for seg in $(dirname "$f"); do acc="${acc:+$acc/}$seg"; printf 'mkdir "%s"
+' "$acc" >> "$cmds"; done
+    IFS=$oldifs
+    printf 'put "%s" "%s"
+' "$f" "$f" >> "$cmds"
+  done < "$cmds.list"
+  # the commands are sent in pieces of 300 lines (each piece is one smbclient session)
+  split -l 300 "$cmds" "$cmds.part"
+  for part in "$cmds".part*; do
+    [ -f "$part" ] || continue
+    out=$(smbclient "//$host/$share" -A "$auth" ${dir:+-D "$dir"} -c "$(tr '
+' ';' < "$part")" 2>&1)
+    echo "$out" | grep NT_STATUS | grep -v "OBJECT_NAME_COLLISION" | grep -q . && failed=1
+    rm -f "$part"
+  done
+  rm -f "$auth" "$cmds" "$cmds.list"
+  if [ $failed -ne 0 ]; then rm -f "$started"; echo "some files could not be copied to //$host/$share/$dir"; return 1; fi
+  mv "$started" "$marker"
+  echo "copied to //$host/$share/$dir"; return 0
+}
 fld_run() { # $1 = files | recordings
   t="$1"
   [ -f "$BACKUPS/.folders-$t.running" ] && return 0
@@ -206,8 +242,13 @@ fld_run() { # $1 = files | recordings
   if [ $bad -eq 0 ] && [ "$(cfg cloudEnabled)" = "true" ] && reason=$(cloud_ready); then
     rc_run copy "$BACKUPS/folders/$t" "cloud:$(cloud_folder)/$t" > /dev/null 2>&1 || { bad=1; msg="cloud copy failed"; }
   fi
+  netmsg=""
+  if [ $bad -eq 0 ]; then
+    netmsg=$(fld_net "$t"); nrc=$?
+    [ $nrc -eq 1 ] && { bad=1; msg="network folder: $netmsg"; }
+  fi
   rm -f "$BACKUPS/.folders-$t.running"
-  if [ $bad -eq 0 ]; then fld_status "$t" ok "copied"; else fld_status "$t" error "$msg"; fi
+  if [ $bad -eq 0 ]; then fld_status "$t" ok "copied${netmsg:+ · $netmsg}"; else fld_status "$t" error "$msg"; fi
 }
 fld_due() { # $1 = files | recordings
   t="$1"
