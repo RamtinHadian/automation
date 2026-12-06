@@ -172,6 +172,45 @@ take() { # $1 = auto | manual | prerestore
   return 0
 }
 
+# ---------- the folders of sent files and call recordings ----------
+# The database copy does not hold the FILES that are sent between colleagues (/files) nor the phone system's call recordings (/recordings). When the
+# admin switches it on (Settings -> Backup), both folders are mirrored into $BACKUPS/folders (only what is new or changed is copied; a file removed from
+# the source stays in the copy), daily or weekly, and to the cloud folder when the cloud copy is on.
+folders_status() { # $1 ok|error, $2 text
+  printf '{"result":"%s","at":"%s","text":"%s","size":"%s"}\n' "$1" "$(date -Iseconds)" "$(json "$2")" "$(du -sh "$BACKUPS/folders" 2>/dev/null | cut -f1)" > "$BACKUPS/.folders.json"
+}
+folders_run() {
+  [ -f "$BACKUPS/.folders-running" ] && return 0
+  : > "$BACKUPS/.folders-running"
+  mkdir -p "$BACKUPS/folders"
+  msg=""; bad=0
+  for d in files recordings; do
+    [ -d "/$d" ] || { msg="$msg /$d is not mounted;"; continue; }
+    mkdir -p "$BACKUPS/folders/$d"
+    if command -v rsync > /dev/null 2>&1; then
+      rsync -a "/$d/" "$BACKUPS/folders/$d/" 2> "$BACKUPS/.folders-error.txt" || { bad=1; msg="$msg $d: $(tail -c 120 "$BACKUPS/.folders-error.txt" | tr '\n' ' ');"; }
+    else
+      cp -au "/$d/." "$BACKUPS/folders/$d/" 2> "$BACKUPS/.folders-error.txt" || { bad=1; msg="$msg $d: $(tail -c 120 "$BACKUPS/.folders-error.txt" | tr '\n' ' ');"; }
+    fi
+  done
+  if [ "$(cfg cloudEnabled)" = "true" ] && reason=$(cloud_ready); then
+    folder=$(cloud_folder)
+    for d in files recordings; do
+      [ -d "$BACKUPS/folders/$d" ] && { rc_run copy "$BACKUPS/folders/$d" "cloud:$folder/$d" > /dev/null 2>&1 || { bad=1; msg="$msg cloud copy of $d failed;"; }; }
+    done
+  fi
+  rm -f "$BACKUPS/.folders-running"
+  if [ $bad -eq 0 ]; then folders_status ok "copied${msg:+ ($msg)}"; else folders_status error "$msg"; fi
+}
+folders_due() {
+  [ "$(cfg foldersEnabled)" = "true" ] || return 1
+  [ -f "$BACKUPS/.folders-running" ] && return 1
+  freq=$(cfg foldersFreq); days=7; [ "$freq" = daily ] && days=1
+  last=$(cat "$BACKUPS/.last-folders-epoch" 2>/dev/null || echo 0)
+  [ $(( $(date +%s) - last )) -ge $(( days * 86400 - 3600 )) ] || return 1
+  [ "$(strip0 "$(date +%H)")" -ge 3 ]
+}
+
 # ---------- schedule ----------
 due() {
   [ "$(cfg scheduleEnabled)" = "false" ] && return 1
@@ -240,6 +279,11 @@ while true; do
   if [ $((tick % 30)) -eq 0 ] && due; then
     date +%Y%m%d > "$BACKUPS/.last-auto-date"; date +%s > "$BACKUPS/.last-auto-epoch"
     take auto
+  fi
+  [ -f "$BACKUPS/.folders-request" ] && { rm -f "$BACKUPS/.folders-request"; ( folders_run ) & }
+  if [ $((tick % 30)) -eq 0 ] && folders_due; then
+    date +%s > "$BACKUPS/.last-folders-epoch"
+    ( folders_run ) &
   fi
   tick=$((tick + 1))
   sleep 1

@@ -67,6 +67,9 @@ services:
       TZ: Asia/Tehran
     volumes:
       - ${BACKUP_DIR:-./backups}:/backups
+      # the folders of sent files and of the phone system's recordings are copied too when the admin switches that on (read-only here)
+      - ${FILES_DIR:-./files}:/files:ro
+      - ${VOIP_RECORDINGS_DIR:-./recordings}:/recordings:ro
     entrypoint: ["sh", "/backup-loop.sh"]
 
 volumes:

@@ -96,8 +96,14 @@ func listBackups(w http.ResponseWriter, r *http.Request) {
 		cloud = jsonRaw(raw)
 	}
 	_, cloudPending := os.Stat(filepath.Join(dir, ".cloudtest-request"))
+	var folders any
+	if raw, err := os.ReadFile(filepath.Join(dir, ".folders.json")); err == nil {
+		folders = jsonRaw(raw)
+	}
+	_, fRunning := os.Stat(filepath.Join(dir, ".folders-running"))
+	_, fReq := os.Stat(filepath.Join(dir, ".folders-request"))
 	httpx.JSON(w, http.StatusOK, map[string]any{"enabled": enabled, "items": items, "status": status, "pending": pending == nil,
-		"nettest": nettest, "nettestPending": testPending == nil, "cloud": cloud, "cloudPending": cloudPending == nil, "restore": restore})
+		"nettest": nettest, "nettestPending": testPending == nil, "cloud": cloud, "cloudPending": cloudPending == nil, "restore": restore, "folders": folders, "foldersPending": fRunning == nil || fReq == nil})
 }
 
 func requestBackup(w http.ResponseWriter, r *http.Request) {
@@ -116,6 +122,21 @@ func requestBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	auditLine(r, me, "INFO", "درخواست تهیهٔ نسخهٔ پشتیبان از کل پایگاه داده.")
+	httpx.OK(w)
+}
+
+// POST /api/backups/folders: copy the folders of sent files and call recordings now
+func requestFoldersBackup(w http.ResponseWriter, r *http.Request) {
+	me := auth.Current(r)
+	if me.Role() != "SUPER_ADMIN" {
+		httpx.Forbidden(w)
+		return
+	}
+	if err := os.WriteFile(filepath.Join(backupDir(), ".folders-request"), []byte(time.Now().Format(time.RFC3339)), 0o644); err != nil {
+		httpx.Error(w, http.StatusServiceUnavailable, "سرویس پشتیبان‌گیری در دسترس نیست.")
+		return
+	}
+	auditLine(r, me, "INFO", "درخواست کپی پوشهٔ فایل‌های ارسالی و ضبط تماس‌ها.")
 	httpx.OK(w)
 }
 

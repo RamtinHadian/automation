@@ -91,6 +91,8 @@ func backupPutSettings(w http.ResponseWriter, r *http.Request) {
 		"netFolder":       folder,
 		"netUser":         user,
 		"netDomain":       domain,
+		"foldersEnabled":  jsonx.Bool(body, "foldersEnabled"),
+		"foldersFreq":     map[bool]string{true: "daily", false: "weekly"}[jsonx.Str(body, "foldersFreq") == "daily"],
 	}
 	if DemoMode {
 		netOn = false // the demo never connects anywhere; the form is only for show
