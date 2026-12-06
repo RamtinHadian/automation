@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { toWebpIfImage } from '../../lib/imageWebp';
 import { Download, FileText, Image as ImageIcon, Paperclip, Plus, Trash2 } from 'lucide-react';
 import { CustomerFile } from '../../types';
 import { getToken } from '../../lib/api';
@@ -24,7 +25,8 @@ export const CustomerFiles: React.FC<{ customerId: string; files: CustomerFile[]
     if (!list || list.length === 0) return;
     setBusy(true);
     const added: CustomerFile[] = [];
-    for (const f of Array.from(list)) {
+    for (const f0 of Array.from(list)) {
+      const f = await toWebpIfImage(f0);
       if (f.size > MAX) {
         showToast(`«${f.name}» بزرگ‌تر از ۲۵ مگابایت است.`);
         continue;

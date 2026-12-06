@@ -124,7 +124,7 @@ export async function shrinkImage(file: Blob, max = 1280): Promise<Blob> {
   g.fillRect(0, 0, c.width, c.height);
   g.drawImage(bmp, 0, 0, c.width, c.height);
   bmp.close?.();
-  return new Promise((ok, bad) => c.toBlob((b) => (b ? ok(b) : bad(new Error('عکس ساخته نشد.'))), 'image/jpeg', 0.84));
+  return new Promise((ok, bad) => c.toBlob((b) => (b ? ok(b) : bad(new Error('عکس ساخته نشد.'))), 'image/webp', 0.84));
 }
 
 /** The place in the product window where the photos are added, looked at (click = gallery) or removed (for a product that already exists). */

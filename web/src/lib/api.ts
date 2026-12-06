@@ -1,4 +1,5 @@
 import type { StoredReport } from '../components/admin/AiSalesReport';
+import { toWebpIfImage } from './imageWebp';
 import type { AppNotification } from './notifications';
 import { User, FileTransfer, AuditLog, SystemSettings, Department, Task, DailyReport, Customer, Deal, CrmActivity, Warranty, WarrantyClaim, SupportPlan, SupportSettings, SupportSub, SupportTicket, TicketStatus, WarrantySettings, ClaimStatus, ClaimResolution } from '../types';
 
@@ -749,7 +750,8 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   reminders: () => request<{ reminders: Reminder[]; now: string }>('GET', '/api/reminders'),
   deadlines: () => request<{ deadlines: Deadline[] }>('GET', '/api/deadlines'),
   deadlineSave: (d: { id: string; title: string; category: string; date: string; time: string; warnDays: number[]; note: string }) => request<Deadline>('PUT', `/api/deadlines/${encodeURIComponent(d.id)}`, d),
-  deadlineFileAdd: async (id: string, file: File) => {
+  deadlineFileAdd: async (id: string, file0: File) => {
+    const file = await toWebpIfImage(file0);
     const res = await fetch(`/api/deadlines/${encodeURIComponent(id)}/files?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { Authorization: `Bearer ${getToken() || ''}`, 'Content-Type': 'application/octet-stream' }, body: file });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiError(res.status, (j as { error?: string }).error || 'upload failed');
@@ -882,7 +884,8 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   contractTemplateDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/contract-templates/${encodeURIComponent(id)}`),
   contractDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/contracts/${encodeURIComponent(id)}`),
   contractsAi: (b: Record<string, unknown>) => request<{ draft?: { title?: string; body?: string; check?: string[] }; review?: { summary?: string; risks?: { level?: string; where?: string; text?: string; suggestion?: string }[]; missing?: string[] }; text?: string }>('POST', '/api/contracts/ai', b),
-  minutesScanAdd: async (id: string, file: File) => {
+  minutesScanAdd: async (id: string, file0: File) => {
+    const file = await toWebpIfImage(file0);
     const res = await fetch(`/api/minutes/${encodeURIComponent(id)}/scans?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { Authorization: `Bearer ${getToken() || ''}`, 'Content-Type': 'application/octet-stream' }, body: file });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiError(res.status, (j as { error?: string }).error || 'upload failed');
