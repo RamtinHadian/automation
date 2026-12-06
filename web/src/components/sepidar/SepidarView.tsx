@@ -275,6 +275,7 @@ export const SepidarView: React.FC = () => {
       )}
 
       <SubTabs
+        menu="sepidar"
         tone="rose"
         value={cur}
         onChange={(k) => setTab(k as Tab)}

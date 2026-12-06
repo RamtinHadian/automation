@@ -129,6 +129,7 @@ const qtyOk = st.limits ? st.limits.qty : true;
       )}
 
       <SubTabs
+        menu="warehouse"
         tone="amber"
         value={tab}
         onChange={(k) => setTab(k as typeof tab)}

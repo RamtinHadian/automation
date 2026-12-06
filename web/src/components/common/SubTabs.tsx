@@ -1,4 +1,6 @@
 import React, { useEffect, useRef } from 'react';
+import { useAppContext } from '../../context/AppContext';
+import { labelFor } from '../../lib/menuLabel';
 
 const ACTIVE: Record<string, string> = {
   violet: 'text-violet-700',
@@ -24,7 +26,10 @@ export interface SubTab {
  * The sub-menu of a page, drawn like the one of the customers menu: one rounded bar, the open tab is a white pill with the menu's colour.
  * On a computer it stays under the header (data-subtabs, see index.css); on a phone it scrolls away with the page.
  */
-export const SubTabs: React.FC<{ tabs: SubTab[]; value: string; onChange: (id: string) => void; tone?: keyof typeof ACTIVE | string; className?: string }> = ({ tabs, value, onChange, tone = 'violet', className = '' }) => {
+/** `menu` is the key prefix of the page («tasks», «warehouse» …): a tab name the administrator changed in the console is used instead of the built-in one. */
+export const SubTabs: React.FC<{ tabs: SubTab[]; value: string; onChange: (id: string) => void; tone?: keyof typeof ACTIVE | string; className?: string; menu?: string }> = ({ tabs: tabs0, value, onChange, tone = 'violet', className = '', menu }) => {
+  const { settings } = useAppContext();
+  const tabs = menu ? tabs0.map((t) => ({ ...t, label: labelFor(settings, menu + '.' + t.id, t.label) })) : tabs0;
   // on a phone the tabs are one row that slides sideways (not a patchwork of short and long lines); the open tab is brought to the middle of it
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {

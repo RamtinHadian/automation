@@ -63,6 +63,16 @@ func contractNumber(cfg jsonx.M, year, seq int) string {
 	return out
 }
 
+// mainSettings is the system settings of the console («تنظیمات سیستم»: names, numbering, limits …), the document the browser saves as `settings`
+func mainSettings(ctx context.Context) jsonx.M {
+	var raw []byte
+	_ = store.Pool.QueryRow(ctx, `SELECT data FROM settings WHERE key = 'main'`).Scan(&raw)
+	if m := jsonx.Decode(raw); m != nil {
+		return m
+	}
+	return jsonx.M{}
+}
+
 func nowISO() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000Z") }
 
 func addContractHistory(data jsonx.M, me auth.User, action, note string) {
@@ -273,7 +283,7 @@ func contractsRegister(w http.ResponseWriter, r *http.Request) {
 		internalError(w)
 		return
 	}
-	cfgM := jsonx.Sub(supportSettings(ctx), "contractsConfig")
+	cfgM := jsonx.Sub(mainSettings(ctx), "contractsConfig")
 	if st := jsonx.Int(cfgM, "start"); st > 1 && seq < st {
 		seq = st
 		if _, err := tx.Exec(ctx, `UPDATE contract_seq SET n = $2 WHERE year = $1`, jy, seq); err != nil {

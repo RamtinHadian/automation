@@ -397,10 +397,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* Tabs: every group of settings is under its own menu */}
-      <nav className="flex items-center gap-2 -mt-2 flex-wrap">
-        {SETTINGS_SECTIONS.map(({ id, label, Icon }) => (
-          <IconTab key={id} active={section === id} onClick={() => setSection(id)} label={label} icon={<Icon className="w-[18px] h-[18px]" />} />
-        ))}
+      <nav className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-7 gap-2 -mt-2" data-settings-nav aria-label="بخش‌های تنظیمات">
+        {SETTINGS_SECTIONS.map(({ id, label, Icon }) => {
+          const on = section === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setSection(id)}
+              aria-current={on ? 'page' : undefined}
+              title={label}
+              className={`group flex flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-3 min-h-[76px] text-center cursor-pointer transition-all ${on ? 'bg-[#6E1B1B] text-white border-[#6E1B1B] shadow-md shadow-[#6E1B1B]/25' : 'bg-white text-[#3A241F] border-[#EBDBCE] hover:border-[#C98B6A] hover:shadow-sm'}`}
+            >
+              <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${on ? 'bg-white/15' : 'bg-[#FAF5F1] text-[#6E1B1B] group-hover:bg-[#F6D9CD]/60'}`}><Icon className="w-[18px] h-[18px]" /></span>
+              <span className="text-[11px] font-black leading-4 line-clamp-2">{label}</span>
+            </button>
+          );
+        })}
       </nav>
 
       {section === 'identity' && (

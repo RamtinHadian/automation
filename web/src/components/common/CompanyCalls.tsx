@@ -130,6 +130,7 @@ export const CompanyCalls: React.FC = () => {
       </div>
 
       <SubTabs
+        menu="calls"
         tone="emerald"
         value={filter}
         onChange={(k) => setFilter(k as Filter)}

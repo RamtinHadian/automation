@@ -503,7 +503,7 @@ export const ContractsView: React.FC = () => {
         <Ib icon={FilePlus2} text="قرارداد تازه" onClick={create} tone="bg-[#6E1B1B] text-white border-[#6E1B1B] hover:bg-[#581717]" data="new-contract" />
       </div>
 
-      <SubTabs tone="maroon" value={tab} onChange={(k) => setTab(k as 'list' | 'register' | 'templates')} tabs={[{ id: 'list', label: 'قراردادها', Icon: FileSignature, count: all.length }, { id: 'templates', label: 'نمونه‌ها', Icon: Library, count: templates.length }, ...(rights.secretariat ? [{ id: 'register', label: 'دبیرخانه', Icon: Stamp, badge: awaiting.length }] : [])]} />
+      <SubTabs menu="contracts" tone="maroon" value={tab} onChange={(k) => setTab(k as 'list' | 'register' | 'templates')} tabs={[{ id: 'list', label: 'قراردادها', Icon: FileSignature, count: all.length }, { id: 'templates', label: 'نمونه‌ها', Icon: Library, count: templates.length }, ...(rights.secretariat ? [{ id: 'register', label: 'دبیرخانه', Icon: Stamp, badge: awaiting.length }] : [])]} />
 
       {err && <div className="py-8 text-center text-xs font-bold text-rose-600">{err}</div>}
       {!err && list === null && <div className="py-12 text-center text-xs font-bold text-gray-400">در حال بارگذاری…</div>}

@@ -12,8 +12,10 @@ export const IconTab: React.FC<{
   count?: number | string;
   /** unread notifications: a red badge */
   alert?: boolean;
-}> = ({ icon, label, active, onClick, count, alert }) => (
-  <div className="relative shrink-0">
+  /** fill the cell of a grid (equal tabs in one tidy row, the name may take two lines) */
+  fill?: boolean;
+}> = ({ icon, label, active, onClick, count, alert, fill }) => (
+  <div className={`relative ${fill ? 'w-full' : 'shrink-0'}`}>
     <button
       type="button"
       onClick={(e) => {
@@ -21,12 +23,12 @@ export const IconTab: React.FC<{
         e.currentTarget.blur();
       }}
       aria-current={active ? 'page' : undefined}
-      className={`h-10 px-3.5 flex items-center justify-center gap-2 rounded-2xl border text-xs font-black whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+      className={`${fill ? 'w-full min-h-[44px] px-2 py-1.5 text-[11.5px] leading-4 text-center' : 'h-10 px-3.5 text-xs whitespace-nowrap'} flex items-center justify-center gap-2 rounded-2xl border font-black transition-colors duration-150 cursor-pointer ${
         active ? 'bg-[#6E1B1B] text-white border-[#6E1B1B] shadow-md' : 'bg-white text-[#3A241F] border-[#EBDBCE] hover:bg-[#F6D9CD]/50 hover:border-[#C98B6A]'
       }`}
     >
       <span className="shrink-0 flex items-center">{icon}</span>
-      <span>{label}</span>
+      <span className={fill ? 'line-clamp-2' : ''}>{label}</span>
     </button>
 
     {count !== undefined && count !== '' && (

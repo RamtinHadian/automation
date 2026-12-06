@@ -508,16 +508,16 @@ export default function AdminPanel() {
 
         {/* Admin Navigation Sub-Tabs */}
         <div className="bg-[#FAF5F1] px-4 sm:px-8 py-2.5 sm:py-3 border-b border-[#EBDBCE] flex items-center justify-between gap-3">
-          <nav className="flex items-center gap-2 flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible pb-1 sm:pb-0 -mb-1 sm:mb-0 min-w-0 flex-1 [&>*]:shrink-0">
-            <IconTab active={activeTab === 'users'} onClick={() => setActiveTab('users')} label="کاربران و سهمیه‌ها" count={badge('users')} alert icon={<Users className="w-[18px] h-[18px]" />} />
-            <IconTab active={activeTab === 'departments'} onClick={() => setActiveTab('departments')} label="واحدهای سازمانی" count={badge('departments')} alert icon={<Shield className="w-[18px] h-[18px]" />} />
-            <IconTab active={activeTab === 'transfers'} onClick={() => setActiveTab('transfers')} label="مانیتورینگ انتقالات" count={badge('transfers')} alert icon={<Activity className="w-[18px] h-[18px]" />} />
-            <IconTab active={activeTab === 'audit'} onClick={() => setActiveTab('audit')} label="گزارشات ممیزی" count={badge('audit')} alert icon={<FileSearch className="w-[18px] h-[18px]" />} />
-<IconTab active={activeTab === 'leaves'} onClick={() => setActiveTab('leaves')} label="مرخصی و مساعده" icon={<CalendarCheck2 className="w-[18px] h-[18px]" />} />
-            <IconTab active={activeTab === 'stats'} onClick={() => setActiveTab('stats')} label="گزارشات آماری مدیریتی" icon={<BarChart3 className="w-[18px] h-[18px]" />} />
-            <IconTab active={activeTab === 'analytics'} onClick={() => setActiveTab('analytics')} label="آمار و مصرف حافظه" icon={<PieChartIcon className="w-[18px] h-[18px]" />} />
-            <IconTab active={activeTab === 'support'} onClick={() => setActiveTab('support')} label="تنظیمات پشتیبانی" icon={<Headset className="w-[18px] h-[18px]" />} />
-            <IconTab active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} label="تنظیمات سیستم" icon={<Settings className="w-[18px] h-[18px]" />} />
+          <nav className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2 min-w-0 flex-1" data-admin-nav>
+            <IconTab fill active={activeTab === 'users'} onClick={() => setActiveTab('users')} label="کاربران و سهمیه‌ها" count={badge('users')} alert icon={<Users className="w-[18px] h-[18px]" />} />
+            <IconTab fill active={activeTab === 'departments'} onClick={() => setActiveTab('departments')} label="واحدهای سازمانی" count={badge('departments')} alert icon={<Shield className="w-[18px] h-[18px]" />} />
+            <IconTab fill active={activeTab === 'transfers'} onClick={() => setActiveTab('transfers')} label="مانیتورینگ انتقالات" count={badge('transfers')} alert icon={<Activity className="w-[18px] h-[18px]" />} />
+            <IconTab fill active={activeTab === 'audit'} onClick={() => setActiveTab('audit')} label="گزارشات ممیزی" count={badge('audit')} alert icon={<FileSearch className="w-[18px] h-[18px]" />} />
+<IconTab fill active={activeTab === 'leaves'} onClick={() => setActiveTab('leaves')} label="مرخصی و مساعده" icon={<CalendarCheck2 className="w-[18px] h-[18px]" />} />
+            <IconTab fill active={activeTab === 'stats'} onClick={() => setActiveTab('stats')} label="گزارشات آماری مدیریتی" icon={<BarChart3 className="w-[18px] h-[18px]" />} />
+            <IconTab fill active={activeTab === 'analytics'} onClick={() => setActiveTab('analytics')} label="آمار و مصرف حافظه" icon={<PieChartIcon className="w-[18px] h-[18px]" />} />
+            <IconTab fill active={activeTab === 'support'} onClick={() => setActiveTab('support')} label="تنظیمات پشتیبانی" icon={<Headset className="w-[18px] h-[18px]" />} />
+            <IconTab fill active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} label="تنظیمات سیستم" icon={<Settings className="w-[18px] h-[18px]" />} />
           </nav>
 
           <div className="hidden md:flex items-center gap-2 text-[11px] font-bold text-[#8C6F66] shrink-0">

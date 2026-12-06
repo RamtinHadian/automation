@@ -233,13 +233,16 @@ export const WarrantyView: React.FC = () => {
     );
   };
 
-  const tabBtn = ([id, text, Icon]: [Tab, string, React.ElementType]) => (
+  const tabBtn = ([id, text0, Icon]: [Tab, string, React.ElementType]) => {
+    const text = settings.menuLabels?.['warranty.' + id]?.trim() || text0;
+    return (
     <button key={id} type="button" onClick={() => { setTab(id); setQ(''); }} aria-label={text} title={text} className={`${tab === id ? 'max-sm:flex-[3.4] max-sm:px-1.5' : 'max-sm:flex-1 max-sm:px-0'} max-sm:min-w-0 flex-1 basis-[45%] max-sm:basis-0 sm:basis-auto sm:flex-initial min-h-[44px] sm:min-h-0 whitespace-nowrap flex items-center justify-center gap-1.5 sm:px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${tab === id ? 'bg-white text-teal-700 shadow-2xs' : 'text-[#8C6F66] hover:text-[#3A241F]'}`}>
       <Icon className="w-4 h-4 shrink-0" />
       <span className={tab === id ? 'max-sm:truncate' : 'max-sm:hidden'}>{text}</span>
       {id === 'claims' && stats.open.length > 0 && <span className="bg-amber-500 text-white text-[10px] rounded-full px-1.5">{toPersianDigits(stats.open.length)}</span>}
     </button>
   );
+  };
 
   const searchBox = (
     <div className="relative flex-1 min-w-[200px]">

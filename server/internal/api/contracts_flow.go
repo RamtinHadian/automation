@@ -21,7 +21,7 @@ import (
 // changed nor removed, and a contract with comments is never deleted.
 
 func contractFlowSteps(ctx context.Context) []jsonx.M {
-	cfg := jsonx.Sub(supportSettings(ctx), "contractsConfig")
+	cfg := jsonx.Sub(mainSettings(ctx), "contractsConfig")
 	out := []jsonx.M{}
 	for _, v := range jsonx.Arr(cfg, "flow") {
 		m, ok := v.(map[string]any)

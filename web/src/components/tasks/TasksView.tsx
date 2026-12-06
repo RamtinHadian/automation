@@ -841,6 +841,7 @@ export const TasksView: React.FC = () => {
     <div className="flex-1 flex flex-col min-w-0">
       <div className="px-3.5 sm:px-8 pt-4 sm:pt-6">
         <SubTabs
+          menu="tasks"
           tone="sky"
           value={tab}
           onChange={(k) => setTab(k as 'tasks' | 'reports')}

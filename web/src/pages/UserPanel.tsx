@@ -1762,6 +1762,7 @@ export default function UserPanel() {
         {mainMenuTab === 'letters' && isAgent && <AgentLetter />}
         {mainMenuTab === 'letters' && !isAgent && canInternalLetters && showOfficialLetters && (
           <SubTabs
+            menu="letters"
             tone="maroon"
             className="mx-4 sm:mx-6 mt-3 mb-1"
             value={letterTab}

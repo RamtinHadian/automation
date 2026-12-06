@@ -21,7 +21,7 @@ const minutesScanMax = 12 << 20 // the old fixed limit; the console now sets it 
 
 // attachMaxBytes is the biggest attached file (scan, policy …) the administrator allows: «attachmentMaxMb» of the settings, 25 MB when not set, at most 200 MB
 func attachMaxBytes(r *http.Request) int64 {
-	mb := jsonx.Int(supportSettings(r.Context()), "attachmentMaxMb")
+	mb := jsonx.Int(mainSettings(r.Context()), "attachmentMaxMb")
 	if mb <= 0 {
 		mb = 25
 	}
