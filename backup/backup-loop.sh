@@ -225,19 +225,40 @@ fld_net() { # $1 = files | recordings; prints a short text; returns 0 ok, 1 erro
   mv "$started" "$marker"
   echo "copied to //$host/$share/$dir"; return 0
 }
+# fld_mirror copies one folder into another (new or changed files only when rsync is there); $3 = a path inside the source that is left out
+fld_mirror() { # $1 source, $2 destination, $3 exclude (optional)
+  mkdir -p "$2"
+  if command -v rsync > /dev/null 2>&1; then
+    rsync -a ${3:+--exclude="$3"} "$1/" "$2/" 2>> "$BACKUPS/.folders-error.txt"
+  else
+    ( cd "$1" && tar -cf - ${3:+--exclude="./$3"} . ) | ( cd "$2" && tar -xf - ) 2>> "$BACKUPS/.folders-error.txt"
+  fi
+}
+# The call recordings the phone system PUSHES to Hoormand are kept inside the files folder (/files/voip). They belong to the RECORDINGS copy, not to
+# the colleagues' files: "files" leaves /files/voip out and "recordings" takes it (as folders/recordings/voip-uploaded) together with the folder the
+# phone system's recordings are mounted from (/recordings).
 fld_run() { # $1 = files | recordings
   t="$1"
   [ -f "$BACKUPS/.folders-$t.running" ] && return 0
   : > "$BACKUPS/.folders-$t.running"
+  : > "$BACKUPS/.folders-error.txt"
   mkdir -p "$BACKUPS/folders/$t"
   msg=""; bad=0
-  if [ ! -d "/$t" ]; then bad=1; msg="/$t is not mounted";
-  elif command -v rsync > /dev/null 2>&1; then
-    rsync -a "/$t/" "$BACKUPS/folders/$t/" 2> "$BACKUPS/.folders-$t-error.txt" || { bad=1; msg="$(tail -c 150 "$BACKUPS/.folders-$t-error.txt" | tr '
-' ' ')"; }
+  if [ "$t" = files ]; then
+    if [ ! -d /files ]; then bad=1; msg="/files is not mounted"; else fld_mirror /files "$BACKUPS/folders/files" voip || { bad=1; msg="$(tail -c 150 "$BACKUPS/.folders-error.txt" | tr '
+' ' ')"; }; fi
   else
-    cp -au "/$t/." "$BACKUPS/folders/$t/" 2> "$BACKUPS/.folders-$t-error.txt" || { bad=1; msg="$(tail -c 150 "$BACKUPS/.folders-$t-error.txt" | tr '
+    got=0
+    if [ -d /recordings ]; then got=1; fld_mirror /recordings "$BACKUPS/folders/recordings" || { bad=1; msg="$(tail -c 150 "$BACKUPS/.folders-error.txt" | tr '
+' ' ')"; }; fi
+    if [ -d /files/voip ]; then
+      got=1
+      # an older copy kept these inside folders/files/voip: move it over instead of keeping it twice
+      if [ -d "$BACKUPS/folders/files/voip" ] && [ ! -d "$BACKUPS/folders/recordings/voip-uploaded" ]; then mv "$BACKUPS/folders/files/voip" "$BACKUPS/folders/recordings/voip-uploaded"; fi
+      fld_mirror /files/voip "$BACKUPS/folders/recordings/voip-uploaded" || { bad=1; msg="$msg $(tail -c 150 "$BACKUPS/.folders-error.txt" | tr '
 ' ' ')"; }
+    fi
+    [ $got -eq 1 ] || { bad=1; msg="no recordings folder found (/recordings or /files/voip)"; }
   fi
   if [ $bad -eq 0 ] && [ "$(cfg cloudEnabled)" = "true" ] && reason=$(cloud_ready); then
     rc_run copy "$BACKUPS/folders/$t" "cloud:$(cloud_folder)/$t" > /dev/null 2>&1 || { bad=1; msg="cloud copy failed"; }
