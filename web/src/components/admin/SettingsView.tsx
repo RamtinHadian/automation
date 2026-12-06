@@ -1223,6 +1223,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
         <p className="text-[#8C6F66] leading-6">هر فرد را هم می‌شود عدد جدا داد: در «کاربران و سهمیه‌ها»، ویرایش فرد، «بایگانی خودکار وظیفه‌های انجام‌شده». عدد فرد برای وظیفه‌هایی است که خودش ساخته و بر عدد سازمان می‌چربد. وظیفه‌ای که دوباره جابه‌جا شود از بایگانی بیرون می‌آید.</p>
       </div>
+      <div className="bg-white p-6 rounded-3xl border border-[#EBDBCE] shadow-xs space-y-3 text-xs" data-attachment-max-card>
+        <div className="flex items-center gap-2.5 text-[#3A241F]">
+          <HardDrive className="w-5 h-5 text-[#6E1B1B]" />
+          <h3 className="font-bold text-sm">حداکثر حجم پیوست مدارک</h3>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 font-bold text-[#3A241F]">
+          هر فایل پیوست (اسکن بیمه‌نامه و قرارداد، نسخهٔ امضاشدهٔ صورتجلسه) حداکثر
+          <input dir="ltr" inputMode="numeric" value={settings.attachmentMaxMb ? toPersianDigits(settings.attachmentMaxMb) : ''} placeholder={toPersianDigits(25)} onChange={(e) => { const v = e.target.value.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[^0-9]/g, ''); setSettings({ ...settings, attachmentMaxMb: v === '' ? undefined : Math.min(200, Number(v)) }); }} className="w-20 p-2 bg-[#FAF5F1] border border-[#EBDBCE] rounded-xl text-center font-black" data-attachment-max />
+          مگابایت باشد (خالی = ۲۵؛ حداکثر ۲۰۰)
+        </div>
+        <p className="text-[#8C6F66] leading-6">اگر سرور شما پشت پروکسی (مثل Nginx یا کلودفلر) باشد، آن هم حد حجم خودش را دارد و باید بالاتر از این عدد باشد؛ وگرنه فایل بزرگ با «Failed to fetch» رد می‌شود.</p>
+      </div>
       <div className="bg-white p-6 rounded-3xl border border-[#EBDBCE] shadow-xs space-y-3 text-xs" data-require-mobile-card>
         <div className="flex items-center gap-2.5 text-[#3A241F]">
           <Phone className="w-5 h-5 text-[#6E1B1B]" />

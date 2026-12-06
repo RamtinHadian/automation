@@ -793,6 +793,8 @@ export interface SystemSettings {
   contractsConfig?: ContractsConfig;
   /** names of menus and sub-menus the administrator changed to fit the company's work: id (e.g. «files», «files.minutes») → name */
   menuLabels?: Record<string, string>;
+  /** the biggest attached file (scan of a policy, signed minutes …) in megabytes; 25 when empty */
+  attachmentMaxMb?: number;
   companyAddress?: string;
   companyPhone?: string;
   companyEconomicCode?: string;

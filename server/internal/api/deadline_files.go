@@ -1,7 +1,6 @@
 package api
 
 import (
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -34,9 +33,8 @@ func deadlineFileAdd(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusConflict, "حداکثر ۲۰ پیوست برای یک سررسید.")
 		return
 	}
-	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, minutesScanMax))
-	if err != nil || len(b) < 16 {
-		httpx.Error(w, http.StatusBadRequest, "فایل خالی است یا بیش از ۱۲ مگابایت است.")
+	b, okRead := readAttachment(w, r)
+	if !okRead {
 		return
 	}
 	mime, okType := minutesScanKind(b)

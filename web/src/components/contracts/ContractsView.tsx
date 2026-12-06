@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle, BookMarked, CheckCircle2, ChevronDown, Download, FileSignature, FilePlus2, FileText, Gavel, Library, BookCopy, Loader2, MessageSquarePlus, Repeat2, Undo2, Lock, Pencil, Plus, Printer, Search, Send, Sparkles, Stamp, Trash2, Wand2, X, XCircle,
+  AlertTriangle, BookMarked, CheckCircle2, ChevronDown, Download, FileSignature, FilePlus2, FileText, Bell, Gavel, Library, BookCopy, Loader2, MessageSquarePlus, Repeat2, Undo2, Lock, Pencil, Plus, Printer, Search, Send, Sparkles, Stamp, Trash2, Wand2, X, XCircle,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
@@ -274,6 +274,14 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
       setCText(''); setCQuote(''); onChanged();
     } catch (e) { showToast(e instanceof Error ? e.message : 'کامنت ثبت نشد.'); } finally { setBusy(''); }
   };
+  const remindRenewal = async () => {
+    if (!c.endDate) { showToast('اول تاریخ پایان قرارداد را بنویسید و ذخیره کنید.'); return; }
+    setBusy('renew');
+    try {
+      await api.deadlineSave({ id: 'dl-' + c.id, title: `تمدید قرارداد: ${c.title}${c.number ? ' (' + c.number + ')' : ''}`, category: 'اجاره و قرارداد', date: c.endDate, time: '09:00', warnDays: [60, 30, 14, 7, 0], note: c.partyName ? `طرف قرارداد: ${c.partyName}` : '' });
+      showToast('یادآور تمدید ساخته شد؛ در «یادآور ← سررسیدها» می‌توانید مدارک را هم پیوست کنید.');
+    } catch (e) { showToast(e instanceof Error ? e.message : 'ساخته نشد.'); } finally { setBusy(''); }
+  };
   const saveAsTemplate = async () => {
     if (c.body.trim().length < 20) { showToast('اول متن قرارداد را بنویسید.'); return; }
     setBusy('tpl');
@@ -294,6 +302,7 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
       footer={
         <div className="flex flex-wrap items-center gap-2 w-full max-sm:flex-nowrap max-sm:justify-between" data-icon-footer>
           {exists && !isRegistered(c.status) && <Ib icon={Trash2} text="حذف پیش‌نویس" onClick={() => void remove()} tone="bg-white text-rose-700 border-rose-200 hover:bg-rose-50" />}
+          {exists && c.endDate ? <Ib icon={Bell} text="یادآور تمدید" onClick={() => void remindRenewal()} busy={busy === 'renew'} /> : null}
           {exists || c.body.trim().length >= 20 ? <Ib icon={BookCopy} text="ذخیره به‌عنوان نمونه" onClick={() => void saveAsTemplate()} busy={busy === 'tpl'} disabled={c.body.trim().length < 20} /> : null}
           <Ib icon={Printer} text="چاپ" onClick={() => printHtml(buildContractHtml(c, settings, kindLabel(c.kind)))} disabled={!c.body.trim()} />
           <span className="flex-1 max-sm:hidden" />

@@ -17,7 +17,42 @@ import (
 // The sheet itself stays locked; the scans are kept in a table of their own, and the sheet only carries a short list («scans») to show them.
 // People who can open the sheet (its writer, the people named in it, the administrators) can attach and download; only an administrator removes one.
 
-const minutesScanMax = 12 << 20
+const minutesScanMax = 12 << 20 // the old fixed limit; the console now sets it («حداکثر حجم پیوست مدارک», default 25 MB)
+
+// attachMaxBytes is the biggest attached file (scan, policy …) the administrator allows: «attachmentMaxMb» of the settings, 25 MB when not set, at most 200 MB
+func attachMaxBytes(r *http.Request) int64 {
+	mb := jsonx.Int(supportSettings(r.Context()), "attachmentMaxMb")
+	if mb <= 0 {
+		mb = 25
+	}
+	if mb > 200 {
+		mb = 200
+	}
+	return int64(mb) << 20
+}
+
+// readAttachment reads the raw body of an upload within the allowed size; a file that is too big is answered with a clear message (the rest of what the
+// browser is sending is read and thrown away first, so the browser sees the answer and not a broken connection)
+func readAttachment(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	max := attachMaxBytes(r)
+	tooBig := func() ([]byte, bool) {
+		_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, 300<<20))
+		httpx.Error(w, http.StatusRequestEntityTooLarge, "حجم فایل بیشتر از "+itoa(int(max>>20))+" مگابایت است؛ فایل را کوچک‌تر کنید یا مدیر در کنسول (تنظیمات ← فایل‌ها و محدودیت‌ها) حد را بالا ببرد.")
+		return nil, false
+	}
+	if r.ContentLength > max {
+		return tooBig()
+	}
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, max))
+	if err != nil {
+		return tooBig()
+	}
+	if len(b) < 16 {
+		httpx.Error(w, http.StatusBadRequest, "فایل خالی است.")
+		return nil, false
+	}
+	return b, true
+}
 
 func minutesScanKind(b []byte) (string, bool) {
 	switch {
@@ -69,9 +104,8 @@ func minutesScanAdd(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusConflict, "حداکثر ۲۰ پیوست برای یک صورتجلسه.")
 		return
 	}
-	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, minutesScanMax))
-	if err != nil || len(b) < 16 {
-		httpx.Error(w, http.StatusBadRequest, "فایل خالی است یا بیش از ۱۲ مگابایت است.")
+	b, okRead := readAttachment(w, r)
+	if !okRead {
 		return
 	}
 	mime, okType := minutesScanKind(b)
