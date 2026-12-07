@@ -4,7 +4,8 @@ import { CustomerSelect } from '../common/CustomerSelect';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowLeftRight, Ban, Boxes, ChevronDown, ChevronLeft, Download, FileText, Folder, Package, Plus, Printer, ScanBarcode, Search, Warehouse as WarehouseIcon, X } from 'lucide-react';
 import { code128Svg } from '../../lib/code128';
-import { barcodeValueOf, matchesScan, printProductLabels } from '../../lib/productLabels';
+import { barcodeValueOf, matchesScan, LabelProduct } from '../../lib/productLabels';
+import { LabelPrintDialog } from './LabelPrintDialog';
 import { askConfirm } from '../../lib/confirmDialog';
 import { canSub } from '../../lib/permissions';
 import { api, WhCard, WhDoc, WhKind, WhProduct, WhState, WhWarehouse } from '../../lib/api';
@@ -912,18 +913,20 @@ const CardModal: React.FC<{ st: WhState; product: WhProduct; onClose: () => void
 const ProductsTab: React.FC<{ st: WhState; group: string; sepidar: boolean; onEdit: (p: Partial<WhProduct>) => void; onCard: (p: WhProduct) => void }> = ({ st, group, sepidar, onEdit }) => {
   const [q, setQ] = useState('');
   const [limit, setLimit] = useState(60);
+  const [labelItems, setLabelItems] = useState<LabelProduct[] | null>(null);
   const rows = st.products.filter((p) => inGroup(p, group) && matchesAll(p, q, Object.keys(p.byWarehouse || {}).map((id) => st.warehouses.find((w) => w.id === id)?.title || '')));
   return (
     <div className="space-y-3">
       <div className="flex gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجو در همهٔ اطلاعات کالا: کد، نام، گروه، واحد، بارکد، قیمت، انبار…" className={field + ' flex-1'} />
-        <button type="button" onClick={() => printProductLabels(rows.map((p) => ({ title: p.title, code: p.code, barcode: p.barcode, unit: p.unit })))} disabled={rows.length === 0} className="flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl border border-amber-300 text-amber-800 text-xs font-black cursor-pointer disabled:opacity-50" title="چاپ برچسب بارکد همهٔ کالاهای نمایش‌داده‌شده" aria-label="چاپ برچسب بارکد" data-print-labels><Printer className="w-4 h-4" /><span className="max-sm:sr-only">چاپ برچسب‌ها</span></button>
+        <button type="button" onClick={() => setLabelItems(rows.map((p) => ({ title: p.title, code: p.code, barcode: p.barcode, unit: p.unit })))} disabled={rows.length === 0} className="flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl border border-amber-300 text-amber-800 text-xs font-black cursor-pointer disabled:opacity-50" title="چاپ برچسب بارکد همهٔ کالاهای نمایش‌داده‌شده" aria-label="چاپ برچسب بارکد" data-print-labels><Printer className="w-4 h-4" /><span className="max-sm:sr-only">چاپ برچسب‌ها</span></button>
         {!sepidar && (
           <button type="button" onClick={() => onEdit({ unit: 'عدد', active: true })} className="flex items-center gap-1 px-4 py-2 min-h-[40px] rounded-xl bg-amber-600 text-white text-xs font-black cursor-pointer">
             <Plus className="w-4 h-4" /> کالای جدید
           </button>
         )}
       </div>
+      {labelItems && <LabelPrintDialog items={labelItems} onClose={() => setLabelItems(null)} />}
       <BoxGrid empty="کالایی ثبت نشده است.">
         {rows.slice(0, limit).map((p) => (
           <BoxCard
@@ -996,6 +999,7 @@ const UnitField: React.FC<{ value: string; kind: string; disabled: boolean; onCh
 const ProductModal: React.FC<{ p: Partial<WhProduct>; sepidar: boolean; isAdmin: boolean; onClose: () => void; onSaved: () => void; onImage?: () => void }> = ({ p, sepidar, isAdmin, onClose, onSaved, onImage }) => {
 const { showToast, currentUser } = useAppContext();
   const isNew = !p.id;
+  const [labelItems, setLabelItems] = useState<LabelProduct[] | null>(null);
   const [f, setF] = useState({ code: p.code || '', title: p.title || '', unit: p.unit || 'عدد', group: p.group || '', barcode: p.barcode || '', minQty: p.minQty ? String(p.minQty) : '', warrantyMonths: p.warrantyMonths ? String(p.warrantyMonths) : '', note: p.note || '', active: p.active !== false, kind: (p.kind === 'service' ? 'service' : 'good') as 'good' | 'service' });
   const [prices, setPrices] = useState<{ title: string; amount: string }[]>((p.prices || []).map((x) => ({ title: x.title, amount: String(toDisplay(x.amount)) })));
   const [busy, setBusy] = useState(false);
@@ -1037,6 +1041,7 @@ const { showToast, currentUser } = useAppContext();
         </div>
       </>
     }>
+      {labelItems && <LabelPrintDialog items={labelItems} onClose={() => setLabelItems(null)} />}
       {sepidar && <div className="rounded-xl bg-sky-50 border border-sky-200 p-3 text-[11px] font-bold text-sky-900">کد، نام و واحد از سپیدار می‌آید؛ فقط حداقل موجودی و یادداشت را می‌توانید تغییر دهید.</div>}
       <SepidarInfo info={p.sepidar} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1050,7 +1055,7 @@ const { showToast, currentUser } = useAppContext();
           <div className="sm:col-span-2 rounded-2xl border border-[#EBDBCE] bg-white p-3 flex flex-wrap items-center gap-3" data-product-barcode>
             <div className="w-56 max-w-full" dangerouslySetInnerHTML={{ __html: code128Svg(barcodeValueOf({ code: f.code, barcode: f.barcode }), 48) }} />
             <span className="text-[11px] font-black text-[#3A241F]" dir="ltr">{barcodeValueOf({ code: f.code, barcode: f.barcode })}</span>
-            <button type="button" onClick={() => printProductLabels([{ title: f.title, code: f.code, barcode: f.barcode, unit: f.unit }])} className="mr-auto flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#EBDBCE] text-[11px] font-black cursor-pointer hover:bg-[#FAF5F1]" title="چاپ برچسب بارکد" aria-label="چاپ برچسب بارکد" data-print-label><Printer className="w-4 h-4" /><span className="max-sm:sr-only">چاپ برچسب</span></button>
+            <button type="button" onClick={() => setLabelItems([{ title: f.title, code: f.code, barcode: f.barcode, unit: f.unit }])} className="mr-auto flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#EBDBCE] text-[11px] font-black cursor-pointer hover:bg-[#FAF5F1]" title="چاپ برچسب بارکد" aria-label="چاپ برچسب بارکد" data-print-label><Printer className="w-4 h-4" /><span className="max-sm:sr-only">چاپ برچسب</span></button>
           </div>
         )}
         <div><span className={label}>حداقل موجودی (برای هشدار)</span><input value={f.minQty} onChange={(e) => setF({ ...f, minQty: e.target.value })} inputMode="decimal" className={field} /></div>
