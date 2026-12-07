@@ -1,5 +1,5 @@
 import fontUrl from 'vazirmatn/fonts/webfonts/Vazirmatn[wght].woff2?url';
-import { Contract, SystemSettings } from '../types';
+import { Contract, ContractSigner, SystemSettings } from '../types';
 import { getMinutesConfig } from './minutesConfig';
 import { toPersianDigits } from './jalali';
 import { formatTaskDate } from './taskDates';
@@ -39,7 +39,9 @@ const baseCss = (settings: SystemSettings) => {
   tbody tr:nth-child(even) td:not(.k) { background: #faf7f4; }
   .art { margin: 12px 0 3px; padding: 3px 10px; background: var(--head); border-right: 4px solid var(--p); font-weight: 800; border-radius: 4px; break-after: avoid; }
   .par { margin: 2px 0; text-align: justify; padding: 0 4px; }
-  .sign { display: flex; gap: 14px; margin-top: 26px; break-inside: avoid; }
+  .sign { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; break-inside: avoid; }
+  .sign .s { flex: 1 1 40%; }
+  table.ct { margin: 8px 0; } table.ct th { text-align: center; } table.ct td { text-align: right; }
   .sign .s { flex: 1; min-height: 34mm; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; text-align: center; font-weight: 800; }
   .sign .s small { display: block; font-weight: 500; opacity: .75; }
   .foot { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 6px; font-size: 10px; text-align: center; opacity: .75; }
@@ -72,14 +74,35 @@ export function buildContractHtml(c: Contract, settings: SystemSettings, kindLab
   const meta = filled.length
     ? `<table>${filled.map((_, i) => (i % 2 === 0 ? `<tr><td class="k">${esc(filled[i][0])}</td><td>${esc(fa(filled[i][1]))}</td>${filled[i + 1] ? `<td class="k">${esc(filled[i + 1][0])}</td><td>${esc(fa(filled[i + 1][1]))}</td>` : '<td class="k"></td><td></td>'}</tr>` : '')).join('')}</table>`
     : '';
-  const body = (c.body || '').split(/\r?\n/).map((l) => l.trimEnd()).filter((l, i, a) => l.trim() || (a[i - 1] ?? '').trim())
-    .map((l) => (!l.trim() ? '' : /^\s*ماده\s*[\d۰-۹]+/.test(l) ? `<div class="art">${esc(fa(l.trim()))}</div>` : `<div class="par">${esc(fa(l.trim()))}</div>`)).join('');
+  // the text: «ماده» lines become bands, consecutive lines that start with | become a table (the first line is the header), the rest are paragraphs
+  const lines = (c.body || '').split(/\r?\n/).map((l) => l.trimEnd()).filter((l, i, a) => l.trim() || (a[i - 1] ?? '').trim());
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^\s*\|/.test(l)) {
+      const rows: string[][] = [];
+      while (i < lines.length && /^\s*\|/.test(lines[i])) {
+        const cells = lines[i].trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((x) => x.trim());
+        if (!cells.every((x) => /^:?-{2,}:?$/.test(x))) rows.push(cells);
+        i++;
+      }
+      i--;
+      if (rows.length) out.push(`<table class="ct"><thead><tr>${rows[0].map((x) => `<th>${esc(fa(x))}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).map((r) => `<tr>${rows[0].map((_, k) => `<td>${esc(fa(r[k] ?? ''))}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+      continue;
+    }
+    out.push(!l.trim() ? '' : /^\s*ماده\s*[\d۰-۹]+/.test(l) ? `<div class="art">${esc(fa(l.trim()))}</div>` : `<div class="par">${esc(fa(l.trim()))}</div>`);
+  }
+  const body = out.join('');
+  const signers: ContractSigner[] = (c.signers || []).filter((x) => x.name?.trim() || x.role?.trim());
+  const signBoxes = signers.length
+    ? signers.map((x) => `<div class="s">${esc(x.role || 'امضاکننده')}<small>${esc(x.name || '')}${x.position ? ' — ' + esc(x.position) : ''}</small>${x.details ? `<small>${esc(fa(x.details))}</small>` : ''}</div>`).join('')
+    : `<div class="s">${esc(org)}<small>طرف اول</small></div><div class="s">${esc(c.partyName || 'طرف قرارداد')}<small>طرف دوم</small></div>`;
   const numBox = `<div class="nums"><div><span>شمارهٔ قرارداد:</span><b>${esc(c.number ? fa(c.number) : '—')}</b></div><div><span>تاریخ:</span><b>${date ? formatTaskDate(date) : ''}</b></div></div>`;
   return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${esc(c.title)}</title><style>${baseCss(settings)}</style></head><body><div class="page">
 ${headHtml(settings, numBox)}
 <h1 class="t">قرارداد</h1><div class="sub">${esc(c.title)}</div>${meta}
 <div>${body}</div>
-<div class="sign"><div class="s">${esc(org)}<small>طرف اول</small></div><div class="s">${esc(c.partyName || 'طرف قرارداد')}<small>طرف دوم</small></div></div>
+<div class="sign">${signBoxes}</div>
 ${footHtml(settings)}</div></body></html>`;
 }
 

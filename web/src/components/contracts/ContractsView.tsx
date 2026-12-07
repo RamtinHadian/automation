@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle, BookMarked, CheckCircle2, ChevronDown, Download, FileSignature, FilePlus2, FileText, Bell, Gavel, Library, BookCopy, Loader2, MessageSquarePlus, Repeat2, Undo2, Lock, Pencil, Plus, Printer, Search, Send, Sparkles, Stamp, Trash2, Wand2, X, XCircle,
+  AlertTriangle, BookMarked, CheckCircle2, ChevronDown, Download, FileSignature, FilePlus2, FileText, Bell, PenLine, Table2, UserPlus, Gavel, Library, BookCopy, Loader2, MessageSquarePlus, Repeat2, Undo2, Lock, Pencil, Plus, Printer, Search, Send, Sparkles, Stamp, Trash2, Wand2, X, XCircle,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
@@ -11,7 +11,7 @@ import { formatTaskDate, formatDateTime, todayIso } from '../../lib/taskDates';
 import { downloadCsv } from '../../lib/csv';
 import { formatMoney, unitName, fromDisplay, toDisplay } from '../../lib/money';
 import { canSub } from '../../lib/permissions';
-import { Contract, ContractStatus, ContractTemplate } from '../../types';
+import { Contract, ContractSigner, ContractStatus, ContractTemplate } from '../../types';
 import { buildContractHtml, buildRegisterHtml, printHtml } from '../../lib/contractHtml';
 import { Modal, field, label } from '../crm/crmUi';
 import { PersonPicker, customerItems, staffItems } from '../common/PersonPicker';
@@ -187,6 +187,72 @@ const TemplateDialog: React.FC<{ company: string; onClose: () => void; onSaved: 
   );
 };
 
+const SIGNER_ROLES = ['طرف اول', 'طرف دوم', 'شاهد', 'ضامن', 'نمایندهٔ حقوقی'];
+
+/** The people who sign: name, position and particulars (national code, ID, mobile …) are printed in the signature boxes of the contract. */
+const SignersEditor: React.FC<{ c: Contract; set: (p: Partial<Contract>) => void; disabled: boolean }> = ({ c, set, disabled }) => {
+  const { settings } = useAppContext();
+  const signers = c.signers || [];
+  const upd = (i: number, p: Partial<ContractSigner>) => set({ signers: signers.map((s, k) => (k === i ? { ...s, ...p } : s)) });
+  const fillAuto = () => {
+    const ours: ContractSigner = { role: 'طرف اول', name: settings?.ceoName || '', position: settings?.ceoTitle || 'مدیرعامل', details: settings?.companyName ? `${settings.companyName}${settings.companyEconomicCode ? ' — کد اقتصادی ' + settings.companyEconomicCode : ''}` : '' };
+    const theirs: ContractSigner = { role: 'طرف دوم', name: c.partyName || '', position: '', details: c.partyContact || '' };
+    set({ signers: [ours, theirs] });
+  };
+  return (
+    <div className="rounded-2xl border border-[#EBDBCE] bg-white p-3 space-y-2" data-contract-signers>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-black text-[#3A241F] flex items-center gap-1.5"><PenLine className="w-4 h-4" />امضاکنندگان ({toPersianDigits(signers.length)})</span>
+        {!disabled && (
+          <div className="flex gap-2">
+            <Ib icon={Wand2} text="پر کردن خودکار (شرکت و طرف قرارداد)" onClick={fillAuto} data="signers-auto" />
+            <Ib icon={UserPlus} text="افزودن امضاکننده" onClick={() => set({ signers: [...signers, { role: signers.length === 0 ? 'طرف اول' : signers.length === 1 ? 'طرف دوم' : 'شاهد', name: '', position: '', details: '' }] })} data="signer-add" />
+          </div>
+        )}
+      </div>
+      <p className="text-[10.5px] font-bold text-[#8C6F66] leading-5">نام و مشخصات هر نفر زیر کادر امضای خودش در برگهٔ چاپی می‌آید و جای امضا خالی می‌ماند. اگر خالی بگذارید، فقط دو کادر «طرف اول» و «طرف دوم» چاپ می‌شود.</p>
+      {signers.map((s, i) => (
+        <div key={i} className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-start rounded-xl bg-[#FAF5F1] p-2" data-signer>
+          <select className={`${field} col-span-2 sm:col-span-2`} value={SIGNER_ROLES.includes(s.role) ? s.role : 'سایر'} disabled={disabled} onChange={(e) => upd(i, { role: e.target.value === 'سایر' ? '' : e.target.value })}>{[...SIGNER_ROLES, 'سایر'].map((r) => <option key={r}>{r}</option>)}</select>
+          <input className={`${field} sm:col-span-3`} value={s.name} disabled={disabled} onChange={(e) => upd(i, { name: e.target.value })} placeholder="نام و نام خانوادگی" />
+          <input className={`${field} sm:col-span-2`} value={s.position || ''} disabled={disabled} onChange={(e) => upd(i, { position: e.target.value })} placeholder="سمت" />
+          <input className={`${field} col-span-2 sm:col-span-4`} value={s.details || ''} disabled={disabled} onChange={(e) => upd(i, { details: e.target.value })} placeholder="مشخصات: کد ملی، شناسه ملی، موبایل …" />
+          {!disabled && <button type="button" aria-label="حذف امضاکننده" onClick={() => set({ signers: signers.filter((_, k) => k !== i) })} className="p-2 text-rose-600 cursor-pointer justify-self-end"><Trash2 className="w-4 h-4" /></button>}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/** A table for the text of the contract: type the cells, then it is put into the text where the cursor is (as lines that start with |); the printed contract draws it as a table. */
+const TableDialog: React.FC<{ onInsert: (text: string) => void; onClose: () => void }> = ({ onInsert, onClose }) => {
+  const [cells, setCells] = useState<string[][]>([['عنوان ۱', 'عنوان ۲', 'عنوان ۳'], ['', '', ''], ['', '', '']]);
+  const cols = cells[0].length;
+  const set = (r: number, k: number, v: string) => setCells((m) => m.map((row, i) => (i === r ? row.map((x, j) => (j === k ? v.replace(/\|/g, '/') : x)) : row)));
+  const insert = () => {
+    const rows = cells.map((r) => '| ' + r.map((x) => x.trim() || ' ').join(' | ') + ' |');
+    rows.splice(1, 0, '|' + Array(cols).fill('---').join('|') + '|');
+    onInsert('\n' + rows.join('\n') + '\n');
+  };
+  return (
+    <Modal wide onTop title={<span className="flex items-center gap-2"><Table2 className="w-5 h-5 text-[#6E1B1B]" />درج جدول در متن قرارداد</span>} onClose={onClose}
+      footer={<div className="flex gap-2 w-full justify-end"><Ib icon={X} text="انصراف" onClick={onClose} /><Ib icon={Table2} text="درج جدول" onClick={insert} tone="bg-[#6E1B1B] text-white border-[#6E1B1B] hover:bg-[#581717]" data="table-insert" /></div>}>
+      <p className="text-[11px] font-bold text-[#8C6F66] leading-6">ردیف اول سرستون‌ها است. سلول‌ها را بنویسید؛ ردیف و ستون اضافه یا کم کنید.</p>
+      <div className="overflow-x-auto"><table className="w-full border-collapse" data-table-grid>
+        <tbody>{cells.map((row, r) => (
+          <tr key={r}>{row.map((x, k) => <td key={k} className="p-1"><input className={`${field} ${r === 0 ? 'font-black bg-[#F6D9CD]/40' : ''}`} value={x} onChange={(e) => set(r, k, e.target.value)} /></td>)}</tr>
+        ))}</tbody>
+      </table></div>
+      <div className="flex flex-wrap gap-2">
+        <Ib icon={Plus} text="ردیف" onClick={() => setCells((m) => [...m, Array(cols).fill('')])} />
+        <Ib icon={Trash2} text="حذف آخرین ردیف" onClick={() => setCells((m) => (m.length > 2 ? m.slice(0, -1) : m))} />
+        <Ib icon={Plus} text="ستون" onClick={() => setCells((m) => (cols < 8 ? m.map((r, i) => [...r, i === 0 ? `عنوان ${cols + 1}` : '']) : m))} />
+        <Ib icon={Trash2} text="حذف آخرین ستون" onClick={() => setCells((m) => (cols > 2 ? m.map((r) => r.slice(0, -1)) : m))} />
+      </div>
+    </Modal>
+  );
+};
+
 /** One contract: written (while it is a draft or waits for a number) or read (after it is registered) with its history. */
 const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boolean; seeAll: boolean }; templates: ContractTemplate[]; onClose: () => void; onChanged: () => void; onTemplateSaved: () => void }> = ({ initial, rights, templates, onClose, onChanged, onTemplateSaved }) => {
   const { currentUser, staffList, customers, settings, showToast } = useAppContext();
@@ -194,6 +260,14 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState('');
   const body = useRef<HTMLTextAreaElement | null>(null);
+  const [tableOpen, setTableOpen] = useState(false);
+  const insertAtCaret = (text: string) => {
+    const el = body.current;
+    const at = el ? el.selectionStart : c.body.length;
+    const to = el ? el.selectionEnd : at;
+    set({ body: c.body.slice(0, at) + text + c.body.slice(to) });
+    setTableOpen(false);
+  };
   const company = settings?.companyName || 'شرکت';
   const exists = !!initial.createdAt && !!initial.history?.length;
   const mine = !initial.authorId || initial.authorId === currentUser.id;
@@ -347,7 +421,7 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
       {editable && canAi && <AiPanel c={c} company={company} bodyRef={body} onDraft={(t, b) => set({ title: c.title.trim() ? c.title : t, body: b })} onReplace={(text, from, to) => set({ body: c.body.slice(0, from) + text + c.body.slice(to) })} />}
 
       <div>
-        <label className={label}>متن قرارداد</label>
+        <div className="flex items-center justify-between gap-2"><label className={label}>متن قرارداد</label>{editable && <Ib icon={Table2} text="درج جدول" onClick={() => setTableOpen(true)} data="insert-table" />}</div>
         <textarea ref={body} className={`${field} min-h-[260px] leading-7`} value={c.body} readOnly={!editable} onChange={(e) => { if (editable) set({ body: e.target.value }); }} placeholder="متن قرارداد را اینجا بنویسید، یا از «دستیار هوش مصنوعی» بخواهید پیش‌نویس بنویسد." data-contract-body />
         {!editable && <div className="mt-1 text-[10.5px] font-bold text-[#8C6F66] flex items-center gap-1"><Lock className="w-3 h-3" />{c.status === 'REVIEW' ? 'قرارداد در گردش است و متنش قفل است؛ نظرتان را کامنت بگذارید.' : 'قرارداد ثبت‌شده قفل است؛ برای اصلاح، قرارداد تازه یا الحاقیه بسازید.'}</div>}
       </div>
@@ -364,6 +438,9 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
           </div>
         </div>
       )}
+
+      <SignersEditor c={c} set={set} disabled={!editable} />
+      {tableOpen && <TableDialog onInsert={insertAtCaret} onClose={() => setTableOpen(false)} />}
 
       {(c.flow || c.flowLast) && (() => {
         const f = c.flow || c.flowLast!;

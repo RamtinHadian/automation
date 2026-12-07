@@ -1388,6 +1388,7 @@ export interface SurveyQuestion {
 }
 
 /** A contract of the company (see ContractsView and the server's contracts.go). */
+export interface ContractSigner { role: string; name: string; position?: string; details?: string }
 export interface ContractFlow { steps: { title: string; personId: string; personName: string; status: 'pending' | 'approved' | 'returned'; at?: string; note?: string }[]; current: number }
 export interface ContractTemplate { id: string; title: string; kind: string; body: string; byAi?: boolean; authorId?: string; authorName?: string; createdAt?: string }
 export interface ContractsConfig { pattern?: string; prefix?: string; start?: number; flow?: { title: string; personId: string }[] }
@@ -1399,6 +1400,8 @@ export interface Contract {
   kind: string;
   partyName: string;
   partyContact?: string;
+  /** the people who sign: their names and particulars are printed in the signature boxes */
+  signers?: ContractSigner[];
   customerId?: string;
   subject?: string;
   amount?: number;

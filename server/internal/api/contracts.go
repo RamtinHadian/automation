@@ -182,6 +182,14 @@ func contractsPut(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// the people who sign (printed in the signature boxes): at most 10, short texts
+	cleanSigners := []any{}
+	for _, v := range jsonx.Arr(data, "signers") {
+		if m, ok := v.(map[string]any); ok && len(cleanSigners) < 10 {
+			cleanSigners = append(cleanSigners, map[string]any{"role": clean(jsonx.Str(m, "role"), 40), "name": clean(jsonx.Str(m, "name"), 100), "position": clean(jsonx.Str(m, "position"), 100), "details": clean(jsonx.Str(m, "details"), 200)})
+		}
+	}
+	data["signers"] = cleanSigners
 	data["id"] = id
 	data["authorId"] = author
 	if existed {
