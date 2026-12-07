@@ -1,4 +1,6 @@
 import { CODE_LOCK_CLASS, CODE_LOCK_HINT, useWarehouseCodeLock } from '../../lib/warehouseCodes';
+import { matchesScan } from '../../lib/productLabels';
+import { ScanBarcode } from 'lucide-react';
 import { PriceBox } from '../common/PriceBox';
 import { enterNextKeyDown } from '../../lib/enterNext';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -105,6 +107,23 @@ export const ProformaModal: React.FC<{
   const fillRow = (i: number, p: WarehouseProduct) => {
     setItems((cur) => cur.map((x, idx) => (idx === i ? { ...x, title: p.title, unit: p.unit, unitPrice: priceFor(p), code: p.code, qty: x.qty || 1 } : x)));
     setSugRow(null);
+  };
+  // a bar code scanner types the code and presses Enter: the product is added as a line (the same product again makes its count one more)
+  const [scanText, setScanText] = useState('');
+  const scanAdd = () => {
+    const text = scanText.trim();
+    if (!text) return;
+    setScanText('');
+    const p = catalog.find((x) => matchesScan(x, text));
+    if (!p) { showToast(`کالایی با کد یا بارکد «${text}» پیدا نشد.`); return; }
+    setItems((cur) => {
+      const at = cur.findIndex((x) => x.code && x.code === p.code);
+      if (at >= 0) return cur.map((x, i) => (i === at ? { ...x, qty: (x.qty || 0) + 1 } : x));
+      const line = { title: p.title, qty: 1, unit: p.unit, unitPrice: priceFor(p), code: p.code };
+      const last = cur[cur.length - 1];
+      if (last && !last.title.trim() && !last.code && !last.unitPrice) return [...cur.slice(0, -1), line];
+      return [...cur, line];
+    });
   };
   const pickProduct = (p: WarehouseProduct) => {
     const line = { title: p.title, qty: 1, unit: p.unit, unitPrice: priceFor(p), code: p.code };
@@ -527,6 +546,10 @@ export const ProformaModal: React.FC<{
               </div>
             ))}
             <div className="flex flex-wrap gap-2" data-add-item-options>
+              <div className="relative min-w-[180px] flex-1 max-w-xs" data-proforma-scan>
+                <ScanBarcode className="w-4 h-4 text-violet-700 absolute right-3 top-1/2 -translate-y-1/2" />
+                <input value={scanText} onChange={(e) => setScanText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); scanAdd(); } }} className={`${field} pr-9`} dir="ltr" placeholder="اسکن بارکد کالا (Enter)" autoComplete="off" data-scan-input />
+              </div>
               <button type="button" onClick={() => setPickFor('new')} className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-black text-white bg-violet-600 hover:bg-violet-700 cursor-pointer" data-add-from-warehouse>
                 <PackageSearch className="w-4 h-4" />
                 <span className="max-sm:sr-only">افزودن کالا از انبار</span>

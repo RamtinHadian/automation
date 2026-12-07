@@ -2,7 +2,9 @@ import { ProductImageEditor, ProductPhotoStrip, ProductThumb } from './ProductIm
 import { SepidarPricesDialog } from './SepidarPricesDialog';
 import { CustomerSelect } from '../common/CustomerSelect';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowLeftRight, Ban, Boxes, ChevronDown, ChevronLeft, Download, FileText, Folder, Package, Plus, Search, Warehouse as WarehouseIcon, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, Ban, Boxes, ChevronDown, ChevronLeft, Download, FileText, Folder, Package, Plus, Printer, ScanBarcode, Search, Warehouse as WarehouseIcon, X } from 'lucide-react';
+import { code128Svg } from '../../lib/code128';
+import { barcodeValueOf, matchesScan, printProductLabels } from '../../lib/productLabels';
 import { askConfirm } from '../../lib/confirmDialog';
 import { canSub } from '../../lib/permissions';
 import { api, WhCard, WhDoc, WhKind, WhProduct, WhState, WhWarehouse } from '../../lib/api';
@@ -600,6 +602,23 @@ const DocForm: React.FC<{ st: WhState; kind: WhKind; customers: { id: string; na
   const items = prods.map((p) => ({ id: p.id, name: p.title, sub: `${toPersianDigits(p.code)} · موجودی ${fmt(p.byWarehouse[wid] || 0)} ${p.unit}` }));
   const setRow = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const unitOf = (id: string) => prods.find((p) => p.id === id)?.unit || '';
+  // a bar code scanner types the code like a keyboard and presses Enter: the product is added (or its count goes up by one)
+  const [scan, setScan] = useState('');
+  const onScan = () => {
+    const text = scan.trim();
+    if (!text) return;
+    const p = prods.find((x) => matchesScan(x, text));
+    setScan('');
+    if (!p) { showToast(`کالایی با کد یا بارکد «${text}» پیدا نشد.`); return; }
+    setRows((r) => {
+      const at = r.findIndex((x) => x.productId === p.id);
+      if (at >= 0) return r.map((x, i) => (i === at ? { ...x, qty: String((parseNum(x.qty) || 0) + 1) } : x));
+      const empty = r.findIndex((x) => !x.productId && !x.qty.trim());
+      if (empty >= 0) return r.map((x, i) => (i === empty ? { productId: p.id, qty: '1' } : x));
+      return [...r, { productId: p.id, qty: '1' }];
+    });
+    showToast(`${p.title} اضافه شد.`);
+  };
 
   const save = async () => {
     if (!date) return showToast('تاریخ سند را بنویسید.');
@@ -635,6 +654,10 @@ const DocForm: React.FC<{ st: WhState; kind: WhKind; customers: { id: string; na
         </>
       }
     >
+      <div className="relative" data-doc-scan>
+        <ScanBarcode className="w-4 h-4 text-amber-700 absolute right-3.5 top-1/2 -translate-y-1/2" />
+        <input value={scan} onChange={(e) => setScan(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onScan(); } }} className={`${field} pr-10`} dir="ltr" placeholder="اسکن بارکد: اینجا کلیک کنید و با اسکنر بخوانید (Enter)" autoComplete="off" inputMode="text" data-scan-input />
+      </div>
       <div className="flex flex-wrap gap-1.5">
         {(Object.keys(KIND_LABEL) as WhKind[]).map((k) => (
           <button key={k} type="button" onClick={() => setKind(k)} className={`px-3 py-1.5 rounded-lg text-[11px] font-black border cursor-pointer ${kind === k ? KIND_COLOR[k] + ' ring-2 ring-amber-300' : 'bg-white border-[#EBDBCE]'}`}>
@@ -894,6 +917,7 @@ const ProductsTab: React.FC<{ st: WhState; group: string; sepidar: boolean; onEd
     <div className="space-y-3">
       <div className="flex gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجو در همهٔ اطلاعات کالا: کد، نام، گروه، واحد، بارکد، قیمت، انبار…" className={field + ' flex-1'} />
+        <button type="button" onClick={() => printProductLabels(rows.map((p) => ({ title: p.title, code: p.code, barcode: p.barcode, unit: p.unit })))} disabled={rows.length === 0} className="flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl border border-amber-300 text-amber-800 text-xs font-black cursor-pointer disabled:opacity-50" title="چاپ برچسب بارکد همهٔ کالاهای نمایش‌داده‌شده" aria-label="چاپ برچسب بارکد" data-print-labels><Printer className="w-4 h-4" /><span className="max-sm:sr-only">چاپ برچسب‌ها</span></button>
         {!sepidar && (
           <button type="button" onClick={() => onEdit({ unit: 'عدد', active: true })} className="flex items-center gap-1 px-4 py-2 min-h-[40px] rounded-xl bg-amber-600 text-white text-xs font-black cursor-pointer">
             <Plus className="w-4 h-4" /> کالای جدید
@@ -1021,7 +1045,14 @@ const { showToast, currentUser } = useAppContext();
         <div className="sm:col-span-2"><span className={label}>نام کالا</span><input value={f.title} disabled={lockBase} onChange={(e) => setF({ ...f, title: e.target.value })} className={field} /></div>
         <div><span className={label}>نوع</span><select value={f.kind} disabled={lockBase && !!p.id} onChange={(e) => setF({ ...f, kind: e.target.value as 'good' | 'service' })} className={field} data-product-kind><option value="good">کالا (موجودی دارد)</option><option value="service">خدمت (موجودی ندارد)</option></select></div>
         <div><span className={label}>گروه</span><input value={f.group} disabled={lockBase} onChange={(e) => setF({ ...f, group: e.target.value })} className={field} /></div>
-        <div><span className={label}>بارکد</span><input value={f.barcode} disabled={lockBase} onChange={(e) => setF({ ...f, barcode: e.target.value })} className={field} /></div>
+        <div><span className={label}>بارکد (خالی = از روی کد کالا ساخته می‌شود)</span><input value={f.barcode} disabled={lockBase} onChange={(e) => setF({ ...f, barcode: e.target.value })} className={field} dir="ltr" /></div>
+        {barcodeValueOf({ code: f.code, barcode: f.barcode }) && (
+          <div className="sm:col-span-2 rounded-2xl border border-[#EBDBCE] bg-white p-3 flex flex-wrap items-center gap-3" data-product-barcode>
+            <div className="w-56 max-w-full" dangerouslySetInnerHTML={{ __html: code128Svg(barcodeValueOf({ code: f.code, barcode: f.barcode }), 48) }} />
+            <span className="text-[11px] font-black text-[#3A241F]" dir="ltr">{barcodeValueOf({ code: f.code, barcode: f.barcode })}</span>
+            <button type="button" onClick={() => printProductLabels([{ title: f.title, code: f.code, barcode: f.barcode, unit: f.unit }])} className="mr-auto flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#EBDBCE] text-[11px] font-black cursor-pointer hover:bg-[#FAF5F1]" title="چاپ برچسب بارکد" aria-label="چاپ برچسب بارکد" data-print-label><Printer className="w-4 h-4" /><span className="max-sm:sr-only">چاپ برچسب</span></button>
+          </div>
+        )}
         <div><span className={label}>حداقل موجودی (برای هشدار)</span><input value={f.minQty} onChange={(e) => setF({ ...f, minQty: e.target.value })} inputMode="decimal" className={field} /></div>
         {f.kind !== 'service' && (
           <div><span className={label}>گارانتی (ماه؛ خالی = گارانتی ندارد)</span><input value={f.warrantyMonths} onChange={(e) => setF({ ...f, warrantyMonths: e.target.value })} inputMode="numeric" placeholder="مثلاً ۱۸" className={field} data-product-warranty /></div>
