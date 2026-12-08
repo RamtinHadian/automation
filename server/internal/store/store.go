@@ -478,6 +478,29 @@ var schema = []string{
 	  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 	  PRIMARY KEY (exam_id, user_id)
 	)`,
+	// recruitment: job openings, applicants (form + exam + decisions) and the résumés they attach
+	`CREATE TABLE IF NOT EXISTS recruit_jobs (
+	  id TEXT PRIMARY KEY,
+	  data JSONB NOT NULL,
+	  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+	)`,
+	`CREATE TABLE IF NOT EXISTS recruit_candidates (
+	  id TEXT PRIMARY KEY,
+	  job_id TEXT NOT NULL,
+	  token TEXT NOT NULL UNIQUE,
+	  data JSONB NOT NULL,
+	  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+	)`,
+	`CREATE INDEX IF NOT EXISTS recruit_cand_job_idx ON recruit_candidates (job_id)`,
+	`CREATE TABLE IF NOT EXISTS recruit_files (
+	  id TEXT PRIMARY KEY,
+	  candidate_id TEXT NOT NULL,
+	  name TEXT NOT NULL,
+	  mime TEXT NOT NULL,
+	  size INT NOT NULL,
+	  data BYTEA NOT NULL,
+	  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+	)`,
 	// chat groups: visible only to their members (member_ids)
 	`CREATE TABLE IF NOT EXISTS chat_groups (
 	  id TEXT PRIMARY KEY,

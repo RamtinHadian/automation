@@ -151,7 +151,7 @@ const ScanBox: React.FC<{ m: Minutes; onChanged: () => void }> = ({ m, onChanged
         <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-[#EBDBCE] hover:bg-[#FAF5F1] cursor-pointer" title="پیوست اسکن (PDF یا عکس)">
           {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Paperclip className="w-3.5 h-3.5" />}
           <span className="max-sm:sr-only">پیوست اسکن</span>
-          <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(e) => { void add(e.target.files?.[0]); e.target.value = ''; }} data-minutes-scan-input />
+          <input type="file" accept="application/pdf,image/*,.heic,.heif,.hif,.avif,.bmp,.jfif" className="sr-only" disabled={busy} onChange={(e) => { void add(e.target.files?.[0]); e.target.value = ''; }} data-minutes-scan-input />
         </label>
       </div>
       {scans.length > 0 && (

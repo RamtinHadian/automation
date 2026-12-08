@@ -244,6 +244,7 @@ func Router(cfg config.Config) http.Handler {
 	registerCampaigns(mux)
 	registerExams(mux)
 	registerChatGroups(mux)
+	registerRecruit(mux)
 	registerInbox(mux)
 	registerAiFunnel(mux)
 	registerProductCustomers(mux)

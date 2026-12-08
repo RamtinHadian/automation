@@ -3,6 +3,7 @@ import { ClipboardCheck, Loader2, LogOut } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
 import { toPersianDigits } from '../../lib/jalali';
+import { ExamQuestions, examFilled } from './ExamQuestions';
 import type { ExamQuestion } from '../../types';
 
 type Pending = { exam: { id: string; title: string; intro?: string }; questions: ExamQuestion[] };
@@ -37,12 +38,7 @@ export const ExamGate: React.FC = () => {
 
   if (!p) return null;
   const set = (id: string, v: unknown) => { setAns((a) => ({ ...a, [id]: v })); setMiss((m) => m.filter((x) => x !== id)); };
-  const filled = (q: ExamQuestion) => {
-    const v = ans[q.id];
-    if (q.type === 'MULTI') return Array.isArray(v) && v.length > 0;
-    if (q.type === 'TEXT') return typeof v === 'string' && v.trim() !== '';
-    return typeof v === 'number';
-  };
+  const filled = (q: Pending['questions'][number]) => examFilled(q, ans);
   const submit = async () => {
     const missing = p.questions.filter((q) => !q.optional && !filled(q)).map((q) => q.id);
     if (missing.length) {
@@ -69,30 +65,7 @@ export const ExamGate: React.FC = () => {
           {p.exam.intro || 'مدیر برای شما آزمونی گذاشته است. تا آن را کامل نکنید به بخش‌های دیگر سامانه راه ندارید.'}
           <div className="mt-1 text-[11px] font-black">{toPersianDigits(p.questions.length)} سؤال · پاسخ‌ها فقط برای مدیر دیده می‌شود.</div>
         </div>
-        <div className="space-y-3">
-          {p.questions.map((q, i) => (
-            <div key={q.id} data-exam-q={q.id} className={`rounded-2xl border bg-white p-4 space-y-3 ${miss.includes(q.id) ? 'border-rose-400 ring-2 ring-rose-100' : 'border-[#EBDBCE]'}`}>
-              <div className="flex items-start gap-2"><span className="shrink-0 w-6 h-6 rounded-lg bg-[#6E1B1B] text-white text-[11px] font-black flex items-center justify-center">{toPersianDigits(i + 1)}</span><p className="text-[13px] font-black text-[#3A241F] leading-7 whitespace-pre-line">{q.text}{q.optional && <span className="mr-2 text-[10px] font-bold text-[#8C6F66]">(اختیاری)</span>}</p></div>
-              {q.sensitive && <div className="text-[10.5px] font-bold text-sky-800 bg-sky-50 border border-sky-200 rounded-xl px-3 py-1.5">این پرسش خصوصی است؛ پاسخ آن فقط برای مدیر دیده می‌شود{q.optional ? ' و پاسخ‌دادن به آن اختیاری است' : ''}.</div>}
-              {(q.type === 'SINGLE' || q.type === 'MULTI') && (
-                <div className="space-y-1.5">
-                  {(q.options || []).map((o, k) => {
-                    const on = q.type === 'SINGLE' ? ans[q.id] === k : Array.isArray(ans[q.id]) && (ans[q.id] as number[]).includes(k);
-                    return (
-                      <button key={k} type="button" onClick={() => { if (q.type === 'SINGLE') set(q.id, ans[q.id] === k && q.optional ? undefined : k); else { const cur = Array.isArray(ans[q.id]) ? (ans[q.id] as number[]) : []; set(q.id, on ? cur.filter((x) => x !== k) : [...cur, k]); } }} aria-pressed={on} className={`w-full flex items-center gap-2.5 text-right rounded-xl border px-3 py-2.5 text-[12.5px] font-bold cursor-pointer ${on ? 'bg-[#6E1B1B] text-white border-[#6E1B1B]' : 'bg-[#FAF5F1] border-[#EBDBCE] text-[#3A241F]'}`}>
-                        <span className={`shrink-0 w-4 h-4 border-2 flex items-center justify-center text-[10px] ${q.type === 'SINGLE' ? 'rounded-full' : 'rounded'} ${on ? 'border-white' : 'border-[#8C6F66]'}`}>{on ? '✓' : ''}</span><span>{o.text}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              {q.type === 'SCALE' && (
-                <div className="flex gap-2">{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" onClick={() => set(q.id, n)} aria-pressed={ans[q.id] === n} className={`flex-1 py-2.5 rounded-xl border text-sm font-black cursor-pointer ${ans[q.id] === n ? 'bg-[#6E1B1B] text-white border-[#6E1B1B]' : 'bg-[#FAF5F1] border-[#EBDBCE] text-[#3A241F]'}`}>{toPersianDigits(n)}</button>)}</div>
-              )}
-              {q.type === 'TEXT' && <textarea className="w-full min-h-[90px] rounded-xl border border-[#EBDBCE] bg-[#FAF5F1] px-3 py-2 text-sm leading-7 outline-none focus:border-[#6E1B1B]" value={(ans[q.id] as string) || ''} onChange={(e) => set(q.id, e.target.value)} maxLength={2000} placeholder="پاسخ خود را بنویسید…" />}
-            </div>
-          ))}
-        </div>
+        <ExamQuestions questions={p.questions} ans={ans} set={set} miss={miss} />
       </div>
       <div className="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-[#EBDBCE] px-4 py-3" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}>
         <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">

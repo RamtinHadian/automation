@@ -247,6 +247,10 @@ func contractsComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(ctx)
+	if contractRegistered(jsonx.Str(data, "status")) {
+		httpx.Error(w, http.StatusConflict, "قرارداد ثبت و امضا شده است؛ دیگر کامنت تازه‌ای نمی‌پذیرد.")
+		return
+	}
 	take := author == me.ID() || jsonx.Str(data, "ownerId") == me.ID() || contractsSeeAll(me)
 	for _, v := range jsonx.Arr(jsonx.Sub(data, "flow"), "steps") {
 		if m, ok := v.(map[string]any); ok && jsonx.Str(m, "personId") == me.ID() {

@@ -282,10 +282,10 @@ const SignedScans: React.FC<{ c: Contract; canRemove: boolean; onChanged: () => 
         <span className="text-[11px] font-black text-emerald-900 flex items-center gap-1.5"><Lock className="w-3.5 h-3.5" />تصویر قرارداد امضاشده ({toPersianDigits(scans.length)})</span>
         <label className="flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-[11px] font-black bg-white border border-emerald-200 hover:bg-emerald-50 cursor-pointer" title="پیوست تصویر یا PDF قرارداد امضاشده">
           <Paperclip className="w-4 h-4" /><span className="max-sm:sr-only">{busy ? 'در حال بارگذاری…' : 'پیوست تصویر امضاشده'}</span>
-          <input type="file" multiple accept="application/pdf,image/*" className="sr-only" disabled={busy} onChange={(e) => { void add(e.target.files); e.target.value = ''; }} data-contract-scan-input />
+          <input type="file" multiple accept="application/pdf,image/*,.heic,.heif,.hif,.avif,.bmp,.jfif" className="sr-only" disabled={busy} onChange={(e) => { void add(e.target.files); e.target.value = ''; }} data-contract-scan-input />
         </label>
       </div>
-      <p className="text-[10.5px] font-bold text-emerald-900 leading-5">قرارداد ثبت‌شده هیچ تغییری نمی‌پذیرد. نسخهٔ کاغذیِ امضاشده را عکس بگیرید یا اسکن کنید و اینجا بگذارید (چند صفحه هم می‌شود؛ عکس‌ها خودکار کوچک می‌شوند).</p>
+      <p className="text-[10.5px] font-bold text-emerald-900 leading-5">قرارداد ثبت‌شده هیچ تغییری نمی‌پذیرد. نسخهٔ کاغذیِ امضاشده را عکس بگیرید یا اسکن کنید و اینجا بگذارید (چند صفحه هم می‌شود؛ هر فرمت عکس، از جمله عکس آیفون، پذیرفته و خودکار WebP و کوچک می‌شود).</p>
       {scans.length > 0 && (
         <div className="flex flex-wrap gap-3 pt-1" data-contract-scan-grid>
           {scans.map((s, k) => (
@@ -475,6 +475,30 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
         <textarea ref={body} className={`${field} min-h-[260px] leading-7`} value={c.body} readOnly={!editable} onChange={(e) => { if (editable) set({ body: e.target.value }); }} placeholder="متن قرارداد را اینجا بنویسید، یا از «دستیار هوش مصنوعی» بخواهید پیش‌نویس بنویسد." data-contract-body />
         {!editable && <div className="mt-1 text-[10.5px] font-bold text-[#8C6F66] flex items-center gap-1"><Lock className="w-3 h-3" />{c.status === 'REVIEW' ? 'قرارداد در گردش است و متنش قفل است؛ نظرتان را کامنت بگذارید.' : 'قرارداد ثبت‌شده قفل است؛ برای اصلاح، قرارداد تازه یا الحاقیه بسازید.'}</div>}
       </div>
+      {exists && (!isRegistered(c.status) || (c.comments || []).length > 0) && (
+        <div className="rounded-2xl border border-[#EBDBCE] bg-white p-3 space-y-2" data-contract-comments>
+          <div className="text-[11px] font-black text-[#3A241F] flex items-center gap-1.5"><MessageSquarePlus className="w-4 h-4" />کامنت‌ها ({toPersianDigits((c.comments || []).length)})</div>
+          <p className="text-[10.5px] font-bold text-[#8C6F66] leading-5">{isRegistered(c.status) ? 'قرارداد ثبت و امضا شده است؛ کامنت تازه گذاشته نمی‌شود (کامنت‌های قبلی همین‌جا می‌ماند).' : 'کامنت پس از ثبت قابل ویرایش و حذف نیست.'}</p>
+          {(c.comments || []).map((m) => (
+            <div key={m.id} className="rounded-xl bg-[#FAF5F1] border border-[#EBDBCE] p-2.5 text-[11.5px] leading-6" data-comment>
+              <div className="flex flex-wrap gap-x-2 text-[10.5px] font-black text-[#8C6F66]"><span className="text-[#3A241F]">{m.by}</span><span>{formatDateTime(m.at)}</span></div>
+              {m.quote && <div className="my-1 pr-2 border-r-2 border-[#C98B6A] text-[#6B4A40] font-bold">«{m.quote}»</div>}
+              <div className="font-bold text-[#3A241F] whitespace-pre-wrap">{m.text}</div>
+            </div>
+          ))}
+          {!isRegistered(c.status) && (
+            <>
+          {cQuote && <div className="flex items-start gap-2 text-[11px] font-bold text-[#6B4A40] pr-2 border-r-2 border-[#C98B6A]"><span className="flex-1">«{cQuote}»</span><button type="button" aria-label="برداشتن بخش انتخاب‌شده" onClick={() => setCQuote('')} className="cursor-pointer text-[#8C6F66]"><X className="w-3.5 h-3.5" /></button></div>}
+          <textarea className={`${field} min-h-[64px]`} value={cText} onChange={(e) => setCText(e.target.value)} placeholder="کامنت تازه…" data-comment-input />
+          <div className="flex flex-wrap gap-2">
+            <Ib icon={MessageSquarePlus} text="ثبت کامنت" onClick={() => void addComment()} busy={busy === 'comment'} disabled={!cText.trim()} tone="bg-[#6E1B1B] text-white border-[#6E1B1B] hover:bg-[#581717]" data="add-comment" />
+            <Ib icon={Pencil} text="کامنت روی بخش انتخاب‌شدهٔ متن" onClick={quoteSelection} />
+          </div>
+            </>
+          )}
+        </div>
+      )}
+
       <div><label className={label}>یادداشت داخلی</label><textarea className={`${field} min-h-[60px]`} value={c.notes || ''} disabled={!editable} onChange={(e) => set({ notes: e.target.value })} placeholder="فقط برای خودتان؛ چاپ نمی‌شود" /></div>
 
       {isRegistered(c.status) && c.status !== 'TERMINATED' && (rights.secretariat || isCeo) && (
@@ -536,26 +560,6 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
           </div>
         );
       })()}
-
-      {exists && (
-        <div className="rounded-2xl border border-[#EBDBCE] bg-white p-3 space-y-2" data-contract-comments>
-          <div className="text-[11px] font-black text-[#3A241F] flex items-center gap-1.5"><MessageSquarePlus className="w-4 h-4" />کامنت‌ها ({toPersianDigits((c.comments || []).length)})</div>
-          <p className="text-[10.5px] font-bold text-[#8C6F66] leading-5">کامنت پس از ثبت قابل ویرایش و حذف نیست.</p>
-          {(c.comments || []).map((m) => (
-            <div key={m.id} className="rounded-xl bg-[#FAF5F1] border border-[#EBDBCE] p-2.5 text-[11.5px] leading-6" data-comment>
-              <div className="flex flex-wrap gap-x-2 text-[10.5px] font-black text-[#8C6F66]"><span className="text-[#3A241F]">{m.by}</span><span>{formatDateTime(m.at)}</span></div>
-              {m.quote && <div className="my-1 pr-2 border-r-2 border-[#C98B6A] text-[#6B4A40] font-bold">«{m.quote}»</div>}
-              <div className="font-bold text-[#3A241F] whitespace-pre-wrap">{m.text}</div>
-            </div>
-          ))}
-          {cQuote && <div className="flex items-start gap-2 text-[11px] font-bold text-[#6B4A40] pr-2 border-r-2 border-[#C98B6A]"><span className="flex-1">«{cQuote}»</span><button type="button" aria-label="برداشتن بخش انتخاب‌شده" onClick={() => setCQuote('')} className="cursor-pointer text-[#8C6F66]"><X className="w-3.5 h-3.5" /></button></div>}
-          <textarea className={`${field} min-h-[64px]`} value={cText} onChange={(e) => setCText(e.target.value)} placeholder="کامنت تازه…" data-comment-input />
-          <div className="flex flex-wrap gap-2">
-            <Ib icon={MessageSquarePlus} text="ثبت کامنت" onClick={() => void addComment()} busy={busy === 'comment'} disabled={!cText.trim()} tone="bg-[#6E1B1B] text-white border-[#6E1B1B] hover:bg-[#581717]" data="add-comment" />
-            <Ib icon={Pencil} text="کامنت روی بخش انتخاب‌شدهٔ متن" onClick={quoteSelection} />
-          </div>
-        </div>
-      )}
 
       {(c.history || []).length > 0 && (
         <div className="space-y-1" data-contract-history>
