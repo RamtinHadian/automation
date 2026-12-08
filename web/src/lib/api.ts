@@ -928,6 +928,7 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   examSubmit: (id: string, answers: Record<string, unknown>) => request<{ ok: true }>('POST', `/api/exams/${encodeURIComponent(id)}/submit`, { answers }),
   examQuestions: () => request<{ questions: import('../types').ExamQuestion[] }>('GET', '/api/exams/questions'),
   examQuestionSave: (q: import('../types').ExamQuestion) => request<{ ok: true }>('PUT', `/api/exams/questions/${encodeURIComponent(q.id)}`, q),
+  examAiQuestions: (b: { topic: string; count: number; audience: string; kinds?: string; level?: string; note?: string }) => request<{ questions: Pick<import('../types').ExamQuestion, 'text' | 'type' | 'options' | 'points' | 'category' | 'sensitive'>[] }>('POST', '/api/exams/ai-questions', b),
   examQuestionDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/exams/questions/${encodeURIComponent(id)}`),
   examList: () => request<{ exams: import('../types').Exam[] }>('GET', '/api/exams'),
   examSave: (e: import('../types').Exam) => request<{ ok: true }>('PUT', `/api/exams/${encodeURIComponent(e.id)}`, e),

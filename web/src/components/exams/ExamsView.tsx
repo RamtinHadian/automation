@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BarChart3, ClipboardList, Download, Lock, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { BarChart3, ClipboardList, Download, Lock, Pencil, Plus, Sparkles, Trash2, Users } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
 import { askConfirm } from '../../lib/confirmDialog';
@@ -36,7 +36,7 @@ const QuestionDialog: React.FC<{ q: ExamQuestion; onClose: () => void; onSaved: 
     try { await api.examQuestionDelete(q.id); onSaved(); } catch (e) { showToast(e instanceof Error ? e.message : 'حذف نشد.'); }
   };
   return (
-    <Modal wide title={q0.text ? 'ویرایش سؤال' : 'سؤال تازه'} onClose={onClose} footer={<>
+    <Modal wide onTop="max" title={q0.text ? 'ویرایش سؤال' : 'سؤال تازه'} onClose={onClose} footer={<>
       {q0.text ? <button type="button" onClick={del} className="px-4 py-2.5 rounded-xl border border-rose-200 text-rose-700 text-xs font-black cursor-pointer">حذف</button> : <span />}
       <div className="flex gap-2"><button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">انصراف</button><button type="button" disabled={busy || !q.text.trim()} onClick={save} data-exam-q-save className="px-5 py-2.5 rounded-xl bg-[#6E1B1B] text-white text-xs font-black cursor-pointer disabled:opacity-50">ذخیره</button></div></>}>
       <div><label className={label}>متن سؤال *</label><textarea className={field + ' min-h-[80px]'} value={q.text} onChange={(e) => p({ text: e.target.value })} /></div>
@@ -91,12 +91,79 @@ const QuestionsTab: React.FC<{ questions: ExamQuestion[]; reload: () => void }> 
   );
 };
 
+// ---------------- AI writes questions (the manager looks at them before they enter the bank) ----------------
+const AiQuestionsDialog: React.FC<{ onClose: () => void; onAdded: (ids: string[]) => void }> = ({ onClose, onAdded }) => {
+  const { showToast } = useAppContext();
+  const [topic, setTopic] = useState('');
+  const [count, setCount] = useState(10);
+  const [audience, setAudience] = useState('ALL');
+  const [kinds, setKinds] = useState('');
+  const [level, setLevel] = useState('متوسط');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [list, setList] = useState<ExamQuestion[]>([]);
+  const [pick, setPick] = useState<Record<string, boolean>>({});
+  const ask = async () => {
+    setBusy(true);
+    try {
+      const r = await api.examAiQuestions({ topic, count, audience, kinds, level, note });
+      const qs = r.questions.map((q) => ({ ...q, id: newId('q'), points: q.points ?? 1, audience: audience as ExamQuestion['audience'], optional: !!q.sensitive })) as ExamQuestion[];
+      setList(qs);
+      setPick(Object.fromEntries(qs.map((q) => [q.id, true])));
+    } catch (e) { showToast(e instanceof Error ? e.message : 'ساخت سؤال انجام نشد.'); } finally { setBusy(false); }
+  };
+  const add = async () => {
+    setBusy(true);
+    try {
+      const chosen = list.filter((q) => pick[q.id]);
+      for (const q of chosen) await api.examQuestionSave(q);
+      showToast(`${toPersianDigits(chosen.length)} سؤال به بانک اضافه شد.`);
+      onAdded(chosen.map((q) => q.id));
+    } catch (e) { showToast(e instanceof Error ? e.message : 'ذخیره نشد.'); } finally { setBusy(false); }
+  };
+  return (
+    <Modal wide onTop="max" title="ساخت سؤال با هوش مصنوعی" onClose={onClose} footer={list.length === 0
+      ? <><span /><button type="button" disabled={busy || !topic.trim()} onClick={() => void ask()} data-exam-ai-run className="px-5 py-2.5 rounded-xl bg-[#6E1B1B] text-white text-xs font-black cursor-pointer disabled:opacity-50">{busy ? 'در حال نوشتن…' : 'بنویس'}</button></>
+      : <><button type="button" onClick={() => setList([])} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">دوباره با تنظیم دیگر</button><button type="button" disabled={busy || !Object.values(pick).some(Boolean)} onClick={() => void add()} className="px-5 py-2.5 rounded-xl bg-[#6E1B1B] text-white text-xs font-black cursor-pointer disabled:opacity-50">افزودن انتخاب‌شده‌ها به بانک</button></>}>
+      {list.length === 0 ? (
+        <>
+          <div><label className={label}>موضوع آزمون *</label><input className={field} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="مثلاً مهارت فروش حضوری · تست هوش و منطق · آگاهی از سلامت بانوان" /></div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label className={label}>چند سؤال؟</label><input className={field} dir="ltr" inputMode="numeric" value={toPersianDigits(count)} onChange={(e) => setCount(Math.min(30, numOf(e.target.value)))} /></div>
+            <div><label className={label}>برای چه کسانی؟</label><select className={field} value={audience} onChange={(e) => setAudience(e.target.value)}>{Object.entries(AUD_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+            <div><label className={label}>سختی</label><select className={field} value={level} onChange={(e) => setLevel(e.target.value)}>{['ساده', 'متوسط', 'سخت'].map((x) => <option key={x}>{x}</option>)}</select></div>
+          </div>
+          <div><label className={label}>نوع سؤال‌ها (اختیاری)</label><select className={field} value={kinds} onChange={(e) => setKinds(e.target.value)}><option value="">هر نوع مناسب</option><option value="فقط تک‌پاسخ چهارگزینه‌ای">فقط تک‌پاسخ</option><option value="فقط چندپاسخ">فقط چندپاسخ</option><option value="فقط تشریحی">فقط تشریحی</option><option value="فقط مقیاس ۱ تا ۵ (میزان موافقت)">فقط مقیاس ۱ تا ۵</option></select></div>
+          <div><label className={label}>توضیح بیشتر برای هوش مصنوعی (اختیاری)</label><textarea className={field + ' min-h-[60px]'} value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً مخصوص کارمند فروش شرکت قطعات یدکی؛ سؤال‌ها کاربردی باشد" /></div>
+          <p className="text-[10.5px] font-bold text-[#8C6F66] leading-5">سؤال‌ها هنوز ذخیره نمی‌شوند؛ بعد از نوشتن، خودتان می‌بینید و فقط آنچه می‌خواهید به بانک می‌رود. برای موضوع‌های شخصی و سلامت، سؤال‌ها بدون نمره، اختیاری و خصوصی نوشته می‌شوند و تشخیص پزشکی نیستند.</p>
+        </>
+      ) : (
+        <div className="space-y-2" data-exam-ai-list>
+          {list.map((q, i) => (
+            <label key={q.id} className="flex items-start gap-2.5 bg-white border border-[#EBDBCE] rounded-2xl p-3 cursor-pointer">
+              <input type="checkbox" className="mt-1.5" checked={!!pick[q.id]} onChange={(e) => setPick({ ...pick, [q.id]: e.target.checked })} />
+              <span className="min-w-0 space-y-1">
+                <span className="block text-[12px] font-black text-[#3A241F] leading-6">{toPersianDigits(i + 1)}. {q.text}</span>
+                {(q.options || []).map((o, k) => <span key={k} className={`block text-[11px] font-bold ${o.correct ? 'text-emerald-700' : 'text-[#8C6F66]'}`}>{o.correct ? '✓ ' : '○ '}{o.text}</span>)}
+                <span className="flex flex-wrap gap-1.5"><Chip>{TYPE_LABEL[q.type]}</Chip>{q.category && <Chip>{q.category}</Chip>}{q.sensitive && <Chip tone="bg-sky-50 text-sky-800 border-sky-200">خصوصی</Chip>}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+    </Modal>
+  );
+};
+
 // ---------------- an exam ----------------
-const ExamDialog: React.FC<{ exam: Exam; questions: ExamQuestion[]; onClose: () => void; onSaved: () => void }> = ({ exam: e0, questions, onClose, onSaved }) => {
+const ExamDialog: React.FC<{ exam: Exam; questions: ExamQuestion[]; onClose: () => void; onSaved: () => void; reloadBank: () => void }> = ({ exam: e0, questions, onClose, onSaved, reloadBank }) => {
   const { showToast, staffList } = useAppContext();
   const [e, setE] = useState<Exam>(e0);
   const [busy, setBusy] = useState(false);
   const [qs, setQs] = useState('');
+  const [aiOpen, setAiOpen] = useState(false);
+  const [newQ, setNewQ] = useState<ExamQuestion | null>(null);
+  const addToPool = (ids: string[]) => { setE((c) => (c.pool.length ? { ...c, pool: [...c.pool, ...ids] } : c)); reloadBank(); };
   const p = (x: Partial<Exam>) => setE((c) => ({ ...c, ...x }));
   const staff = (staffList || []).filter((u) => u.isActive !== false && u.role !== 'SUPER_ADMIN');
   const poolAll = e.pool.length === 0;
@@ -108,7 +175,7 @@ const ExamDialog: React.FC<{ exam: Exam; questions: ExamQuestion[]; onClose: () 
     try { await api.examSave({ ...e, grades }); showToast(e0.createdAt ? 'آزمون ذخیره شد.' : 'آزمون شروع شد؛ پرسنل با ورود بعدی (یا تا چند دقیقهٔ دیگر) آن را اولین صفحه می‌بینند.'); onSaved(); } catch (er) { showToast(er instanceof Error ? er.message : 'ذخیره نشد.'); } finally { setBusy(false); }
   };
   return (
-    <Modal wide title={e0.createdAt ? 'ویرایش آزمون' : 'آزمون تازه'} onClose={onClose} footer={<><button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">انصراف</button><button type="button" disabled={busy || !e.title.trim() || questions.length === 0} onClick={save} data-exam-save className="px-5 py-2.5 rounded-xl bg-[#6E1B1B] text-white text-xs font-black cursor-pointer disabled:opacity-50">{e0.createdAt ? 'ذخیره' : 'شروع آزمون'}</button></>}>
+    <Modal wide onTop="max" title={e0.createdAt ? 'ویرایش آزمون' : 'آزمون تازه'} onClose={onClose} footer={<><button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">انصراف</button><button type="button" disabled={busy || !e.title.trim() || questions.length === 0} onClick={save} data-exam-save className="px-5 py-2.5 rounded-xl bg-[#6E1B1B] text-white text-xs font-black cursor-pointer disabled:opacity-50">{e0.createdAt ? 'ذخیره' : 'شروع آزمون'}</button></>}>
       <div><label className={label}>عنوان آزمون *</label><input className={field} value={e.title} onChange={(e2) => p({ title: e2.target.value })} placeholder="مثلاً آزمون مهارت فروش" /></div>
       <div><label className={label}>متن بالای آزمون (اختیاری)</label><textarea className={field + ' min-h-[60px]'} value={e.intro || ''} onChange={(e2) => p({ intro: e2.target.value })} /></div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -141,6 +208,12 @@ const ExamDialog: React.FC<{ exam: Exam; questions: ExamQuestion[]; onClose: () 
         ))}
         <p className="text-[10.5px] font-bold text-[#8C6F66]">هر ردیف: از چند درصد به بالا، رمز درجه و نام آن. پایین‌ترین ردیف باید «از ۰» باشد.</p>
       </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setNewQ({ id: newId('q'), text: '', type: 'SINGLE', options: [{ text: '' }, { text: '' }, { text: '' }, { text: '' }], points: 1, audience: 'ALL' })} data-exam-inline-q className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#EBDBCE] text-[11px] font-black cursor-pointer"><Plus className="w-4 h-4" />سؤال تازه</button>
+        <button type="button" onClick={() => setAiOpen(true)} data-exam-ai-open className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FBEFEA] border border-[#6E1B1B]/30 text-[#6E1B1B] text-[11px] font-black cursor-pointer"><Sparkles className="w-4 h-4" />ساخت سؤال با هوش مصنوعی</button>
+      </div>
+      {aiOpen && <AiQuestionsDialog onClose={() => setAiOpen(false)} onAdded={(ids) => { addToPool(ids); setAiOpen(false); }} />}
+      {newQ && <QuestionDialog q={newQ} onClose={() => setNewQ(null)} onSaved={() => { addToPool([newQ.id]); setNewQ(null); }} />}
       {questions.length === 0 && <p className="text-xs font-black text-rose-600">اول در «بانک سؤال» چند سؤال بسازید.</p>}
     </Modal>
   );
@@ -169,7 +242,7 @@ const AttemptDialog: React.FC<{ exam: Exam; a: ExamAttempt; onClose: () => void;
     } catch (e) { showToast(e instanceof Error ? e.message : 'ذخیره نشد.'); } finally { setBusy(false); }
   };
   return (
-    <Modal wide title={`پاسخ‌های ${a.userName}`} onClose={onClose} footer={<><span className="text-[11px] font-bold text-[#8C6F66]">{when(a.submittedAt)}</span><div className="flex gap-2"><button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">بستن</button><button type="button" disabled={busy} onClick={save} className="px-5 py-2.5 rounded-xl bg-[#6E1B1B] text-white text-xs font-black cursor-pointer disabled:opacity-50">ذخیرهٔ نمره‌ها</button></div></>}>
+    <Modal wide onTop="max" title={`پاسخ‌های ${a.userName}`} onClose={onClose} footer={<><span className="text-[11px] font-bold text-[#8C6F66]">{when(a.submittedAt)}</span><div className="flex gap-2"><button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">بستن</button><button type="button" disabled={busy} onClick={save} className="px-5 py-2.5 rounded-xl bg-[#6E1B1B] text-white text-xs font-black cursor-pointer disabled:opacity-50">ذخیرهٔ نمره‌ها</button></div></>}>
       <div className="flex flex-wrap items-center gap-2">
         {a.percent !== undefined ? <><Chip tone={gradeTone(exam, a.grade)}>درجهٔ {a.grade} · {a.gradeLabel}</Chip><Chip>{toPersianDigits(a.percent)}٪</Chip><Chip>{toPersianDigits(a.earned ?? 0)} از {toPersianDigits(a.max ?? 0)}</Chip></> : <Chip>بدون نمره</Chip>}
         {(a.pending || 0) > 0 && <Chip tone="bg-amber-50 text-amber-800 border-amber-200">{toPersianDigits(a.pending!)} پاسخ تشریحی منتظر نمره</Chip>}
@@ -210,7 +283,7 @@ const ResultsDialog: React.FC<{ exam: Exam; onClose: () => void }> = ({ exam, on
   const exportCsv = () => downloadCsv(`آزمون-${ex.title}`, [['رتبه', 'نام', 'درصد', 'درجه', 'عنوان درجه', 'نمره', 'از', 'منتظر نمره', 'زمان پاسخ'], ...done.map((a, i) => [String(i + 1), a.userName, String(a.percent ?? ''), a.grade ?? '', a.gradeLabel ?? '', String(a.earned ?? ''), String(a.max ?? ''), String(a.pending ?? 0), when(a.submittedAt)])]);
   const cur = done.find((a) => a.userId === open);
   return (
-    <Modal wide title={`نتایج: ${ex.title}`} onClose={onClose} footer={<><button type="button" onClick={exportCsv} disabled={done.length === 0} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer disabled:opacity-50"><Download className="w-4 h-4" />خروجی اکسل</button><button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">بستن</button></>}>
+    <Modal wide onTop="max" title={`نتایج: ${ex.title}`} onClose={onClose} footer={<><button type="button" onClick={exportCsv} disabled={done.length === 0} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer disabled:opacity-50"><Download className="w-4 h-4" />خروجی اکسل</button><button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">بستن</button></>}>
       <p className="text-[11px] font-bold text-[#8C6F66] flex items-center gap-1.5"><Lock className="w-3.5 h-3.5" />این نتایج را فقط مدیر می‌بیند؛ خودِ فرد نمره و پاسخ‌ها را نمی‌بیند.</p>
       {!data ? <div className="text-center text-xs text-[#8C6F66] py-8">در حال بارگذاری…</div> : (
         <>
@@ -279,7 +352,7 @@ export const ExamsView: React.FC = () => {
           </div>
         </div>
       )}
-      {edit && <ExamDialog exam={edit} questions={questions} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
+      {edit && <ExamDialog exam={edit} questions={questions} reloadBank={load} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
       {results && <ResultsDialog exam={results} onClose={() => setResults(null)} />}
     </div>
   );
