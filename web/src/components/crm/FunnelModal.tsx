@@ -7,6 +7,7 @@ import { formatTaskDate, isoToJalaliParts, JALALI_MONTHS, todayIso } from '../..
 import { shortDay } from '../../lib/adminStats';
 import { FunnelDark, FunnelRow } from './FunnelDark';
 import { FunnelAiButton, FunnelAiOrbit, FunnelAiResults, useFunnelAi } from './FunnelAi';
+import { JalaliDateField } from '../tasks/TasksView';
 import { C, ChartCard, Columns, compact, Donut, fa, HBars, SERIES, TrendChart } from '../admin/charts';
 
 /**
@@ -131,6 +132,19 @@ export const FunnelModal: React.FC<{ customers: Customer[]; deals: Deal[]; activ
   const setKind = (k: Kind) => { setKindState(k); try { localStorage.setItem(KIND_KEY, k); } catch { /* the choice just is not remembered */ } };
   const [grain, setGrain] = useState<Grain>('month');
   const [range, setRange] = useState<number>(180);
+  // the period of everything on this page: «پیش‌فرض» keeps the old behaviour (funnel = all deals, summaries = the last 30 days); any other choice limits the funnel, the summaries, the sources and the past work to that period
+  const [preset, setPreset] = useState<string>('default');
+  const [cFrom, setCFrom] = useState<string>('');
+  const [cTo, setCTo] = useState<string>('');
+  const period = useMemo(() => {
+    const back = (n: number) => iso(new Date(Date.now() - n * DAY));
+    if (preset === 'default') return { from: back(30), to: '', label: '۳۰ روز', explicit: false };
+    if (preset === 'all') return { from: '', to: '', label: 'همهٔ زمان‌ها', explicit: true };
+    if (preset === 'custom') return { from: cFrom, to: cTo, label: 'بازهٔ انتخابی', explicit: true };
+    const n = Number(preset);
+    return { from: back(n), to: '', label: n === 7 ? '۷ روز' : n === 90 ? '۹۰ روز' : n === 180 ? '۶ ماه' : n === 365 ? 'یک سال' : '۳۰ روز', explicit: true };
+  }, [preset, cFrom, cTo]);
+  const inPeriod = (s?: string) => { const d = dayOf(s); return !!d && (!period.from || d >= period.from) && (!period.to || d <= period.to); };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -143,10 +157,10 @@ export const FunnelModal: React.FC<{ customers: Customer[]; deals: Deal[]; activ
 
   // ---- the funnel ----
   const stageRows = useMemo(() => STAGES.map((s) => {
-    const list = deals.filter((d) => d.stage === s.id && !d.mergedInto);
+    const list = deals.filter((d) => d.stage === s.id && !d.mergedInto && (!period.explicit || inPeriod(d.createdAt)));
     return { ...s, count: list.length, amount: list.reduce((x, d) => x + d.amount, 0) };
-  }), [deals]);
-  const lostCount = deals.filter((d) => d.stage === 'LOST').length;
+  }), [deals, period]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lostCount = deals.filter((d) => d.stage === 'LOST' && (!period.explicit || inPeriod(d.createdAt))).length;
   const maxCount = Math.max(1, ...stageRows.map((s) => s.count));
   const maxAmount = Math.max(1, ...stageRows.map((s) => s.amount));
 
@@ -169,14 +183,13 @@ export const FunnelModal: React.FC<{ customers: Customer[]; deals: Deal[]; activ
     const rows = activities
       .filter((a) => !(a.type === 'FOLLOWUP' && !a.done))
       .map((a) => ({ key: a.id, day: a.type === 'FOLLOWUP' && a.doneAt ? dayOf(a.doneAt) : dayOf(a.createdAt), type: a.type, text: a.text, who: a.authorName, name: nameOf.get(a.customerId) || '' }))
-      .filter((r) => r.day && r.day <= today);
+      .filter((r) => r.day && r.day <= today && (!period.explicit || ((!period.from || r.day >= period.from) && (!period.to || r.day <= period.to))));
     return rows.sort((a, b) => b.day.localeCompare(a.day)).slice(0, 14);
-  }, [activities, today, nameOf]);
+  }, [activities, today, nameOf, period]);
 
   // ---- summary of the last 30 days ----
   const summary = useMemo(() => {
-    const from = iso(new Date(Date.now() - 30 * DAY));
-    const inRange = (s?: string) => !!s && dayOf(s) >= from;
+    const inRange = (s?: string) => inPeriod(s);
     const cnt = (t: string) => activities.filter((a) => a.type === t && inRange(a.createdAt)).length;
     const won = deals.filter((d) => d.stage === 'WON' && inRange(d.closedAt || d.updatedAt));
     return {
@@ -188,20 +201,19 @@ export const FunnelModal: React.FC<{ customers: Customer[]; deals: Deal[]; activ
       wonAmount: won.reduce((s, d) => s + d.amount, 0),
       lost: deals.filter((d) => d.stage === 'LOST' && inRange(d.closedAt || d.updatedAt)).length,
     };
-  }, [activities, deals, customers]);
+  }, [activities, deals, customers, period]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- where the leads come from ----
   const sources = useMemo(() => {
-    const from = iso(new Date(Date.now() - 30 * DAY));
     const map = new Map<string, { fresh: number; old: number }>();
     for (const c of customers) {
       const key = (c.source || '').trim() || (c.referrer?.name ? 'معرفی شده' : 'نامشخص');
       const row = map.get(key) || { fresh: 0, old: 0 };
-      if (dayOf(c.createdAt) >= from) row.fresh += 1; else row.old += 1;
+      if (inPeriod(c.createdAt)) row.fresh += 1; else row.old += 1;
       map.set(key, row);
     }
     return [...map.entries()].map(([name, v]) => ({ name, ...v, total: v.fresh + v.old })).sort((a, b) => b.total - a.total);
-  }, [customers]);
+  }, [customers, period]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- through time ----
   const buckets = useMemo(() => {
@@ -297,19 +309,41 @@ export const FunnelModal: React.FC<{ customers: Customer[]; deals: Deal[]; activ
         </div>
 
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
+          <div className="flex flex-wrap items-end gap-3 bg-white border border-[#EBDBCE] rounded-2xl px-4 py-3" data-funnel-period>
+            <label className="flex items-center gap-2 text-[11px] font-black text-[#8C6F66]">بازهٔ زمانی:
+              <select value={preset} onChange={(e) => setPreset(e.target.value)} className="px-3 py-1.5 bg-white border border-[#EBDBCE] rounded-xl text-xs font-black text-[#3A241F] cursor-pointer">
+                <option value="default">پیش‌فرض (قیف: همه · خلاصه‌ها: ۳۰ روز)</option>
+                <option value="7">۷ روز اخیر</option>
+                <option value="30">۳۰ روز اخیر</option>
+                <option value="90">۹۰ روز اخیر</option>
+                <option value="180">۶ ماه اخیر</option>
+                <option value="365">یک سال اخیر</option>
+                <option value="all">همهٔ زمان‌ها</option>
+                <option value="custom">بازهٔ دلخواه (از تاریخ تا تاریخ)</option>
+              </select>
+            </label>
+            {preset === 'custom' && (
+              <>
+                <div className="min-w-[170px]"><div className="text-[10px] font-black text-[#8C6F66] mb-1">از تاریخ</div><JalaliDateField value={cFrom || undefined} onChange={(v) => setCFrom(v || '')} /></div>
+                <div className="min-w-[170px]"><div className="text-[10px] font-black text-[#8C6F66] mb-1">تا تاریخ</div><JalaliDateField value={cTo || undefined} onChange={(v) => setCTo(v || '')} /></div>
+                {cFrom && cTo && cFrom > cTo && <span className="text-[11px] font-black text-rose-600">تاریخ شروع بعد از پایان است.</span>}
+              </>
+            )}
+            {period.explicit && <span className="text-[10.5px] font-bold text-[#8C6F66] pb-1.5">فرصت‌ها بر اساس روز ساخته‌شدن، فروش و از دست رفته بر اساس روز بسته‌شدن شمرده می‌شوند.</span>}
+          </div>
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
-            {kpi(<UserPlus className="w-4 h-4" />, 'مشتری تازه (۳۰ روز)', toPersianDigits(summary.newCustomers))}
-            {kpi(<Filter className="w-4 h-4" />, 'فرصت تازه (۳۰ روز)', toPersianDigits(summary.newDeals))}
-            {kpi(<TrendingUp className="w-4 h-4" />, canMoney ? `فروش موفق (${toPersianDigits(summary.wonCount)}) در ۳۰ روز` : 'فروش موفق در ۳۰ روز', canMoney ? `${formatMoney(summary.wonAmount)} ${unitName()}` : toPersianDigits(summary.wonCount))}
-            {kpi(<CalendarCheck className="w-4 h-4" />, 'تماس و جلسه (۳۰ روز)', toPersianDigits(summary.calls + summary.meetings))}
-            {kpi(<History className="w-4 h-4" />, 'از دست رفته (۳۰ روز)', toPersianDigits(summary.lost))}
+            {kpi(<UserPlus className="w-4 h-4" />, `مشتری تازه (${period.label})`, toPersianDigits(summary.newCustomers))}
+            {kpi(<Filter className="w-4 h-4" />, `فرصت تازه (${period.label})`, toPersianDigits(summary.newDeals))}
+            {kpi(<TrendingUp className="w-4 h-4" />, canMoney ? `فروش موفق (${toPersianDigits(summary.wonCount)}) در ${period.label}` : `فروش موفق در ${period.label}`, canMoney ? `${formatMoney(summary.wonAmount)} ${unitName()}` : toPersianDigits(summary.wonCount))}
+            {kpi(<CalendarCheck className="w-4 h-4" />, `تماس و جلسه (${period.label})`, toPersianDigits(summary.calls + summary.meetings))}
+            {kpi(<History className="w-4 h-4" />, `از دست رفته (${period.label})`, toPersianDigits(summary.lost))}
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <ChartCard
               className="xl:col-span-2"
               title="قیف فروش"
-              subtitle={`همهٔ فرصت‌ها در هر مرحله · از دست رفته: ${toPersianDigits(lostCount)}`}
+              subtitle={`${period.explicit ? `فرصت‌های ساخته‌شده در ${period.label}` : 'همهٔ فرصت‌ها'} در هر مرحله · از دست رفته: ${toPersianDigits(lostCount)}`}
             >
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <label className="flex items-center gap-2 text-[11px] font-black text-[#8C6F66]">شکل نمودار:
@@ -340,7 +374,7 @@ export const FunnelModal: React.FC<{ customers: Customer[]; deals: Deal[]; activ
               {activityList(past, 'هنوز فعالیتی ثبت نشده است.')}
             </ChartCard>
 
-            <ChartCard className="xl:col-span-2" title="خلاصهٔ فعالیت‌های فروش (۳۰ روز اخیر)" subtitle="شمارِ آنچه تیم ثبت کرده است">
+            <ChartCard className="xl:col-span-2" title={`خلاصهٔ فعالیت‌های فروش (${period.label})`} subtitle="شمارِ آنچه تیم ثبت کرده است">
               <HBars
                 rows={[
                   { label: 'تماس', segments: [{ value: summary.calls, color: C.aqua }] },
@@ -354,7 +388,7 @@ export const FunnelModal: React.FC<{ customers: Customer[]; deals: Deal[]; activ
 
             <ChartCard
               title="سرنخ‌ها بر اساس منبع آشنایی"
-              subtitle="مشتری از چه راهی آمده؛ تازه (۳۰ روز اخیر) و قدیمی جدا شده است"
+              subtitle={`مشتری از چه راهی آمده؛ تازه (${period.label}) و قدیمی جدا شده است`}
               legend={[{ label: 'تازه', color: C.orange }, { label: 'قدیمی', color: C.blue }]}
             >
               <Donut data={sources.slice(0, 8).map((s, i) => ({ label: s.name, value: s.total, color: SERIES[i % SERIES.length] }))} centerLabel="مشتری" size={170} />
