@@ -3,6 +3,7 @@ import { Check, Copy, Phone, PhoneCall } from 'lucide-react';
 import type { Customer } from '../../types';
 import { toPersianDigits } from '../../lib/jalali';
 import { useAppContext } from '../../context/AppContext';
+import { callPartyName } from '../common/UnknownNumber';
 
 interface Entry { number: string; tag?: string; fax?: boolean }
 
@@ -27,9 +28,12 @@ export const CustomerPhoneStrip: React.FC<{
       seen.add(n);
       out.push({ number: n, tag, fax });
     };
-    c.phones.forEach((p, i) => add(p, i === 0 ? 'اصلی' : undefined, c.faxNumber === p));
-    add(c.repMobile, c.repName ? `نماینده · ${c.repName}` : 'نماینده');
-    (c.reps || []).forEach((r) => add(r.mobile, r.name ? `نماینده · ${r.name}` : 'نماینده'));
+    // a company or shop: every number shows «company - name · نماینده: …» (the representative whose mobile it is, else the main one)
+    const isCo = c.kind === 'COMPANY' || c.kind === 'SHOP' || !!c.company;
+    const who = (n: string) => (isCo ? callPartyName(c, n) : undefined);
+    c.phones.forEach((p, i) => add(p, [i === 0 ? 'اصلی' : '', who(p)].filter(Boolean).join(' · ') || undefined, c.faxNumber === p));
+    add(c.repMobile, who(c.repMobile || '') || (c.repName ? `نماینده · ${c.repName}` : 'نماینده'));
+    (c.reps || []).forEach((r) => add(r.mobile, who(r.mobile || '') || (r.name ? `نماینده · ${r.name}` : 'نماینده')));
     return out;
   }, [c]);
 
@@ -56,7 +60,7 @@ export const CustomerPhoneStrip: React.FC<{
             <Phone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             <div className="min-w-0 flex-1 leading-tight">
               <div className="text-[13px] font-black text-[#3A241F] tabular-nums" dir="ltr" style={{ textAlign: 'right' }}>{toPersianDigits(e.number)}</div>
-              {(e.tag || e.fax) && <div className="text-[9px] font-bold text-emerald-800 truncate">{e.fax ? 'فکس' : e.tag}</div>}
+              {(e.tag || e.fax) && <div className="text-[10px] font-bold text-emerald-800 leading-snug" data-phone-who>{e.fax ? 'فکس' : ''}{e.fax && e.tag ? ' · ' : ''}{e.tag}</div>}
             </div>
             <button type="button" onClick={() => copy(e.number)} className="p-2 rounded-xl text-[#8C6F66] hover:bg-[#FAF5F1] cursor-pointer" title="کپی شماره" aria-label="کپی شماره" data-phone-copy>
               {copied === e.number ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}

@@ -664,6 +664,7 @@ export const CrmView: React.FC = () => {
         <div className="flex items-center justify-between gap-2 text-[11px] text-[#8C6F66] min-h-[28px]" data-customer-phone>
           <span className="truncate" dir="ltr">
             {c.hiddenContact ? 'شماره مخفی' : c.phones[0] ? toPersianDigits(c.phones[0]) : '—'}
+            {!c.hiddenContact && c.phones[0] && c.repName && (c.kind === 'COMPANY' || c.kind === 'SHOP' || !!c.company) && <span dir="rtl" className="mr-1.5 text-[#8C6F66]" data-phone-rep>· نماینده: {c.repName}</span>}
           </span>
           {c.hiddenContact && canSub(currentUser, 'crm.agentCall') && (
             <button
