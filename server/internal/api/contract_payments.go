@@ -22,6 +22,9 @@ import (
 // cleanPayment keeps only what the schedule may hold
 func cleanPayment(v jsonx.M) jsonx.M {
 	out := jsonx.M{"mode": "", "note": clean(jsonx.Str(v, "note"), 300), "items": []any{}}
+	if t := payClock(jsonx.Str(v, "time")); t != "" {
+		out["time"] = t
+	}
 	if m := jsonx.Str(v, "mode"); m == "CASH" || m == "INSTALLMENT" {
 		out["mode"] = m
 	}
@@ -44,6 +47,9 @@ func cleanPayment(v jsonx.M) jsonx.M {
 			id = "pm-" + randomHex(4)
 		}
 		item := map[string]any{"id": id, "title": clean(jsonx.Str(it, "title"), 100), "amount": amount, "date": date}
+		if t := payClock(jsonx.Str(it, "time")); t != "" {
+			item["time"] = t
+		}
 		if jsonx.Bool(it, "paid") {
 			item["paid"] = true
 			item["paidAt"] = jsonx.Str(it, "paidAt")
@@ -52,6 +58,18 @@ func cleanPayment(v jsonx.M) jsonx.M {
 	}
 	out["items"] = items
 	return out
+}
+
+// payClock: "9:5" / "09:30" → "HH:MM" (empty when it is not a clock time)
+func payClock(s string) string {
+	s = strings.TrimSpace(s)
+	if !remClock.MatchString(s) {
+		return ""
+	}
+	if len(s) == 4 {
+		s = "0" + s
+	}
+	return s
 }
 
 func contractPayRef(id, itemID string) string { return "contract:" + id + ":" + itemID }
@@ -83,7 +101,14 @@ func contractPaymentReminders(ctx context.Context, id string, data jsonx.M) int 
 			continue
 		}
 		ref := contractPayRef(id, jsonx.Str(it, "id"))
-		day, err := time.ParseInLocation("2006-01-02 15:04", jsonx.Str(it, "date")+" 09:00", remTehran)
+		at := payClock(jsonx.Str(it, "time"))
+		if at == "" {
+			at = payClock(jsonx.Str(pay, "time"))
+		}
+		if at == "" {
+			at = "09:00"
+		}
+		day, err := time.ParseInLocation("2006-01-02 15:04", jsonx.Str(it, "date")+" "+at, remTehran)
 		if err != nil {
 			continue
 		}
@@ -174,7 +199,7 @@ func contractsPayments(w http.ResponseWriter, r *http.Request) {
 	}
 	switch jsonx.Str(body, "action") {
 	case "add":
-		clean1 := cleanPayment(jsonx.M{"mode": jsonx.Str(pay, "mode"), "items": []any{jsonx.Sub(body, "item")}})
+		clean1 := cleanPayment(jsonx.M{"mode": jsonx.Str(pay, "mode"), "time": jsonx.Str(pay, "time"), "items": []any{jsonx.Sub(body, "item")}})
 		add := jsonx.Arr(clean1, "items")
 		if len(add) == 0 {
 			httpx.Error(w, http.StatusBadRequest, "مبلغ و تاریخ پرداخت را درست بنویسید.")

@@ -1409,7 +1409,7 @@ export interface ContractTemplate { id: string; title: string; kind: string; bod
 export interface ContractsConfig { pattern?: string; prefix?: string; start?: number; flow?: { title: string; personId: string }[] }
 export type ContractStatus = 'DRAFT' | 'REVIEW' | 'SUBMITTED' | 'REGISTERED' | 'ACTIVE' | 'COMPLETED' | 'TERMINATED';
 /** the payment schedule of a contract: each payment becomes a reminder of kind «payment» when the contract is registered */
-export interface ContractPayment { mode: '' | 'CASH' | 'INSTALLMENT'; note?: string; items: { id: string; title: string; amount: number; date: string; paid?: boolean; paidAt?: string }[] }
+export interface ContractPayment { mode: '' | 'CASH' | 'INSTALLMENT'; note?: string; time?: string; items: { id: string; title: string; amount: number; date: string; time?: string; paid?: boolean; paidAt?: string }[] }
 export interface Contract {
   id: string;
   /** a termination (فسخ) that waits for its two different confirmations */

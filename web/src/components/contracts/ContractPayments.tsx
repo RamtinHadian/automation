@@ -11,6 +11,10 @@ import { field, label } from '../crm/crmUi';
 import { MoneyInput } from '../common/MoneyInput';
 import { JalaliDateField } from '../tasks/TasksView';
 
+/** a clock box that keeps "HH:MM" (Latin digits inside, Persian shown) */
+const ClockBox: React.FC<{ value?: string; onChange: (v: string) => void; placeholder?: string }> = ({ value, onChange, placeholder }) => (
+  <input type="time" className={field} dir="ltr" value={value || ''} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+);
 const newId = () => 'pm-' + Math.random().toString(36).slice(2, 8);
 
 /** the same day of the next Persian month (the last day when that month is shorter) as an ISO date */
@@ -69,7 +73,7 @@ export const ContractPayments: React.FC<{ c: Contract; set: (p: Partial<Contract
   const upd = (id: string, p: Partial<ContractPayment['items'][number]>) => setPay({ items: items.map((x) => (x.id === id ? { ...x, ...p } : x)) });
   const sum = items.reduce((s, x) => s + (x.amount || 0), 0);
 
-  const call = async (action: 'add' | 'paid' | 'unpaid' | 'remove', itemId?: string, item?: { title: string; amount: number; date: string }) => {
+  const call = async (action: 'add' | 'paid' | 'unpaid' | 'remove', itemId?: string, item?: { title: string; amount: number; date: string; time?: string }) => {
     if (action === 'remove' && !(await askConfirm('این پرداخت حذف شود؟ یادآورهایش هم برداشته می‌شود.', { tone: 'danger' }))) return;
     setBusy(action + (itemId || ''));
     try { await api.contractPayment(c.id, action, itemId, item); showToast(action === 'paid' ? 'پرداخت‌شده ثبت شد و یادآورش بسته شد.' : 'انجام شد.'); if (action === 'add') setAdd({ id: '', title: '', amount: 0, date: '' }); onChanged(); } catch (e) { showToast(e instanceof Error ? e.message : 'انجام نشد.'); } finally { setBusy(''); }
@@ -89,7 +93,7 @@ export const ContractPayments: React.FC<{ c: Contract; set: (p: Partial<Contract
         {registered && <span className="text-[11px] font-black text-emerald-800">{pay.mode === 'INSTALLMENT' ? 'اقساطی' : pay.mode === 'CASH' ? 'نقدی' : ''}</span>}
       </div>
       {editable && (
-        <p className="text-[11px] font-bold text-emerald-900/80 leading-6 flex items-start gap-1.5"><BellRing className="w-3.5 h-3.5 mt-1 shrink-0" />وقتی دبیرخانه قرارداد را ثبت کرد (عقد شد)، هر پرداخت خودش در «یادآور» مسئول قرارداد، نویسنده و ثبت‌کننده ثبت می‌شود و در تاریخش یادآوری می‌کند.</p>
+        <p className="text-[11px] font-bold text-emerald-900/80 leading-6 flex items-start gap-1.5"><BellRing className="w-3.5 h-3.5 mt-1 shrink-0" />وقتی دبیرخانه قرارداد را ثبت کرد (عقد شد)، هر پرداخت خودش در «یادآور» مسئول قرارداد، نویسنده و ثبت‌کننده ثبت می‌شود و در تاریخ و ساعتی که تعیین کرده‌اید یادآوری می‌کند.</p>
       )}
       {editable && pay.mode === 'INSTALLMENT' && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end">
@@ -102,17 +106,18 @@ export const ContractPayments: React.FC<{ c: Contract; set: (p: Partial<Contract
       {items.length > 0 && (
         <div className="space-y-2">
           {items.map((x, i) => editable ? (
-            <div key={x.id} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_1fr_1fr_auto] gap-2 items-center rounded-xl bg-white border border-emerald-100 p-2">
+            <div key={x.id} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_1fr_1fr_6.5rem_auto] gap-2 items-center rounded-xl bg-white border border-emerald-100 p-2">
               <input className={field} value={x.title} onChange={(e) => upd(x.id, { title: e.target.value })} placeholder={`قسط ${toPersianDigits(i + 1)}`} />
               <MoneyInput value={x.amount ? String(toDisplay(x.amount)) : ''} onChange={(d) => upd(x.id, { amount: d ? fromDisplay(Number(d)) : 0 })} className={field} />
               <JalaliDateField value={x.date || undefined} onChange={(v) => upd(x.id, { date: v || '' })} />
+              <ClockBox value={x.time || pay.time || '09:00'} onChange={(v) => upd(x.id, { time: v })} />
               <button type="button" onClick={() => setPay({ items: items.filter((y) => y.id !== x.id) })} aria-label="حذف" className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
             </div>
           ) : (
             <div key={x.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border p-2 text-[12px] font-bold ${x.paid ? 'bg-emerald-100/60 border-emerald-200 text-emerald-900' : 'bg-white border-emerald-100 text-[#3A241F]'}`} data-pay-row>
               <span className="font-black">{x.title || `قسط ${toPersianDigits(i + 1)}`}</span>
               <span>{formatMoney(x.amount)}</span>
-              <span className="text-[#8C6F66]">{formatTaskDate(x.date)}</span>
+              <span className="text-[#8C6F66]">{formatTaskDate(x.date)} · {toPersianDigits(x.time || pay.time || '09:00')}</span>
               {x.paid ? <span className="flex items-center gap-1 text-emerald-700 font-black"><CheckCircle2 className="w-3.5 h-3.5" />پرداخت شد</span> : <span className="flex items-center gap-1 text-amber-700"><BellRing className="w-3.5 h-3.5" />در یادآور</span>}
               {canManage && (
                 <span className="mr-auto flex gap-1.5">
@@ -131,14 +136,18 @@ export const ContractPayments: React.FC<{ c: Contract; set: (p: Partial<Contract
         </div>
       )}
       {editable && pay.mode && (
+        <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-[11px] font-black text-emerald-900">ساعت یادآوری پیش‌فرض:<span className="w-28"><ClockBox value={pay.time || '09:00'} onChange={(v) => setPay({ time: v })} /></span></label>
         <button type="button" onClick={() => setPay({ items: [...items, { id: newId(), title: '', amount: 0, date: '' }] })} className="flex items-center gap-1 text-[11px] font-black text-emerald-800 cursor-pointer"><Plus className="w-3.5 h-3.5" />افزودن پرداخت</button>
+        </div>
       )}
       {registered && canManage && c.status !== 'TERMINATED' && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end pt-1 border-t border-emerald-100">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end pt-1 border-t border-emerald-100">
           <div><label className={label}>عنوان</label><input className={field} value={add.title} onChange={(e) => setAdd((a) => ({ ...a, title: e.target.value }))} placeholder="مثلاً مرحلهٔ تحویل" /></div>
           <div><label className={label}>مبلغ</label><MoneyInput value={add.amount ? String(toDisplay(add.amount)) : ''} onChange={(d) => setAdd((a) => ({ ...a, amount: d ? fromDisplay(Number(d)) : 0 }))} className={field} /></div>
           <div><label className={label}>تاریخ</label><JalaliDateField value={add.date || undefined} onChange={(v) => setAdd((a) => ({ ...a, date: v || '' }))} /></div>
-          <button type="button" disabled={!!busy || !add.amount || !add.date} onClick={() => void call('add', undefined, { title: add.title, amount: add.amount, date: add.date })} className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-black cursor-pointer disabled:opacity-50" data-pay-add><Plus className="w-4 h-4" />ثبت و یادآوری</button>
+          <div><label className={label}>ساعت یادآوری</label><ClockBox value={add.time || pay.time || '09:00'} onChange={(v) => setAdd((a) => ({ ...a, time: v }))} /></div>
+          <button type="button" disabled={!!busy || !add.amount || !add.date} onClick={() => void call('add', undefined, { title: add.title, amount: add.amount, date: add.date, time: add.time || pay.time })} className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-black cursor-pointer disabled:opacity-50" data-pay-add><Plus className="w-4 h-4" />ثبت و یادآوری</button>
         </div>
       )}
     </div>
