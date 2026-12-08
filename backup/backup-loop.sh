@@ -271,6 +271,8 @@ fld_run() { # $1 = files | recordings
   rm -f "$BACKUPS/.folders-$t.running"
   if [ $bad -eq 0 ]; then fld_status "$t" ok "copied${netmsg:+ · $netmsg}"; else fld_status "$t" error "$msg"; fi
 }
+# a copy of folders must never starve the database and the web server: lowest CPU and disk priority for this process and everything it starts
+low_priority() { me=$(sh -c 'echo $PPID'); renice -n 19 -p "$me" > /dev/null 2>&1; ionice -c 3 -p "$me" > /dev/null 2>&1; return 0; }
 fld_due() { # $1 = files | recordings
   t="$1"
   [ "$(fld_cfg "$t" enabled)" = "true" ] || return 1
@@ -278,7 +280,8 @@ fld_due() { # $1 = files | recordings
   days=7; [ "$(fld_cfg "$t" freq)" = daily ] && days=1
   last=$(cat "$BACKUPS/.last-folders-$t" 2>/dev/null || echo 0)
   [ $(( $(date +%s) - last )) -ge $(( days * 86400 - 3600 )) ] || return 1
-  [ "$(strip0 "$(date +%H)")" -ge 3 ]
+  # automatic folder copies run only at night (03:00 - 07:00): they read many gigabytes and slow the whole server while people work
+  h=$(strip0 "$(date +%H)"); [ "$h" -ge 3 ] && [ "$h" -lt 7 ]
 }
 
 # ---------- schedule ----------
@@ -352,12 +355,12 @@ while true; do
   fi
   if [ -f "$BACKUPS/.folders-request" ]; then
     want=$(cat "$BACKUPS/.folders-request"); rm -f "$BACKUPS/.folders-request"
-    case "$want" in files|all) ( fld_run files ) & ;; esac
-    case "$want" in recordings|all) ( fld_run recordings ) & ;; esac
+    case "$want" in files|all) ( low_priority; fld_run files ) & ;; esac
+    case "$want" in recordings|all) ( low_priority; fld_run recordings ) & ;; esac
   fi
   if [ $((tick % 30)) -eq 0 ]; then
     for t in files recordings; do
-      if fld_due "$t"; then date +%s > "$BACKUPS/.last-folders-$t"; ( fld_run "$t" ) & fi
+      if fld_due "$t"; then date +%s > "$BACKUPS/.last-folders-$t"; ( low_priority; fld_run "$t" ) & fi
     done
   fi
   tick=$((tick + 1))
