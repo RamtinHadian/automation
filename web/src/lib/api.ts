@@ -905,6 +905,16 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
     return res.blob();
   },
   minutesScanDelete: (id: string, sid: string) => request<{ ok: true }>('DELETE', `/api/minutes/${encodeURIComponent(id)}/scans/${encodeURIComponent(sid)}`),
+  examPending: () => request<{ exam: { id: string; title: string; intro?: string } | null; questions?: import('../types').ExamQuestion[] }>('GET', '/api/exams/pending'),
+  examSubmit: (id: string, answers: Record<string, unknown>) => request<{ ok: true }>('POST', `/api/exams/${encodeURIComponent(id)}/submit`, { answers }),
+  examQuestions: () => request<{ questions: import('../types').ExamQuestion[] }>('GET', '/api/exams/questions'),
+  examQuestionSave: (q: import('../types').ExamQuestion) => request<{ ok: true }>('PUT', `/api/exams/questions/${encodeURIComponent(q.id)}`, q),
+  examQuestionDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/exams/questions/${encodeURIComponent(id)}`),
+  examList: () => request<{ exams: import('../types').Exam[] }>('GET', '/api/exams'),
+  examSave: (e: import('../types').Exam) => request<{ ok: true }>('PUT', `/api/exams/${encodeURIComponent(e.id)}`, e),
+  examDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/exams/${encodeURIComponent(id)}`),
+  examResults: (id: string) => request<{ exam: import('../types').Exam; attempts: import('../types').ExamAttempt[]; waiting: { userId: string; userName: string }[] }>('GET', `/api/exams/${encodeURIComponent(id)}/results`),
+  examGrade: (id: string, userId: string, manual: Record<string, number | null>, managerNote?: string) => request<import('../types').ExamAttempt>('POST', `/api/exams/${encodeURIComponent(id)}/grade`, { userId, manual, managerNote }),
   contractScanAdd: async (id: string, file0: File) => {
     const file = await toWebpIfImage(file0);
     const res = await fetch(`/api/contracts/${encodeURIComponent(id)}/scans?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { Authorization: `Bearer ${getToken() || ''}`, 'Content-Type': 'application/octet-stream' }, body: file });

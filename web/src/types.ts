@@ -14,6 +14,8 @@ export interface Department {
 
 export interface User {
   id: string;
+  /** man / woman (set by the administrator): the staff exams send questions meant for women or men only to them */
+  gender?: 'M' | 'F';
   fullName: string;
   email: string;
   password?: string;
@@ -1439,4 +1441,56 @@ export interface Contract {
   flowLast?: ContractFlow;
   /** comments are kept for good: they are never changed or removed */
   comments?: { id: string; at: string; by: string; byId: string; text: string; quote?: string }[];
+}
+
+/** Staff exams («آزمون پرسنل»): see server/internal/api/exams.go. Only the manager gets the right answers, the answers and the scores. */
+export interface ExamQuestion {
+  id: string;
+  text: string;
+  type: 'SINGLE' | 'MULTI' | 'TEXT' | 'SCALE';
+  options?: { text: string; correct?: boolean }[];
+  points?: number;
+  /** who gets it: everybody, women only or men only (the gender is set on the user card) */
+  audience?: 'ALL' | 'F' | 'M';
+  category?: string;
+  /** may be left unanswered */
+  optional?: boolean;
+  /** a private matter: the person is told that only the manager sees the answer */
+  sensitive?: boolean;
+}
+export interface ExamGrade { min: number; code: string; label: string }
+export interface Exam {
+  id: string;
+  title: string;
+  intro?: string;
+  /** how many questions each person gets (0 = all of them) */
+  count: number;
+  /** the questions it draws from (empty = the whole bank) */
+  pool: string[];
+  /** who takes it (empty = every employee) */
+  targetIds: string[];
+  status: 'OPEN' | 'CLOSED';
+  grades: ExamGrade[];
+  createdAt?: string;
+  createdByName?: string;
+  submittedCount?: number;
+  startedCount?: number;
+}
+export interface ExamAttempt {
+  examId: string;
+  userId: string;
+  userName: string;
+  gender?: string;
+  questions: ExamQuestion[];
+  answers?: Record<string, unknown>;
+  manual?: Record<string, number>;
+  submitted?: boolean;
+  submittedAt?: string;
+  earned?: number;
+  max?: number;
+  pending?: number;
+  percent?: number;
+  grade?: string;
+  gradeLabel?: string;
+  managerNote?: string;
 }

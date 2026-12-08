@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from './lib/router';
 import { AppProvider } from './context/AppContext';
 import { FormConfigRuntime } from './components/common/FormConfigRuntime';
 import { useAppContext } from './context/AppContext';
+import { ExamGate } from './components/exams/ExamGate';
 import UserPanel from './pages/UserPanel';
 import AdminPanel from './pages/AdminPanel';
 import { LoginPage } from './pages/LoginPage';
@@ -59,6 +60,7 @@ function AppRoutes() {
     <CalculatorHost />
     <FormConfigRuntime />
     {loggedInUser && <NotificationPopups />}
+    {loggedInUser && <ExamGate />}
     <Routes>
       <Route
         path="/"

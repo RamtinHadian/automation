@@ -459,6 +459,25 @@ var schema = []string{
 	)`,
 	`CREATE INDEX IF NOT EXISTS minutes_scans_idx ON minutes_scans (minutes_id)`,
 	`CREATE TABLE IF NOT EXISTS contract_seq (year INT PRIMARY KEY, n INT NOT NULL)`,
+	// staff exams: the question bank, the exams the manager starts, and one attempt per person (with a copy of the questions as asked)
+	`CREATE TABLE IF NOT EXISTS exam_questions (
+	  id TEXT PRIMARY KEY,
+	  data JSONB NOT NULL,
+	  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+	)`,
+	`CREATE TABLE IF NOT EXISTS exams (
+	  id TEXT PRIMARY KEY,
+	  data JSONB NOT NULL,
+	  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+	)`,
+	`CREATE TABLE IF NOT EXISTS exam_attempts (
+	  exam_id TEXT NOT NULL,
+	  user_id TEXT NOT NULL,
+	  data JSONB NOT NULL,
+	  submitted BOOLEAN NOT NULL DEFAULT false,
+	  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+	  PRIMARY KEY (exam_id, user_id)
+	)`,
 	// ready-made samples («نمونه قرارداد»): written by hand or by the AI from a demo brief, used later as the start of a new contract
 	`CREATE TABLE IF NOT EXISTS contract_templates (
 	  id TEXT PRIMARY KEY,

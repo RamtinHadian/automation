@@ -38,6 +38,8 @@ export interface UserForm {
   /** more extensions of the same person, besides the main one */
   extensions?: string[];
   mobile?: string;
+  /** man / woman: used for the staff exams (questions meant for women or for men go only to them) */
+  gender?: 'M' | 'F';
   /** more phone numbers of the same person (a second mobile, a home line…), besides the main one */
   mobiles?: string[];
   storageQuotaGB: number;
@@ -124,6 +126,16 @@ export const UserEditorDialog: React.FC<Props> = ({ mode, form, set, departments
               <label className={label}>نام و نام خانوادگی</label>
               <input type="text" required value={form.fullName} onChange={(e) => set({ fullName: e.target.value })} placeholder="مثال: علی رضایی" className={field} />
             </div>
+            {mode === 'edit' && (
+              <div>
+                <label className={label}>جنسیت (برای آزمون‌ها و پرسش‌نامه‌های پرسنلی)</label>
+                <select className={field} value={form.gender || ''} onChange={(e) => set({ gender: (e.target.value || undefined) as 'M' | 'F' | undefined })} data-user-gender>
+                  <option value="">مشخص نشده</option>
+                  <option value="M">مرد</option>
+                  <option value="F">زن</option>
+                </select>
+              </div>
+            )}
             <div>
               <label className={label}>{mode === 'add' ? 'نام کاربری (برای ورود)' : 'نام کاربری (برای ورود)'}</label>
               <input type="text" required dir="ltr" value={form.email} onChange={(e) => set({ email: e.target.value.trim() })} placeholder="مثلاً ali@company.ir" className={`${field} font-mono text-right`} />

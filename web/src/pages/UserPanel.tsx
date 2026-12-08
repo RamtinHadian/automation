@@ -19,6 +19,7 @@ import { LetterDownloadMenu } from '../components/letters/LetterExportButtons';
 import { OrdersView } from '../components/orders/OrdersView';
 import { WorkflowView } from '../components/workflow/WorkflowView';
 import { Workflow } from 'lucide-react';
+import { ExamsView } from '../components/exams/ExamsView';
 import { InternalLettersView } from '../components/letters/InternalLettersView';
 import { SideMenu, TopMenu } from '../components/common/SideMenu';
 import { MENU_TONES, MENU_TONE_KEY, MENU_SOUND_KEY, loadMenuTone, menuToneVars } from '../lib/menuTone';
@@ -159,7 +160,7 @@ export default function UserPanel() {
   // Top Main Menu: 'files' (ارسال فایل) vs 'letters' (نامه)
   /** the menu names the administrator chose in the console (settings ← نام منوها); the built-in name when none */
   const mn = (id: string, def: string) => settings.menuLabels?.[id]?.trim() || def;
-  const [filesSection, setFilesSection] = useState<'files' | 'chat' | 'leave' | 'board' | 'reminders' | 'minutes' | 'contracts' | 'orders' | 'workflow'>('files');
+  const [filesSection, setFilesSection] = useState<'files' | 'chat' | 'leave' | 'board' | 'reminders' | 'minutes' | 'contracts' | 'orders' | 'workflow' | 'exams'>('files');
   const [workflowWaiting, setWorkflowWaiting] = useState(0);
   const [ordersUnread, setOrdersUnread] = useState(0);
   // the vertical menu layout is off until a person switches it on (kept in this browser)
@@ -1330,9 +1331,11 @@ export default function UserPanel() {
               className="mx-4 sm:mx-6 mb-2" /* no wrapper around it: a sticky bar cannot leave its parent, so it could not stay at the top while the page scrolls */
               value={filesSection}
               onChange={(k) => setFilesSection(k as typeof filesSection)}
-              tabs={([['files', 'ارسال و دریافت فایل‌ها', Send], ['chat', 'گفتگو', MessageCircle], ['leave', 'مرخصی و مساعده', CalendarCheck2], ['board', 'تابلو اعلانات', Megaphone], ['reminders', 'یادآور', BellRing], ['minutes', 'صورتجلسه', ScrollText], ['contracts', 'قراردادها', FileSignature], ['orders', 'دستورهای اداری', FileText], ['workflow', 'گردشکارها', Workflow]] as const).filter(([id]) => id === 'orders' || canSub(currentUser, 'files.' + (id === 'files' ? 'transfer' : id))).map(([id, label, Icon]) => ({ id, label: mn('files.' + id, label), Icon, badge: id === 'chat' ? chatUnread : id === 'orders' ? ordersUnread : id === 'workflow' ? workflowWaiting : 0 }))}
+              tabs={([['files', 'ارسال و دریافت فایل‌ها', Send], ['chat', 'گفتگو', MessageCircle], ['leave', 'مرخصی و مساعده', CalendarCheck2], ['board', 'تابلو اعلانات', Megaphone], ['reminders', 'یادآور', BellRing], ['minutes', 'صورتجلسه', ScrollText], ['contracts', 'قراردادها', FileSignature], ['orders', 'دستورهای اداری', FileText], ['workflow', 'گردشکارها', Workflow], ['exams', 'آزمون پرسنل', ClipboardList]] as const).filter(([id]) => id === 'orders' || (id === 'exams' && (currentUser.role === 'SUPER_ADMIN' || currentUser.canSignOfficialLetters === true)) || (id !== 'exams' && canSub(currentUser, 'files.' + (id === 'files' ? 'transfer' : id)))).map(([id, label, Icon]) => ({ id, label: mn('files.' + id, label), Icon, badge: id === 'chat' ? chatUnread : id === 'orders' ? ordersUnread : id === 'workflow' ? workflowWaiting : 0 }))}
             />
-            {filesSection === 'workflow' ? (
+            {filesSection === 'exams' ? (
+              <ExamsView />
+            ) : filesSection === 'workflow' ? (
               <WorkflowView onWaiting={setWorkflowWaiting} />
             ) : filesSection === 'orders' ? (
               <OrdersView onUnread={setOrdersUnread} />
