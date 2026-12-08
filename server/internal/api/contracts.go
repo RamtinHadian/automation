@@ -113,6 +113,13 @@ func contractsList(w http.ResponseWriter, r *http.Request) {
 			out = append(out, jsonx.Decode(raw))
 		}
 	}
+	rows.Close()
+	// a circulation that waits for a person who is gone is paused here (the administrator is alerted)
+	for _, c := range out {
+		if jsonx.Str(c, "status") == "REVIEW" {
+			contractCheckStuck(r.Context(), jsonx.Str(c, "id"), c)
+		}
+	}
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"contracts": out,
 		"rights":    map[string]any{"secretariat": contractsSecretariat(me), "seeAll": contractsSeeAll(me)},
@@ -374,6 +381,7 @@ func registerContracts(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/contracts/{id}", auth.Require(contractsDelete))
 	mux.HandleFunc("POST /api/contracts/{id}/circulate", auth.Require(contractsCirculate))
 	mux.HandleFunc("POST /api/contracts/{id}/step", auth.Require(contractsStep))
+	mux.HandleFunc("POST /api/contracts/{id}/reassign", auth.Require(contractsReassign))
 	mux.HandleFunc("POST /api/contracts/{id}/comment", auth.Require(contractsComment))
 	mux.HandleFunc("POST /api/contracts/{id}/scans", auth.Require(contractScanAdd))
 	mux.HandleFunc("GET /api/contracts/{id}/scans/{sid}", auth.Require(contractScanGet))

@@ -220,6 +220,11 @@ func contractsStep(w http.ResponseWriter, r *http.Request) {
 	if !saveLocked(ctx, w, tx, id, data) {
 		return
 	}
+	if contractPersonGone(ctx, jsonx.Str(next, "personId")) {
+		contractCheckStuck(ctx, id, data) // the next person is gone: the circulation pauses and the administrator is asked
+		httpx.OK(w)
+		return
+	}
 	contractNote(ctx, []string{jsonx.Str(next, "personId")}, me, id, data, "قرارداد برای نظر و تأیید شما آمد ("+me.Name()+")")
 	httpx.OK(w)
 }

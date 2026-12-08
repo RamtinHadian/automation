@@ -52,7 +52,7 @@ const STATUS: Record<ContractStatus, { label: string; cls: string }> = {
   COMPLETED: { label: 'خاتمه‌یافته', cls: 'bg-violet-50 text-violet-800 border-violet-200' },
   TERMINATED: { label: 'فسخ‌شده', cls: 'bg-rose-50 text-rose-800 border-rose-200' },
 };
-const HISTORY_TEXT: Record<string, string> = { created: 'ساخته شد', circulated: 'به گردش داده شد', approved: 'تأیید کرد', returned: 'برگرداند', submitted: 'برای دبیرخانه فرستاده شد', registered: 'در دبیرخانه ثبت شد', 'status:ACTIVE': 'جاری شد (امضا شده)', 'status:COMPLETED': 'خاتمه یافت', 'status:TERMINATED': 'فسخ شد', 'terminate:requested': 'درخواست فسخ داد', 'terminate:approved1': 'فسخ را تأیید کرد (تأیید اول)', 'terminate:cancelled': 'درخواست فسخ را لغو کرد' };
+const HISTORY_TEXT: Record<string, string> = { created: 'ساخته شد', circulated: 'به گردش داده شد', approved: 'تأیید کرد', returned: 'برگرداند', submitted: 'برای دبیرخانه فرستاده شد', registered: 'در دبیرخانه ثبت شد', 'status:ACTIVE': 'جاری شد (امضا شده)', 'status:COMPLETED': 'خاتمه یافت', 'status:TERMINATED': 'فسخ شد', 'terminate:requested': 'درخواست فسخ داد', 'terminate:approved1': 'فسخ را تأیید کرد (تأیید اول)', 'terminate:cancelled': 'درخواست فسخ را لغو کرد', 'flow:blocked': 'گردش متوقف شد (فرد مرحله دیگر نیست)', 'flow:resumed': 'گردش ادامه یافت', 'flow:reassigned': 'جایگزین مرحله تعیین شد' };
 
 const isRegistered = (s: ContractStatus) => s !== 'DRAFT' && s !== 'SUBMITTED' && s !== 'REVIEW';
 const daysLeft = (c: Contract): number | null => {
@@ -382,6 +382,12 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
     try { await api.contractStep(c.id, decision, note); showToast(decision === 'approve' ? 'تأیید شد.' : 'قرارداد برگردانده شد.'); onChanged(); onClose(); } catch (e) { showToast(e instanceof Error ? e.message : 'ثبت نشد.'); } finally { setBusy(''); }
   };
   const [cText, setCText] = useState('');
+  const [sub, setSub] = useState('');
+  const reassign = async () => {
+    if (!sub) { showToast('جایگزین را انتخاب کنید.'); return; }
+    setBusy('reassign');
+    try { await api.contractReassign(c.id, sub); showToast('جایگزین تعیین شد و گردش ادامه یافت.'); onChanged(); onClose(); } catch (e) { showToast(e instanceof Error ? e.message : 'انجام نشد.'); } finally { setBusy(''); }
+  };
   const [cQuote, setCQuote] = useState('');
   const quoteSelection = () => {
     const el = body.current;
@@ -543,11 +549,25 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
                 <li key={i} className="flex flex-wrap items-center gap-x-2 text-[11px] font-bold text-[#503730]">
                   <span className={`w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center ${st.status === 'approved' ? 'bg-emerald-500 text-white' : st.status === 'returned' ? 'bg-rose-500 text-white' : c.flow && i === c.flow.current ? 'bg-indigo-600 text-white' : 'bg-white border border-indigo-200 text-indigo-700'}`}>{toPersianDigits(i + 1)}</span>
                   <span className="font-black">{st.title || 'مرحله'}</span><span>{st.personName}</span>
-                  <span className="text-[#8C6F66]">{st.status === 'approved' ? 'تأیید کرد' : st.status === 'returned' ? 'برگرداند' : c.flow && i === c.flow.current ? 'نوبت اوست' : 'در انتظار'}</span>
+                  <span className="text-[#8C6F66]">{st.status === 'approved' ? 'تأیید کرد' : st.status === 'returned' ? 'برگرداند' : c.flow && i === c.flow.current ? (c.flow.blocked ? 'متوقف (فرد نیست)' : 'نوبت اوست') : 'در انتظار'}</span>
                   {st.note && <span className="basis-full pr-7 text-[#6B4A40]">«{st.note}»</span>}
                 </li>
               ))}
             </ol>
+            {c.flow?.blocked && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 space-y-2 text-[11px] font-bold text-amber-900" data-flow-blocked>
+                <div>گردش موقتاً متوقف است: «{c.flow.blocked.personName}» دیگر در سیستم نیست. مدیر سیستم برای تعیین جایگزین پیگیری می‌کند و با تعیین او، قرارداد خودکار نزد او می‌آید.</div>
+                {currentUser.role === 'SUPER_ADMIN' && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select className={field + ' max-w-xs'} value={sub} onChange={(e) => setSub(e.target.value)}>
+                      <option value="">به‌جای او چه کسی باشد؟</option>
+                      {staffList.filter((u) => u.isActive !== false && u.id !== c.flow!.blocked!.personId).map((u) => <option key={u.id} value={u.id}>{u.fullName || u.id}</option>)}
+                    </select>
+                    <Ib icon={CheckCircle2} text="تعیین جایگزین" onClick={() => void reassign()} busy={busy === 'reassign'} tone="bg-amber-600 text-white border-amber-600 hover:bg-amber-700" data="flow-reassign" />
+                  </div>
+                )}
+              </div>
+            )}
             {mineNow && (
               <div className="space-y-2 pt-1">
                 <input className={field} value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیح (برای برگرداندن لازم است)" />

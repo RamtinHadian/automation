@@ -905,6 +905,7 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   contractStatus: (id: string, action: 'request' | 'approve' | 'cancel', note: string) => request<{ ok: true }>('POST', `/api/contracts/${encodeURIComponent(id)}/status`, { action, note }),
   contractCirculate: (id: string) => request<{ ok: true }>('POST', `/api/contracts/${encodeURIComponent(id)}/circulate`, {}),
   contractStep: (id: string, decision: 'approve' | 'return', note: string) => request<{ ok: true }>('POST', `/api/contracts/${encodeURIComponent(id)}/step`, { decision, note }),
+  contractReassign: (id: string, personId: string) => request<{ ok: true }>('POST', `/api/contracts/${encodeURIComponent(id)}/reassign`, { personId }),
   contractComment: (id: string, text: string, quote?: string) => request<{ ok: true }>('POST', `/api/contracts/${encodeURIComponent(id)}/comment`, { text, quote }),
   contractTemplates: () => request<{ templates: import('../types').ContractTemplate[] }>('GET', '/api/contract-templates'),
   contractTemplateSave: (t: { id: string; title: string; kind: string; body: string; byAi?: boolean }) => request<{ ok: true }>('PUT', `/api/contract-templates/${encodeURIComponent(t.id)}`, t),
