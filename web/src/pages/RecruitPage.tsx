@@ -157,7 +157,7 @@ const JobApply: React.FC<{ jobKey: string }> = ({ jobKey }) => {
       </div>
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="space-y-4" noValidate>
         <div style={{ position: 'absolute', left: '-9999px' }} aria-hidden="true"><input tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} /></div>
-        <FieldsBlock v={v} set={set} miss={miss} cfg={job.form} />
+        <FieldsBlock v={v} set={set} miss={miss} cfg={job.form || {}} />
         <section className="bg-white border border-[#EBDBCE] rounded-3xl p-4 space-y-2">
           <h2 className="font-black text-[14px] text-[#6E1B1B]">رزومه (اختیاری)</h2>
           <input ref={fileRef} type="file" accept="application/pdf,image/*,.heic,.heif,.hif,.avif,.bmp,.jfif" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] || null)} />
