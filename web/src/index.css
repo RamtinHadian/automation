@@ -847,3 +847,10 @@ input { text-overflow: ellipsis; }
 /* the little red counters on the phone menu pop in softly (like the badges of well-known apps) */
 @keyframes np-pop { from { transform: scale(0.2); opacity: 0 } to { transform: scale(1); opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { [class*="np-pop"] { animation: none !important; } }
+
+/* a one-line text that does not fit glides to show its end and back (AutoScrollText); the popup follows the mouse */
+@keyframes hmGlide { 0%, 18% { transform: translateX(0); } 52%, 68% { transform: translateX(var(--hm-shift)); } 100% { transform: translateX(0); } }
+.hm-glide { animation: hmGlide var(--hm-dur, 7s) cubic-bezier(.45, 0, .25, 1) infinite; will-change: transform; }
+@keyframes hmTip { from { opacity: 0; transform: translateY(4px) scale(.96); } to { opacity: 1; transform: none; } }
+.hm-tip { animation: hmTip .14s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .hm-glide { animation: none; } }

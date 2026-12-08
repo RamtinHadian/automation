@@ -6,6 +6,7 @@ import { CustomerCalls } from './CustomerCalls';
 import { matchesAll } from '../../lib/searchAll';
 import { isCustomerRecord } from '../../lib/contactTypes';
 import { placeCall } from '../../lib/callFrom';
+import { AutoScrollText } from '../common/AutoScrollText';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -630,13 +631,13 @@ export const CrmView: React.FC = () => {
       <div key={c.id} onClick={() => setOpenCustomer(c.id)} className="flex items-center gap-3 bg-white border border-[#EBDBCE] rounded-xl px-3 py-2 hover:bg-[#FAF5F1] cursor-pointer text-right" data-customer-row>
         <div className="flex-1 min-w-0">
           <div className="font-black text-[12.5px] text-[#3A241F] leading-snug [overflow-wrap:anywhere] line-clamp-2" title={c.name}>{c.name}</div>
-          {c.company && c.company !== c.name && <div className="text-[10.5px] text-[#8C6F66] truncate">{c.company}</div>}
+          {c.company && c.company !== c.name && <AutoScrollText className="text-[10.5px] text-[#8C6F66]" text={c.company} />}
           {c.kind === 'SHOP' && (c.firstName || c.lastName) && <div className="text-[11px] font-black text-[#3A241F] truncate" data-shop-owner>مالک: {`${c.firstName || ''} ${c.lastName || ''}`.trim()}</div>}
           {c.kind === 'SHOP' && c.shopType && <div className="text-[10.5px] text-[#8C6F66] truncate" data-shop-type>{c.shopType}</div>}
         </div>
         <span className={`shrink-0 text-[10px] font-black rounded-full px-2 py-0.5 border ${kindOf(c).cls}`} data-customer-kind>{kindOf(c).label}</span>{supplierChip(c)}{buysChip(c)}<span className="hidden lg:inline-flex shrink-0"><FinanceChip customerId={c.id} small /></span>
         <div className="hidden sm:block w-32 text-[11px] font-bold text-[#3A241F]" dir="ltr">{toPersianDigits(c.phones?.[0] || '')}</div>
-        <div className="hidden md:block w-28 text-[11px] text-[#8C6F66] truncate">{c.ownerName || ''}</div>
+        <AutoScrollText className="hidden md:block w-28 text-[11px] text-[#8C6F66]" text={c.ownerName || ''} />
         <div className="hidden md:block w-40 text-[10.5px] text-[#8C6F66]" title="زمان ثبت مشتری">{c.createdAt ? formatDateTime(c.createdAt) : ''}</div>
         <span className={`shrink-0 text-[10px] font-black rounded-full px-2 py-0.5 border ${st.cls || 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>{st.label}</span>
       </div>
@@ -671,8 +672,8 @@ export const CrmView: React.FC = () => {
             {(c.kind === 'COMPANY' || c.kind === 'SHOP' || !!c.company) && c.repName && !c.hiddenContact && (
               <div className="flex items-center gap-2 rounded-xl bg-gradient-to-l from-indigo-50 to-white border border-indigo-100 px-2 py-1.5 min-w-0" data-customer-rep>
                 <span className="min-w-0 leading-tight">
-                  <span className="block text-[9px] font-bold text-indigo-500 truncate">نماینده{c.repPosition ? ` · ${c.repPosition}` : ''}{(c.reps?.length || 0) > 0 ? ` · +${toPersianDigits(c.reps!.length)} نفر دیگر` : ''}</span>
-                  <span className="block text-[11.5px] font-black text-[#3A241F] truncate" title={c.repName}>{c.repName}</span>
+                  <AutoScrollText className="text-[9px] font-bold text-indigo-500" text={`نماینده${c.repPosition ? ` · ${c.repPosition}` : ''}${(c.reps?.length || 0) > 0 ? ` · +${toPersianDigits(c.reps!.length)} نفر دیگر` : ''}`} />
+                  <AutoScrollText className="text-[11.5px] font-black text-[#3A241F]" text={c.repName || ''} />
                 </span>
               </div>
             )}
