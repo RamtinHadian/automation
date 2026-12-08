@@ -660,7 +660,7 @@ export const CrmView: React.FC = () => {
             </div>
             <div className="flex items-center" data-customer-finance><FinanceChip customerId={c.id} small /></div>
             {/* one line: the company, or for a shop its type and owner */}
-            <div className="text-[11px] text-[#8C6F66] flex items-start gap-1 min-w-0 leading-[17px]" data-customer-company title={[c.company, c.shopType, c.kind === 'SHOP' ? `${c.firstName || ''} ${c.lastName || ''}`.trim() : ''].filter(Boolean).join(' · ')}>
+            <div className="text-[11px] font-bold text-[#5A3D35] flex items-start gap-1 min-w-0 leading-[17px]" data-customer-company title={[c.company, c.shopType, c.kind === 'SHOP' ? `${c.firstName || ''} ${c.lastName || ''}`.trim() : ''].filter(Boolean).join(' · ')}>
               {(c.company && c.company !== c.name) || c.kind === 'SHOP' ? (
                 <>
                   {c.kind === 'SHOP' ? <Store className="w-3 h-3 shrink-0 mt-[3px]" /> : <Building2 className="w-3 h-3 shrink-0 mt-[3px]" />}
@@ -668,12 +668,20 @@ export const CrmView: React.FC = () => {
                 </>
               ) : null}
             </div>
+            {(c.kind === 'COMPANY' || c.kind === 'SHOP' || !!c.company) && c.repName && !c.hiddenContact && (
+              <div className="flex items-center gap-2 rounded-xl bg-gradient-to-l from-indigo-50 to-white border border-indigo-100 px-2 py-1.5 min-w-0" data-customer-rep>
+                <span className="w-7 h-7 shrink-0 rounded-full bg-indigo-600 text-white text-[12px] font-black flex items-center justify-center" aria-hidden>{c.repName.trim().replace(/^(آقای|خانم|دکتر|مهندس)\s+/, '').charAt(0) || '؟'}</span>
+                <span className="min-w-0 leading-tight">
+                  <span className="block text-[9px] font-bold text-indigo-500 truncate">نماینده{c.repPosition ? ` · ${c.repPosition}` : ''}{(c.reps?.length || 0) > 0 ? ` · +${toPersianDigits(c.reps!.length)} نفر دیگر` : ''}</span>
+                  <span className="block text-[11.5px] font-black text-[#3A241F] truncate" title={c.repName}>{c.repName}</span>
+                </span>
+              </div>
+            )}
           </div>
         </div>
         <div className="flex items-center justify-between gap-2 text-[11px] text-[#8C6F66] min-h-[28px]" data-customer-phone>
           <span className="truncate" dir="ltr">
             {c.hiddenContact ? 'شماره مخفی' : c.phones[0] ? toPersianDigits(c.phones[0]) : '—'}
-            {!c.hiddenContact && c.phones[0] && c.repName && (c.kind === 'COMPANY' || c.kind === 'SHOP' || !!c.company) && <span dir="rtl" className="mr-1.5 text-[#8C6F66]" data-phone-rep>· نماینده: {c.repName}</span>}
           </span>
           {c.hiddenContact && canSub(currentUser, 'crm.agentCall') && (
             <button
