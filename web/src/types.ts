@@ -312,6 +312,8 @@ export interface Deal {
   noteLog?: NoteEntry[];
   createdAt: string;
   updatedAt: string;
+  /** the bank payment slips (photos / PDF) of a won sale; the bytes are kept with the customer's files */
+  receipts?: CustomerFile[];
   closedAt?: string;
   /** Why the opportunity was lost (required when the stage is «از دست رفت»). */
   lostReason?: string;

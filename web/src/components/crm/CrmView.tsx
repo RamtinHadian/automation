@@ -758,6 +758,7 @@ export const CrmView: React.FC = () => {
         {customers.find((x) => x.id === d.customerId)?.status === 'INQUIRER' && <div className="text-[10px] font-black rounded-full px-2 py-0.5 border bg-sky-50 text-sky-800 border-sky-300 w-fit" title="وضعیت این مشتری «پرسشگر» است" data-deal-price-only>پرسشگر</div>}
         <div className="deal-title" title={d.title}>{d.title}</div>
         {d.productCode && <div className="text-[10px] font-black text-violet-700 bg-violet-50 border border-violet-100 rounded-full px-2 py-0.5 w-fit" dir="ltr">{toPersianDigits(d.productCode)}</div>}
+        {d.stage === 'WON' && (d.receipts?.length || 0) > 0 && <div className="text-[10px] font-black text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5 w-fit" data-deal-receipt-chip>فیش واریزی · {toPersianDigits(d.receipts!.length)}</div>}
         {approvalRequired(settings, d.proformaIssuerId) && d.proformaApproval && (
           <div
             className={`text-[10px] font-black rounded-lg px-2 py-1 max-w-full leading-4 break-words border ${
@@ -1767,6 +1768,7 @@ export const DealForm: React.FC<{
   /** the notes written now are also added to these chain members (chosen by the user) */
   onCopyNotes?: (ids: string[], entries: NoteEntry[]) => void;
 }> = ({ initial, isNew, customers, staff, canDelete, onClose, onSave, onSaveMore, onProforma, proformaOn = true, onDelete, onCreateCustomer, canCall = false, onCall, onCallHidden, groupMates = [], onCopyNotes }) => {
+  const { currentUser } = useAppContext();
   const [d, setD] = useState<Deal>(initial);
   // a note written now, in a chain of opportunities: before saving we ask whether it is for this one only or for the others too
   const [ask, setAsk] = useState<{ fresh: NoteEntry[]; pick: string[] } | null>(null);
@@ -2131,6 +2133,13 @@ export const DealForm: React.FC<{
             <PersonPicker title="مسئول اصلی" items={staffItems(staff)} value={d.ownerId} onChange={(id) => patch({ ownerId: id, coOwnerIds: (d.coOwnerIds || []).filter((x) => x !== id) })} />
           </div>
         </div>
+        {d.stage === 'WON' && d.customerId && (
+          <div className="rounded-2xl border border-emerald-200 bg-gradient-to-l from-emerald-50 to-white p-3.5 space-y-2" data-deal-receipts>
+            <div className="text-xs font-black text-emerald-900">فیش واریزی این فروش</div>
+            <p className="text-[11px] font-bold text-emerald-800 leading-6">تصویر یا PDF فیش واریزی را اینجا بگذارید (عکس را می‌توانید با Ctrl+V هم بچسبانید). عکس‌ها خودکار کوچک می‌شوند.</p>
+            <CustomerFiles customerId={d.customerId} files={d.receipts || []} me={currentUser.id} isAdmin={currentUser.role === 'SUPER_ADMIN'} onChange={(receipts) => patch({ receipts: receipts.length ? receipts : undefined })} accept="image/*,application/pdf" hint="هنوز فیشی نگذاشته‌اید." canAdd />
+          </div>
+        )}
         {d.stage === 'LOST' && (
           <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-3.5 space-y-3" data-lost-reason>
             <div>
