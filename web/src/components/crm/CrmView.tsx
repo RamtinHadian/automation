@@ -1422,6 +1422,16 @@ export const CrmView: React.FC = () => {
           canCall={canCall}
           onCall={call}
           onCallHidden={canSub(currentUser, 'crm.agentCall') ? callHidden : undefined}
+          groupMates={editingDeal.deal.groupId ? deals.filter((x) => x.groupId === editingDeal.deal.groupId && x.id !== editingDeal.deal.id) : []}
+          onCopyNotes={(ids, entries) => {
+            ids.forEach((id) => {
+              const dl = deals.find((x) => x.id === id);
+              if (!dl) return;
+              const log = [...noteEntries(dl.noteLog, dl.notes).filter((e) => !e.draft), ...entries];
+              saveDeal({ ...dl, noteLog: log, notes: log.map((e) => e.text).join('\n') });
+            });
+            showToast(`یادداشت به ${toPersianDigits(ids.length)} فرصت دیگر هم اضافه شد.`);
+          }}
           proformaOn={proformaOn}
           onProforma={(d) => {
             saveDeal(d);
@@ -1725,8 +1735,14 @@ export const DealForm: React.FC<{
   canCall?: boolean;
   onCall?: (number: string, name: string) => void;
   onCallHidden?: (c: Customer) => void;
-}> = ({ initial, isNew, customers, staff, canDelete, onClose, onSave, onSaveMore, onProforma, proformaOn = true, onDelete, onCreateCustomer, canCall = false, onCall, onCallHidden }) => {
+  /** the other opportunities in the same chain (linked one after another) */
+  groupMates?: Deal[];
+  /** the notes written now are also added to these chain members (chosen by the user) */
+  onCopyNotes?: (ids: string[], entries: NoteEntry[]) => void;
+}> = ({ initial, isNew, customers, staff, canDelete, onClose, onSave, onSaveMore, onProforma, proformaOn = true, onDelete, onCreateCustomer, canCall = false, onCall, onCallHidden, groupMates = [], onCopyNotes }) => {
   const [d, setD] = useState<Deal>(initial);
+  // a note written now, in a chain of opportunities: before saving we ask whether it is for this one only or for the others too
+  const [ask, setAsk] = useState<{ fresh: NoteEntry[]; pick: string[] } | null>(null);
   // Enter in a title opens the line of the next opportunity (title, product code, amount); every line becomes an opportunity of the same customer
   const [more, setMore] = useState<{ id: string; title: string; code: string; amountText: string; amount: number; qtyText: string; qty: number }[]>([]);
   // the products of the warehouse: the title of an opportunity is matched against them (who has no right to the warehouse simply gets no suggestions)
@@ -1793,15 +1809,27 @@ export const DealForm: React.FC<{
   // the title is required only when the administrator ticked «اجباری» for it in the console (the form blocks saving then); otherwise an empty title is named after the product code or the customer
   const named = (x: Deal): Deal => (x.title.trim() ? x : { ...x, title: x.productCode?.trim() || `فرصت ${customers.find((cu) => cu.id === x.customerId)?.name || x.customerName || ''}`.trim() });
   const valid = d.customerId && (d.stage !== 'LOST' || !!d.lostReason);
+  const freshNotes = () => {
+    const had = new Set(noteEntries(initial.noteLog, initial.notes).map((e) => `${e.at}|${e.text}`));
+    return noteEntries(d.noteLog, d.notes).filter((e) => e.text.trim() && !had.has(`${e.at}|${e.text}`)).map(({ draft: _dr, ...e }) => e as NoteEntry);
+  };
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!valid) return;
+    if (groupMates.length && onCopyNotes) {
+      const fresh = freshNotes();
+      if (fresh.length) { setAsk({ fresh, pick: groupMates.map((g) => g.id) }); return; }
+    }
+    commit([]);
+  };
+  const commit = (copyIds: string[], fresh: NoteEntry[] = []) => {
     const owner = staff.find((u) => u.id === d.ownerId);
     const co = (d.coOwnerIds || []).filter((id) => id !== d.ownerId);
     const gid = filledMore.length ? d.groupId || uid('gr') : d.groupId;
     const base = d.groupSeq ?? 1;
     const main = { ...named(d), groupId: gid, groupSeq: gid ? base : undefined, ownerName: owner?.fullName || d.ownerName, coOwnerIds: co, coOwnerNames: co.map((id) => staff.find((u) => u.id === id)?.fullName || '') };
     onSave(main);
+    if (copyIds.length && fresh.length && onCopyNotes) onCopyNotes(copyIds.filter((id) => groupMates.some((g) => g.id === id)), fresh);
     if (filledMore.length && onSaveMore) {
       const at = nowIso();
       onSaveMore(filledMore.map((r, k) => ({
@@ -2138,6 +2166,25 @@ export const DealForm: React.FC<{
           <ParagraphNotes log={d.noteLog} text={d.notes} onChange={(noteLog, notes) => patch({ noteLog, notes })} />
         </div>
       </Modal>
+      {ask && (
+        <Modal onTop="max" title="این یادداشت برای کدام فرصت‌ها باشد؟" onClose={() => setAsk(null)}
+          footer={<>
+            <button type="button" onClick={() => { const f = ask.fresh; setAsk(null); commit([], f); }} data-note-only-this className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">فقط همین فرصت</button>
+            <button type="button" disabled={ask.pick.length === 0} onClick={() => { const a = ask; setAsk(null); commit(a.pick, a.fresh); }} data-note-copy className="px-5 py-2.5 rounded-xl bg-violet-600 text-white text-xs font-black cursor-pointer disabled:opacity-50">برای انتخاب‌شده‌ها هم ثبت شود ({toPersianDigits(ask.pick.length)})</button>
+          </>}>
+          <p className="text-xs text-[#3A241F] leading-6">این فرصت با چند فرصت دیگر پشت‌سرهم است. یادداشتی که نوشتید فقط برای همین فرصت بماند، یا برای فرصت‌های دیگر هم ثبت شود؟</p>
+          <div className="rounded-xl bg-[#FAF5F1] border border-[#EBDBCE] p-3 text-xs space-y-1">{ask.fresh.map((e, i) => <div key={i}>• {e.text}</div>)}</div>
+          <div className="flex items-center justify-between"><span className="text-[11px] font-black text-[#8C6F66]">فرصت‌های دیگر زنجیره</span><button type="button" onClick={() => setAsk({ ...ask, pick: ask.pick.length === groupMates.length ? [] : groupMates.map((g) => g.id) })} className="text-[11px] font-black text-violet-700 hover:underline cursor-pointer">{ask.pick.length === groupMates.length ? 'هیچ‌کدام' : 'همه'}</button></div>
+          <div className="space-y-1.5">
+            {groupMates.map((g) => (
+              <label key={g.id} className="flex items-center gap-2 rounded-xl border border-[#EBDBCE] px-3 py-2 text-xs font-bold cursor-pointer">
+                <input type="checkbox" checked={ask.pick.includes(g.id)} onChange={(e) => setAsk({ ...ask, pick: e.target.checked ? [...ask.pick, g.id] : ask.pick.filter((x) => x !== g.id) })} />
+                <span className="truncate">{g.title || g.productCode || 'فرصت'}</span>
+              </label>
+            ))}
+          </div>
+        </Modal>
+      )}
     </form>
   );
 };
