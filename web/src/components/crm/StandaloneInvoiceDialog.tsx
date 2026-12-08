@@ -2,6 +2,7 @@ import { CODE_LOCK_CLASS, CODE_LOCK_HINT, useWarehouseCodeLock } from '../../lib
 import { PriceBox } from '../common/PriceBox';
 import { enterNextKeyDown } from '../../lib/enterNext';
 import React, { useEffect, useMemo, useState } from 'react';
+import { useCampaignDiscount } from '../../lib/campaignDiscount';
 import { PackageSearch, Plus, Receipt, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
@@ -35,6 +36,10 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
   const issuer = issuerById(settings, issuerId);
   const [rows, setRows] = useState<Row[]>([blank()]);
   const [discountPercent, setDiscountPercent] = useState('0');
+  // a running campaign discount of the chosen customer is put in by itself, until the user types his own
+  const campaign = useCampaignDiscount(customerId);
+  const [discTouched, setDiscTouched] = useState(false);
+  useEffect(() => { if (campaign && !discTouched) setDiscountPercent(String(campaign.percent)); if (!campaign && !discTouched) setDiscountPercent('0'); }, [campaign]); // eslint-disable-line react-hooks/exhaustive-deps
   const [taxPercent, setTaxPercent] = useState<string>(String(issuers[0].taxPercent ?? 0));
   const [note, setNote] = useState('');
   const [paidTick, setPaidTick] = useState(false);
@@ -157,7 +162,7 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div><label className={lbl}>تخفیف کل (٪)</label><input className={inp} inputMode="decimal" value={discountPercent} onChange={(e) => setDiscountPercent(e.target.value.replace(/[^\d.]/g, ''))} /></div>
+          <div><label className={lbl}>تخفیف کل (٪)</label><input className={inp} inputMode="decimal" value={discountPercent} onChange={(e) => { setDiscTouched(true); setDiscountPercent(e.target.value.replace(/[^\d.]/g, '')); }} />{campaign && !discTouched && <div className="mt-1 text-[10.5px] font-black text-fuchsia-700" data-campaign-discount>تخفیف کمپین «{campaign.name}» اعمال شد</div>}</div>
           <div><label className={lbl}>ارزش افزوده (٪)</label><input className={inp} inputMode="decimal" value={taxPercent} onChange={(e) => setTaxPercent(e.target.value.replace(/[^\d.]/g, ''))} /></div>
           <div className="col-span-2"><label className={lbl}>توضیحات (اختیاری)</label><input className={inp} value={note} onChange={(e) => setNote(e.target.value)} /></div>
         </div>

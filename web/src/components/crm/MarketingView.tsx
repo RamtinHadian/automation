@@ -6,6 +6,7 @@ import { BadgeDollarSign, BookOpen, ClipboardList, Contact, MessageCircle, Megap
 import { api } from '../../lib/api';
 import { askConfirm } from '../../lib/confirmDialog';
 import { toPersianDigits } from '../../lib/jalali';
+import { discountRunning } from '../../lib/campaignDiscount';
 import { formatMoney, fromDisplay, toDisplay, unitName } from '../../lib/money';
 import { formatTaskDate, todayIso } from '../../lib/taskDates';
 import { CONTACT_TYPES, contactTypeOf } from '../../lib/contactTypes';
@@ -206,10 +207,30 @@ const CampaignForm: React.FC<{ value: Campaign; customers: Customer[]; staff: Us
               </div>
             </div>
           )}
+          {!survey && (
+            <div className={`rounded-2xl border p-4 space-y-3 ${c.discountOn ? 'border-fuchsia-300 bg-gradient-to-l from-fuchsia-50 to-white' : 'border-[#EBDBCE] bg-[#FAF5F1]/60'}`} data-campaign-discount-box>
+              <label className="flex items-center gap-2 text-xs font-black text-[#3A241F] cursor-pointer"><input type="checkbox" className="accent-fuchsia-600" checked={!!c.discountOn} onChange={(e) => p({ discountOn: e.target.checked })} />تخفیف برای مشتریان این کمپین</label>
+              {c.discountOn && (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div><label className={label}>درصد تخفیف (٪)</label>{decimal('discountPercent')}</div>
+                    <div><label className={label}>از (روز و ساعت)</label><div className="flex gap-2"><div className="flex-1 min-w-0"><JalaliDateField value={c.discountFrom || undefined} onChange={(v) => p({ discountFrom: v || '', discountFromTime: v ? c.discountFromTime || '00:00' : '' })} /></div><input type="time" dir="ltr" className={`${field} w-[104px] text-center`} value={c.discountFromTime || ''} onChange={(e) => p({ discountFromTime: e.target.value })} /></div></div>
+                    <div><label className={label}>تا (روز و ساعت)</label><div className="flex gap-2"><div className="flex-1 min-w-0"><JalaliDateField value={c.discountTo || undefined} onChange={(v) => p({ discountTo: v || '', discountToTime: v ? c.discountToTime || '23:59' : '' })} /></div><input type="time" dir="ltr" className={`${field} w-[104px] text-center`} value={c.discountToTime || ''} onChange={(e) => p({ discountToTime: e.target.value })} /></div></div>
+                  </div>
+                  <p className="text-[11px] font-bold text-fuchsia-900 leading-6">در بازهٔ بالا، هر پیش‌فاکتور یا فاکتوری که برای مشتریان همین کمپین صادر شود، این درصد تخفیف را خودکار می‌گیرد؛ فروشنده می‌تواند عدد را دستی عوض کند. بیرون از بازه، یا اگر کمپین «لغو شده»، «غیرفعال» یا «تمام‌شده» باشد، تخفیفی اعمال نمی‌شود. اگر مشتری در چند کمپین باشد، بیشترین تخفیف می‌خورد.</p>
+                  {!(c.customerIds || []).length && <p className="text-[11px] font-black text-rose-600">هنوز مشتری‌ای برای این کمپین انتخاب نشده؛ در پایین مشتریان را انتخاب کنید.</p>}
+                </>
+              )}
+            </div>
+          )}
           <div><label className={label}>توضیحات</label><textarea className={field + ' min-h-[80px]'} value={c.goal || ''} onChange={(e) => p({ goal: e.target.value })} /></div>
           <div>
             <label className={label}>مشتریان این کمپین ({toPersianDigits(chosen.size)} نفر)</label>
             <input className={field + ' mb-2'} placeholder="جستجوی مشتری…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="flex items-center gap-3 mb-2 text-[11px] font-black">
+              <button type="button" onClick={() => p({ customerIds: [...new Set([...(c.customerIds || []), ...customers.filter((x) => !q || x.name.includes(q) || (x.company || '').includes(q)).map((x) => x.id)])] })} className="text-violet-700 hover:underline cursor-pointer" data-campaign-add-all>افزودن همهٔ {q ? 'نتیجه‌های جستجو' : 'مشتریان'}</button>
+              {chosen.size > 0 && <button type="button" onClick={() => p({ customerIds: [] })} className="text-rose-600 hover:underline cursor-pointer">برداشتن همه</button>}
+            </div>
             <div className="max-h-40 overflow-y-auto border border-[#EBDBCE] rounded-xl divide-y divide-[#EBDBCE]/60">
               {list.map((x) => (
                 <label key={x.id} className="flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-[#3A241F] cursor-pointer hover:bg-[#FAF5F1]">
@@ -487,6 +508,12 @@ export const MarketingView: React.FC<{ customers: Customer[]; allContacts: Custo
                       <div className="bg-[#FAF5F1] rounded-xl p-2"><div className="font-bold text-[#8C6F66]">درآمد واقعی</div><div className="font-black text-emerald-700">{compact(toDisplay(rev))}</div></div>
                       <div className="bg-[#FAF5F1] rounded-xl p-2"><div className="font-bold text-[#8C6F66]">ROI</div><div className={`font-black ${roi !== null && roi < 0 ? 'text-rose-700' : 'text-[#3A241F]'}`}>{roi === null ? '—' : `${toPersianDigits(roi)}٪`}</div></div>
                     </div>
+                    {c.discountOn && (c.discountPercent || 0) > 0 && (
+                      <div className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-[11px] font-black ${discountRunning(c) ? 'bg-gradient-to-l from-fuchsia-600 to-violet-600 text-white' : 'bg-slate-100 text-slate-600'}`} data-campaign-discount-chip>
+                        <span>تخفیف {toPersianDigits(c.discountPercent || 0)}٪</span>
+                        <span className="opacity-90 truncate">{discountRunning(c) ? 'در جریان' : 'خارج از بازه'}{c.discountFrom ? ` · از ${formatTaskDate(c.discountFrom)}${c.discountFromTime ? ' ' + toPersianDigits(c.discountFromTime) : ''}` : ''}{c.discountTo ? ` تا ${formatTaskDate(c.discountTo)}${c.discountToTime ? ' ' + toPersianDigits(c.discountToTime) : ''}` : ''}</span>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-[#8C6F66]">
                       <span>{c.startDate ? formatTaskDate(c.startDate) : '—'}{c.endDate ? ` تا ${formatTaskDate(c.endDate)}` : ''} · {toPersianDigits((c.customerIds || []).length)} مشتری</span>
                       <span className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>

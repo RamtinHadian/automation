@@ -1373,6 +1373,13 @@ export interface Campaign {
   sponsor?: string;
   goal?: string;
   customerIds?: string[];
+  /** a discount for the campaign's customers: applied by itself to their proformas and invoices between the start and end (day + time) */
+  discountOn?: boolean;
+  discountPercent?: number;
+  discountFrom?: string;
+  discountFromTime?: string;
+  discountTo?: string;
+  discountToTime?: string;
   createdById?: string;
   createdByName?: string;
   createdAt?: string;

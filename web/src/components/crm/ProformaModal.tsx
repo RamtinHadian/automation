@@ -22,6 +22,7 @@ import { WarehousePicker, WarehouseProduct } from './WarehousePicker';
 import { DeliveryMinutesDialog } from '../minutes/DeliveryMinutesDialog';
 import { ProformaShareDialog } from './ProformaShare';
 import { fold, matchesQuery, titledName } from '../../lib/customerSearch';
+import { useCampaignDiscount } from '../../lib/campaignDiscount';
 
 const toman = formatMoney;
 const parseNumber = (s: string) => {
@@ -74,6 +75,13 @@ export const ProformaModal: React.FC<{
       : [deal, ...pulled].map((d) => ({ title: d.title, qty: d.quantity && d.quantity > 0 ? d.quantity : 1, unitPrice: d.unitPrice ?? (d.amount || 0) / (d.quantity && d.quantity > 0 ? d.quantity : 1), code: d.productCode }))
   );
   const [discountPercent, setDiscountPercent] = useState(deal.discountPercent ?? (deal.proformaNumber ? 0 : defaultDiscount || 0));
+  // a running campaign discount of this customer is put in by itself (only for a proforma not yet issued whose discount was never set, and until the user types his own)
+  const campaign = useCampaignDiscount(customer?.id || deal.customerId);
+  const discountTouched = React.useRef(false);
+  const campaignApplied = !!campaign && deal.discountPercent === undefined && !deal.proformaNumber && !discountTouched.current && discountPercent >= campaign.percent;
+  useEffect(() => {
+    if (campaign && deal.discountPercent === undefined && !deal.proformaNumber && !discountTouched.current) setDiscountPercent((cur) => Math.max(cur, campaign.percent));
+  }, [campaign]); // eslint-disable-line react-hooks/exhaustive-deps
   // the warehouse: what is in stock and the prices of the product, to put next to each line
   const codeLocked = useWarehouseCodeLock();
   const [catalog, setCatalog] = useState<WarehouseProduct[]>([]);
@@ -564,7 +572,8 @@ export const ProformaModal: React.FC<{
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label className={label}>تخفیف کل (٪)</label>
-              <input className={field} inputMode="numeric" value={discountPercent ? toPersianDigits(discountPercent) : ''} onChange={(e) => setDiscountPercent(Math.min(100, parseNumber(e.target.value)))} placeholder="۰" />
+              <input className={field} inputMode="numeric" value={discountPercent ? toPersianDigits(discountPercent) : ''} onChange={(e) => { discountTouched.current = true; setDiscountPercent(Math.min(100, parseNumber(e.target.value))); }} placeholder="۰" />
+              {campaign && campaignApplied && <div className="mt-1 text-[10.5px] font-black text-fuchsia-700" data-campaign-discount>تخفیف کمپین «{campaign.name}» اعمال شد</div>}
             </div>
             <div>
               <label className={label}>مالیات (٪)</label>
