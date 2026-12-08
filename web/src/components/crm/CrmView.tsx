@@ -17,6 +17,7 @@ import {
   FileText, Receipt,
   Clock,
   LayoutGrid,
+  Archive,
   ListChecks,
   Mail,
   MapPin,
@@ -224,6 +225,11 @@ export const CrmView: React.FC = () => {
   const [dragId, setDragId] = useState<string | null>(null);
   // the stage bar at the bottom of the screen: shown once the column heads have scrolled out of sight, so a card can be dropped on a stage from anywhere
   const pipeGrid = useRef<HTMLDivElement>(null);
+  // the column «از دست رفت» shows only the last three; the older ones sit in an archive window
+  const LOST_SHOWN = 3;
+  const [lostArchive, setLostArchive] = useState(false);
+  const lostOrder = (list: Deal[]) => [...list].sort((a, b) => (b.closedAt || b.createdAt || '').localeCompare(a.closedAt || a.createdAt || ''));
+  const lostShown = (list: Deal[]) => lostOrder(list).slice(0, LOST_SHOWN);
   const [stageBar, setStageBar] = useState(false);
   const [overStage, setOverStage] = useState<string | null>(null);
   // holding a card over a stage in the bar for a moment takes the page to that column, so the card can be put exactly where it belongs
@@ -357,6 +363,9 @@ export const CrmView: React.FC = () => {
 
   // one searchable line per customer: every field it is stored with, its opportunities, notes, quotes… (digits and letters unified)
   const searchIndex = useMemo(() => buildCustomerIndex(customers, deals, activities), [customers, deals, activities]);
+  // how many purchases (won deals) every customer made: shown on active customers in a colour of its own
+  const buyCount = useMemo(() => { const m = new Map<string, number>(); for (const d of deals) if (d.stage === 'WON') m.set(d.customerId, (m.get(d.customerId) || 0) + 1); return m; }, [deals]);
+  const buysChip = (c: Customer) => (c.status === 'ACTIVE' && (buyCount.get(c.id) || 0) > 0 ? <span className="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full bg-gradient-to-l from-fuchsia-600 to-violet-600 text-white shadow-sm" title="تعداد خریدهای این مشتری" data-buy-count>{toPersianDigits(buyCount.get(c.id) || 0)} خرید</span> : null);
   const boughtIds = useMemo(() => new Set(deals.filter((d) => d.stage === 'WON').map((d) => d.customerId)), [deals]);
   const filteredCustomers = useMemo(() => {
     const quietLimit = adv.quiet ? Date.now() - Number(adv.quiet) * 86400000 : 0;
@@ -625,7 +634,7 @@ export const CrmView: React.FC = () => {
           {c.kind === 'SHOP' && (c.firstName || c.lastName) && <div className="text-[11px] font-black text-[#3A241F] truncate" data-shop-owner>مالک: {`${c.firstName || ''} ${c.lastName || ''}`.trim()}</div>}
           {c.kind === 'SHOP' && c.shopType && <div className="text-[10.5px] text-[#8C6F66] truncate" data-shop-type>{c.shopType}</div>}
         </div>
-        <span className={`shrink-0 text-[10px] font-black rounded-full px-2 py-0.5 border ${kindOf(c).cls}`} data-customer-kind>{kindOf(c).label}</span>{supplierChip(c)}<span className="hidden lg:inline-flex shrink-0"><FinanceChip customerId={c.id} small /></span>
+        <span className={`shrink-0 text-[10px] font-black rounded-full px-2 py-0.5 border ${kindOf(c).cls}`} data-customer-kind>{kindOf(c).label}</span>{supplierChip(c)}{buysChip(c)}<span className="hidden lg:inline-flex shrink-0"><FinanceChip customerId={c.id} small /></span>
         <div className="hidden sm:block w-32 text-[11px] font-bold text-[#3A241F]" dir="ltr">{toPersianDigits(c.phones?.[0] || '')}</div>
         <div className="hidden md:block w-28 text-[11px] text-[#8C6F66] truncate">{c.ownerName || ''}</div>
         <div className="hidden md:block w-40 text-[10.5px] text-[#8C6F66]" title="زمان ثبت مشتری">{c.createdAt ? formatDateTime(c.createdAt) : ''}</div>
@@ -644,7 +653,7 @@ export const CrmView: React.FC = () => {
           <div className="contents">
             <div className="flex items-start justify-between gap-2 min-w-0">
               <div className="font-black text-[13px] text-[#3A241F] leading-snug [overflow-wrap:anywhere] min-w-0" title={c.name}>{c.name}</div>
-              <span className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span>
+              <span className="shrink-0 flex items-center gap-1"><span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span>{buysChip(c)}</span>
             </div>
             <div className="flex flex-wrap content-start items-center gap-1 min-h-[22px]" data-customer-chips>
               <span className={`inline-block shrink-0 text-[9.5px] font-black rounded-full px-1.5 py-px border ${kindOf(c).cls}`} data-customer-kind>{kindOf(c).label}</span>{supplierChip(c)}
@@ -1240,7 +1249,12 @@ export const CrmView: React.FC = () => {
                     <span className="text-[10px] font-black text-[#8C6F66]">{toPersianDigits(list.length)}</span>
                   </div>
                   {canSeeSalesTotals(currentUser) && <div className="text-[10px] font-bold text-[#8C6F66] px-1">{toman(list.reduce((x, d) => x + d.amount, 0))} {unitName()}</div>}
-                  {list.map(dealCard)}
+                  {(s.id === 'LOST' ? lostShown(list) : list).map(dealCard)}
+                  {s.id === 'LOST' && list.length > LOST_SHOWN && (
+                    <button type="button" onClick={() => setLostArchive(true)} className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-2xl border border-rose-200 bg-white text-rose-700 text-[11px] font-black cursor-pointer hover:bg-rose-50" data-lost-archive>
+                      <Archive className="w-4 h-4" />ادامه / بایگانی ({toPersianDigits(list.length - LOST_SHOWN)} مورد قدیمی‌تر)
+                    </button>
+                  )}
                   {list.length === 0 && (
                     <div className="text-center py-5 px-3 border border-dashed border-[#EBDBCE] rounded-2xl space-y-1" data-empty-column={s.id}>
                       <div className="text-[11px] text-gray-500 font-black">{s.label}: فرصتی نیست</div>
@@ -1285,6 +1299,12 @@ export const CrmView: React.FC = () => {
             })}
           </div>
         </div>
+      )}
+
+      {lostArchive && (
+        <Modal wide title={`بایگانی «از دست رفت» (${toPersianDigits(lostOrder(pipeDeals.filter((d) => d.stage === 'LOST')).length - LOST_SHOWN)} مورد قدیمی‌تر)`} onClose={() => setLostArchive(false)} footer={<button type="button" onClick={() => setLostArchive(false)} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">بستن</button>}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" data-lost-archive-list>{lostOrder(pipeDeals.filter((d) => d.stage === 'LOST')).slice(LOST_SHOWN).map(dealCard)}</div>
+        </Modal>
       )}
 
       {/* ---------- follow-ups ---------- */}
