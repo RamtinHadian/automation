@@ -48,7 +48,7 @@ function trimToDataUrl(src: HTMLCanvasElement | HTMLImageElement): string | null
   if (!octx) return null;
   octx.imageSmoothingQuality = 'high';
   octx.drawImage(c, minX, minY, cw, ch, 0, 0, out.width, out.height);
-  return out.toDataURL('image/png');
+  return out.toDataURL('image/webp');
 }
 
 /** reads a picture file (a scan or a photo of a signature) and returns a small transparent-cropped PNG; white paper becomes transparent */

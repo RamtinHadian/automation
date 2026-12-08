@@ -118,7 +118,7 @@ export const shrinkImage = (file: File, maxSide = 1280, quality = 0.72): Promise
       }
       g.drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      resolve(c.toDataURL('image/jpeg', quality));
+      resolve(c.toDataURL('image/webp', quality));
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);

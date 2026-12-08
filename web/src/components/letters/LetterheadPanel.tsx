@@ -55,7 +55,7 @@ function readDesign(file: File): Promise<string> {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(c.toDataURL('image/jpeg', 0.85));
+        resolve(c.toDataURL('image/webp', 0.85));
       };
       img.src = src;
     };

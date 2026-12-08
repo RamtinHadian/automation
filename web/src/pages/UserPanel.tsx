@@ -1,3 +1,4 @@
+import { toWebpIfImage } from '../lib/imageWebp';
 import { CompanyFooter } from '../components/common/CompanyFooter';
 import { SepidarStatusChip } from '../components/sepidar/SepidarStatusChip';
 import { TwoFactorCard } from '../components/common/TwoFactorCard';
@@ -639,7 +640,8 @@ export default function UserPanel() {
     (t) => t.signatureStatus === 'PENDING_SIGNATURE' && (canSignOfficial || t.recipients.some((r) => r.id === currentUser.id))
   ).length;
 
-  const handleFilePicked = (rawFile: globalThis.File) => {
+  const handleFilePicked = async (raw0: globalThis.File) => {
+    const rawFile = await toWebpIfImage(raw0);
     setSelectedFile({
       file: rawFile,
       name: rawFile.name,
@@ -649,7 +651,8 @@ export default function UserPanel() {
     });
   };
 
-  const handleLetterFilePicked = (rawFile: globalThis.File) => {
+  const handleLetterFilePicked = async (raw0: globalThis.File) => {
+    const rawFile = await toWebpIfImage(raw0);
     setSelectedLetterFile({
       file: rawFile,
       name: rawFile.name,

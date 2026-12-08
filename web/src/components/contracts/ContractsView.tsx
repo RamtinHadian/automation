@@ -287,9 +287,9 @@ const SignedScans: React.FC<{ c: Contract; canRemove: boolean; onChanged: () => 
       </div>
       <p className="text-[10.5px] font-bold text-emerald-900 leading-5">قرارداد ثبت‌شده هیچ تغییری نمی‌پذیرد. نسخهٔ کاغذیِ امضاشده را عکس بگیرید یا اسکن کنید و اینجا بگذارید (چند صفحه هم می‌شود؛ عکس‌ها خودکار کوچک می‌شوند).</p>
       {scans.length > 0 && (
-        <div className="flex flex-wrap gap-2.5 pt-1">
+        <div className="flex flex-wrap gap-3 pt-1" data-contract-scan-grid>
           {scans.map((s, k) => (
-            <AttachmentThumb key={s.id} item={s} load={load} onOpen={() => setView(k)} extra={canRemove ? <button type="button" aria-label="حذف پیوست" onClick={() => void del(s.id)} className="absolute top-1 left-1 p-1 rounded-full bg-white/90 text-rose-600 cursor-pointer"><Trash2 className="w-3 h-3" /></button> : null} />
+            <AttachmentThumb key={s.id} large item={s} load={load} onOpen={() => setView(k)} extra={canRemove ? <button type="button" aria-label="حذف پیوست" onClick={() => void del(s.id)} className="absolute top-1 left-1 p-1 rounded-full bg-white/90 text-rose-600 cursor-pointer"><Trash2 className="w-3 h-3" /></button> : null} />
           ))}
         </div>
       )}

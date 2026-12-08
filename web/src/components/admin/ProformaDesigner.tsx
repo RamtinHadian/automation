@@ -1,3 +1,4 @@
+import { toWebpIfImage } from '../../lib/imageWebp';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Save, Trash2, Upload, X } from 'lucide-react';
 import { askConfirm } from '../../lib/confirmDialog';
@@ -153,7 +154,7 @@ export const ProformaDesigner: React.FC<{
     }
     const r = new FileReader();
     r.onload = (e) => e.target?.result && patch({ logoUrl: e.target.result as string });
-    r.readAsDataURL(file);
+    void toWebpIfImage(file).then((w) => r.readAsDataURL(w));
   };
 
   const save = () => {

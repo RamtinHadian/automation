@@ -1,3 +1,4 @@
+import { toWebpIfImage } from '../../lib/imageWebp';
 import { sanitizeHtml } from '../../lib/sanitizeHtml';
 import React, { useState, useRef, useEffect } from 'react';
 import { letterMetaGridStyle } from '../../lib/letterMeta';
@@ -644,7 +645,7 @@ const editing = useLetterBodyEditing(editorRef); // Persian digits while typing,
         });
       }
     };
-    reader.readAsDataURL(file);
+    void toWebpIfImage(file).then((w) => reader.readAsDataURL(w));
   };
 
   const clampInt = (v: string, min: number, max: number, fallback: number) => {

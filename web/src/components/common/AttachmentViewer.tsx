@@ -8,7 +8,9 @@ export interface AttachmentItem { id: string; name: string; mime: string }
 type Loader = (id: string) => Promise<Blob>;
 
 /** A small picture of an attached file (the file itself for a picture, an icon for a PDF); click to open the viewer. */
-export const AttachmentThumb: React.FC<{ item: AttachmentItem; load: Loader; onOpen: () => void; extra?: React.ReactNode }> = ({ item, load, onOpen, extra }) => {
+export const AttachmentThumb: React.FC<{ item: AttachmentItem; load: Loader; onOpen: () => void; extra?: React.ReactNode; large?: boolean }> = ({ item, load, onOpen, extra, large }) => {
+  const box = large ? 'w-36 h-48 sm:w-48 sm:h-64' : 'w-24 h-24';
+  const cap = large ? 'w-36 sm:w-48' : 'w-24';
   const [url, setUrl] = useState<string>('');
   useEffect(() => {
     if (!item.mime.startsWith('image/')) return;
@@ -19,12 +21,12 @@ export const AttachmentThumb: React.FC<{ item: AttachmentItem; load: Loader; onO
   }, [item.id, item.mime, load]);
   return (
     <div className="relative group" data-attachment-thumb>
-      <button type="button" onClick={onOpen} className="block w-24 h-24 rounded-xl overflow-hidden border border-[#EBDBCE] bg-[#FAF5F1] cursor-pointer hover:shadow-md" title={item.name} aria-label={`نمایش ${item.name}`}>
-        {item.mime.startsWith('image/') ? (url ? <img src={url} alt={item.name} className="w-full h-full object-cover" /> : <Loader2 className="w-5 h-5 animate-spin m-auto mt-9 text-[#8C6F66]" />) : (
-          <span className="flex flex-col items-center justify-center h-full gap-1 text-[#6E1B1B]"><FileText className="w-7 h-7" /><span className="text-[10px] font-black">PDF</span></span>
+      <button type="button" onClick={onOpen} className={`block ${box} rounded-xl overflow-hidden border border-[#EBDBCE] bg-[#FAF5F1] cursor-pointer hover:shadow-md`} title={item.name} aria-label={`نمایش ${item.name}`}>
+        {item.mime.startsWith('image/') ? (url ? <img src={url} alt={item.name} className={`w-full h-full ${large ? 'object-cover object-top' : 'object-cover'}`} /> : <Loader2 className={`w-5 h-5 animate-spin m-auto text-[#8C6F66] ${large ? 'mt-24' : 'mt-9'}`} />) : (
+          <span className="flex flex-col items-center justify-center h-full gap-1 text-[#6E1B1B]"><FileText className={large ? 'w-12 h-12' : 'w-7 h-7'} /><span className="text-[10px] font-black">PDF</span></span>
         )}
       </button>
-      <div className="text-[10px] font-bold text-[#6B514A] w-24 truncate mt-0.5" dir="auto">{item.name}</div>
+      <div className={`text-[10px] font-bold text-[#6B514A] ${cap} truncate mt-0.5`} dir="auto">{item.name}</div>
       {extra}
     </div>
   );

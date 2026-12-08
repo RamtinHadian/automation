@@ -28,7 +28,7 @@ const shrinkImage = (file: File): Promise<string> =>
       c.height = Math.max(1, Math.round(img.height * k));
       c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      resolve(c.toDataURL('image/png'));
+      resolve(c.toDataURL('image/webp'));
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
     img.src = url;

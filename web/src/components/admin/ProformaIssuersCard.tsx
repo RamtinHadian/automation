@@ -1,3 +1,4 @@
+import { toWebpIfImage } from '../../lib/imageWebp';
 import React, { useState } from 'react';
 import { Building2, Upload, UserSquare2 } from 'lucide-react';
 import { ProformaIssuer, SystemSettings } from '../../types';
@@ -18,7 +19,7 @@ const PictureField: React.FC<{ title: string; value?: string; onChange: (v: stri
     }
     const r = new FileReader();
     r.onload = () => onChange(String(r.result));
-    r.readAsDataURL(f);
+    void toWebpIfImage(f).then((w) => r.readAsDataURL(w));
   };
   return (
     <div className="rounded-xl border border-[#EBDBCE] bg-white p-3 flex items-center gap-3">

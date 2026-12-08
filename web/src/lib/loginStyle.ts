@@ -147,7 +147,7 @@ export function readLoginImage(file: File): Promise<string> {
         const ctx = c.getContext('2d');
         if (!ctx) return reject(new Error('پردازش تصویر ممکن نشد.'));
         ctx.drawImage(img, 0, 0, c.width, c.height);
-        resolve(c.toDataURL('image/jpeg', 0.82));
+        resolve(c.toDataURL('image/webp', 0.82));
       };
       img.src = String(fr.result);
     };

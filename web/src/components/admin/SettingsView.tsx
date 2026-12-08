@@ -1,3 +1,4 @@
+import { toWebpIfImage } from '../../lib/imageWebp';
 import { WorkflowAdminCard } from './WorkflowAdminCard';
 import { Workflow } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -285,7 +286,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         }));
       }
     };
-    reader.readAsDataURL(file);
+    void toWebpIfImage(file).then((w) => reader.readAsDataURL(w));
   };
 
   const handleAddExtension = () => {
@@ -319,7 +320,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         applyImage('companyStampUrl', e.target?.result as string);
       }
     };
-    reader.readAsDataURL(file);
+    void toWebpIfImage(file).then((w) => reader.readAsDataURL(w));
   };
 
   const handleNumberingChange = (updates: Partial<LetterNumberingSettings>) => {
