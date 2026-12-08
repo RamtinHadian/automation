@@ -929,6 +929,7 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   examSubmit: (id: string, answers: Record<string, unknown>) => request<{ ok: true }>('POST', `/api/exams/${encodeURIComponent(id)}/submit`, { answers }),
   examQuestions: () => request<{ questions: import('../types').ExamQuestion[] }>('GET', '/api/exams/questions'),
   examQuestionSave: (q: import('../types').ExamQuestion) => request<{ ok: true }>('PUT', `/api/exams/questions/${encodeURIComponent(q.id)}`, q),
+  recruitAiJob: (b: { title: string; department?: string; type?: string; location?: string; note?: string }) => request<{ description: string; requirements: string; benefits: string }>('POST', '/api/recruit/ai-job', b),
   examAiQuestions: (b: { topic: string; count: number; audience: string; kinds?: string; level?: string; note?: string }) => request<{ questions: Pick<import('../types').ExamQuestion, 'text' | 'type' | 'options' | 'points' | 'category' | 'sensitive'>[] }>('POST', '/api/exams/ai-questions', b),
   recruitJobs: () => request<{ jobs: import('../types').RecruitJob[] }>('GET', '/api/recruit/jobs'),
   recruitJobSave: (j: import('../types').RecruitJob) => request<import('../types').RecruitJob>('PUT', `/api/recruit/jobs/${encodeURIComponent(j.id)}`, j),

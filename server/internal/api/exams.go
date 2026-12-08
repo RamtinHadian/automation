@@ -659,6 +659,7 @@ func examGrade(w http.ResponseWriter, r *http.Request) {
 
 func registerExams(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/exams/ai-questions", auth.Require(examAiQuestions))
+	mux.HandleFunc("POST /api/recruit/ai-job", auth.Require(recruitAiJob))
 	mux.HandleFunc("GET /api/exams/pending", auth.Require(examPending))
 	mux.HandleFunc("GET /api/exams/questions", auth.Require(examQuestionList))
 	mux.HandleFunc("PUT /api/exams/questions/{id}", auth.Require(examQuestionPut))

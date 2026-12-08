@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BarChart3, Briefcase, Copy, Download, ExternalLink, FileText, Link2, Pencil, Plus, Search, Star, Trash2, UserPlus, Users } from 'lucide-react';
+import { BarChart3, Briefcase, Copy, Download, ExternalLink, FileText, Link2, Pencil, Plus, Search, Sparkles, Star, Trash2, UserPlus, Users } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
 import { askConfirm } from '../../lib/confirmDialog';
@@ -30,6 +30,8 @@ const FORM_LABEL: [string, string][] = [
   ['experienceYears', 'سال سابقه'], ['lastEmployer', 'آخرین محل کار'], ['lastTitle', 'آخرین سمت'], ['lastSalary', 'آخرین حقوق'], ['experience', 'شرح سوابق'],
   ['skills', 'مهارت‌ها'], ['languages', 'زبان‌ها'], ['software', 'نرم‌افزارها'], ['expectedSalary', 'حقوق درخواستی'], ['availability', 'زمان شروع به کار'], ['referral', 'آشنایی با ما'], ['about', 'دربارهٔ خودش'], ['linkedin', 'لینک پروفایل'],
 ];
+/** groups every run of 4+ digits by three with commas and shows Persian digits (the text around stays as typed) */
+const groupDigits = (s: string) => s.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/(\d[\d,]*)/g, (m) => { const n = m.replace(/,/g, ''); return n.length > 3 ? n.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : n; });
 const numOf = (s: string) => Number(s.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[^0-9.]/g, '')) || 0;
 const when = (iso?: string) => { try { return iso ? new Date(iso).toLocaleString('fa-IR') : ''; } catch { return ''; } };
 const newId = (p: string) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -209,6 +211,16 @@ const JobDialog: React.FC<{ job: RecruitJob; questions: ExamQuestion[]; isNew: b
   const [qs, setQs] = useState('');
   const p = (x: Partial<RecruitJob>) => setJ((c) => ({ ...c, ...x }));
   const pe = (x: Partial<RecruitJob['exam']>) => setJ((c) => ({ ...c, exam: { ...c.exam, ...x } }));
+  const [aiBusy, setAiBusy] = useState(false);
+  const aiWrite = async () => {
+    if (!j.title.trim()) { showToast('اول عنوان شغل را بنویسید.'); return; }
+    setAiBusy(true);
+    try {
+      const r = await api.recruitAiJob({ title: j.title, department: j.department, type: j.type, location: j.location, note: [j.description, j.requirements].filter(Boolean).join(' / ').slice(0, 500) });
+      p({ description: r.description || j.description, requirements: r.requirements || j.requirements, benefits: r.benefits || j.benefits });
+      showToast('پیش‌نویس نوشته شد؛ بخوانید و ویرایش کنید.');
+    } catch (e) { showToast(e instanceof Error ? e.message : 'انجام نشد.'); } finally { setAiBusy(false); }
+  };
   const poolAll = j.exam.pool.length === 0;
   const grades = j.exam.grades.length ? j.exam.grades : DEFAULT_GRADES;
   const save = async () => {
@@ -227,8 +239,9 @@ const JobDialog: React.FC<{ job: RecruitJob; questions: ExamQuestion[]; isNew: b
         <div><label className={label}>محل کار</label><input className={field} value={j.location || ''} onChange={(e) => p({ location: e.target.value })} /></div>
         <div><label className={label}>نوع همکاری</label><select className={field} value={j.type || ''} onChange={(e) => p({ type: e.target.value })}><option value="">—</option>{['تمام‌وقت', 'پاره‌وقت', 'پروژه‌ای', 'دورکاری', 'کارآموزی'].map((x) => <option key={x}>{x}</option>)}</select></div>
         <div><label className={label}>تعداد نیرو</label><input className={field} dir="ltr" inputMode="numeric" value={j.openings ? toPersianDigits(j.openings) : ''} onChange={(e) => p({ openings: numOf(e.target.value) })} /></div>
-        <div className="sm:col-span-2"><label className={label}>حقوق / مزایا (برای نمایش به متقاضی، اختیاری)</label><input className={field} value={j.salaryNote || ''} onChange={(e) => p({ salaryNote: e.target.value })} placeholder="مثلاً طبق قرارداد · پورسانت فروش" /></div>
+        <div className="sm:col-span-2"><label className={label}>حقوق / مزایا (برای نمایش به متقاضی، اختیاری)</label><input className={field} value={toPersianDigits(j.salaryNote || '')} inputMode="text" onChange={(e) => p({ salaryNote: groupDigits(e.target.value) })} placeholder="مثلاً طبق قرارداد · پورسانت فروش" /></div>
       </div>
+      <button type="button" disabled={aiBusy} onClick={() => void aiWrite()} data-recruit-ai className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-800 text-xs font-black cursor-pointer disabled:opacity-50"><Sparkles className="w-4 h-4" />{aiBusy ? 'در حال نوشتن…' : 'نوشتن شرح، شرایط و مزایا با هوش مصنوعی'}</button>
       <div><label className={label}>شرح شغل</label><textarea className={field + ' min-h-[80px]'} value={j.description || ''} onChange={(e) => p({ description: e.target.value })} /></div>
       <div><label className={label}>شرایط و مهارت‌های لازم</label><textarea className={field + ' min-h-[80px]'} value={j.requirements || ''} onChange={(e) => p({ requirements: e.target.value })} /></div>
       <div><label className={label}>مزایا (اختیاری)</label><textarea className={field + ' min-h-[60px]'} value={j.benefits || ''} onChange={(e) => p({ benefits: e.target.value })} /></div>
