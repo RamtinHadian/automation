@@ -79,6 +79,7 @@ import type { VoipCall, WhProduct } from '../../lib/api';
 import { PersonPicker, staffItems, customerItems } from '../common/PersonPicker';
 import { PhraseChips } from '../common/PhraseChips';
 import { PhoneBook } from './PhoneBook';
+import { CustomerPhoneStrip } from './CustomerPhoneStrip';
 import { MoreSentinel } from '../common/MoreSentinel';
 import { CrmReports } from './CrmReports';
 import { ClubView } from './ClubView';
@@ -1417,6 +1418,9 @@ export const CrmView: React.FC = () => {
           canDelete={!editingDeal.isNew && canDelete(editingDeal.deal.ownerId)}
           onClose={() => setEditingDeal(null)}
           onCreateCustomer={startCustomerFor}
+          canCall={canCall}
+          onCall={call}
+          onCallHidden={canSub(currentUser, 'crm.agentCall') ? callHidden : undefined}
           proformaOn={proformaOn}
           onProforma={(d) => {
             saveDeal(d);
@@ -1716,7 +1720,11 @@ export const DealForm: React.FC<{
   proformaOn?: boolean;
   onDelete: () => void;
   onCreateCustomer: (cb: (c: Customer) => void) => void;
-}> = ({ initial, isNew, customers, staff, canDelete, onClose, onSave, onSaveMore, onProforma, proformaOn = true, onDelete, onCreateCustomer }) => {
+  /** quick call from the numbers shown under the customer */
+  canCall?: boolean;
+  onCall?: (number: string, name: string) => void;
+  onCallHidden?: (c: Customer) => void;
+}> = ({ initial, isNew, customers, staff, canDelete, onClose, onSave, onSaveMore, onProforma, proformaOn = true, onDelete, onCreateCustomer, canCall = false, onCall, onCallHidden }) => {
   const [d, setD] = useState<Deal>(initial);
   // Enter in a title opens the line of the next opportunity (title, product code, amount); every line becomes an opportunity of the same customer
   const [more, setMore] = useState<{ id: string; title: string; code: string; amountText: string; amount: number; qtyText: string; qty: number }[]>([]);
@@ -2051,6 +2059,7 @@ export const DealForm: React.FC<{
             <label className={label}>مبلغ کل ({unitName()})</label>
             <div className={`${field} bg-violet-50 border-violet-200 font-black text-violet-900`} data-deal-total>{toman((d.amount || 0) + more.reduce((t, r) => t + (r.amount || 0), 0))}</div>
           </div>
+          {d.customerId && <div className="sm:col-span-2 -mt-2"><CustomerPhoneStrip customer={customers.find((x) => x.id === d.customerId)} canCall={canCall} onCall={(n, nm) => onCall?.(n, nm)} onCallHidden={onCallHidden} /></div>}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
