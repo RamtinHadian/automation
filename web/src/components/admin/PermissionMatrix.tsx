@@ -306,8 +306,14 @@ const WhDialog: React.FC<{ u: User; tab0?: 'wh' | 'prod' | 'groups'; onSave: (wa
   );
 };
 
-export const PermissionMatrix: React.FC<{ users: User[]; departments: Department[]; onUpdateUser: (id: string, updates: Partial<User>) => void }> = ({ users, departments, onUpdateUser }) => {
+export const PermissionMatrix: React.FC<{ users: User[]; departments: Department[]; onUpdateUser: (id: string, updates: Partial<User>) => void }> = ({ users: savedUsers, departments, onUpdateUser: commitUser }) => {
   const { showToast } = useAppContext();
+  // every tick goes to a DRAFT: nothing is saved or changes for anybody until «ذخیره» is pressed
+  const [pending, setPending] = useState<Record<string, Partial<User>>>({});
+  const users = useMemo(() => savedUsers.map((u) => (pending[u.id] ? { ...u, ...pending[u.id] } : u)), [savedUsers, pending]);
+  const onUpdateUser = (id: string, updates: Partial<User>) => setPending((p) => ({ ...p, [id]: { ...(p[id] || {}), ...updates } }));
+  const pendingIds = Object.keys(pending);
+  const saveAll = () => { pendingIds.forEach((id) => commitUser(id, pending[id])); setPending({}); showToast('مجوزها ذخیره و اعمال شد.'); };
   const sepidarOn = useSepidarConnected();
   const [whDlg, setWhDlg] = useState<{ u: User; tab: 'wh' | 'prod' | 'groups' } | null>(null);
   const [teamDlg, setTeamDlg] = useState<User | null>(null);
@@ -401,6 +407,12 @@ export const PermissionMatrix: React.FC<{ users: User[]; departments: Department
 
   return (
     <div className="space-y-4" data-permission-matrix>
+      {pendingIds.length > 0 && (
+        <div className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[36rem] z-[300] flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 shadow-md" data-permission-draft-bar>
+          <span className="text-[12px] font-black text-amber-900">تغییر مجوز {toPersianDigits(pendingIds.length)} نفر هنوز ذخیره نشده و اعمال نمی‌شود.</span>
+          <span className="flex gap-2"><button type="button" onClick={() => setPending({})} className="px-4 py-2 rounded-xl border border-amber-300 bg-white text-xs font-black text-amber-900 cursor-pointer">انصراف</button><button type="button" onClick={saveAll} className="px-5 py-2 rounded-xl bg-[#6E1B1B] text-white text-xs font-black cursor-pointer" data-permission-save>ذخیره</button></span>
+        </div>
+      )}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-[#B8A39C] absolute right-3.5 top-3" />
