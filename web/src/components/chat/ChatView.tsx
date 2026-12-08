@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, CheckCheck, MessageCircle, Search, Send } from 'lucide-react';
-import { api, ChatConversation, ChatMessage } from '../../lib/api';
+import { ArrowRight, Check, CheckCheck, MessageCircle, Search, Send, Settings2, Users } from 'lucide-react';
+import { api, ChatConversation, ChatGroup, ChatMessage } from '../../lib/api';
+import { ChatGroupsDialog } from './ChatGroupsDialog';
 import { useAppContext } from '../../context/AppContext';
 import { toPersianDigits } from '../../lib/jalali';
 import { isoToJalaliParts, JALALI_MONTHS } from '../../lib/taskDates';
@@ -30,6 +31,9 @@ export const Ticks: React.FC<{ read: boolean }> = ({ read }) =>
 export const ChatView: React.FC<{ initialPeer?: string; onPeerChange?: (id: string) => void }> = ({ initialPeer = '', onPeerChange }) => {
   const { staffList, currentUser, notifications, markNotificationsRead } = useAppContext();
   const [convs, setConvs] = useState<ChatConversation[]>([]);
+  const [groups, setGroups] = useState<ChatGroup[]>([]);
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const isManager = currentUser.role === 'SUPER_ADMIN' || currentUser.canSignOfficialLetters === true;
   const [peer, setPeer] = useState(initialPeer);
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
@@ -86,13 +90,19 @@ export const ChatView: React.FC<{ initialPeer?: string; onPeerChange?: (id: stri
 
   const loadConvs = useCallback(() => {
     api.chatConversations().then((r) => setConvs(r.conversations)).catch(() => {});
+    api.chatGroups().then((r) => setGroups(r.groups)).catch(() => {});
   }, []);
   const loadMsgs = useCallback(
     (id: string) => {
+      if (id.startsWith('g:')) {
+        api.chatGroupMessages(id.slice(2)).then((r) => setMsgs(r.messages.map((m) => ({ id: m.id, from: m.from, to: id, text: m.text, at: m.at, read: m.seen > 0 })))).catch(() => {});
+        return;
+      }
       api.chatMessages(id).then((r) => setMsgs(r.messages)).catch(() => {});
     },
     []
   );
+  const markRead = useCallback((id: string) => (id.startsWith('g:') ? api.chatGroupRead(id.slice(2)) : api.chatRead(id)), []);
   useEffect(() => {
     loadConvs();
     const t = window.setInterval(loadConvs, 5000);
@@ -107,7 +117,7 @@ export const ChatView: React.FC<{ initialPeer?: string; onPeerChange?: (id: stri
     lastCount.current = 0;
     if (!peer) return;
     const read = () => {
-      api.chatRead(peer).then(() => loadConvs()).catch(() => {});
+      markRead(peer).then(() => loadConvs()).catch(() => {});
       const ids = notifications.filter((n) => !n.read && n.kind === 'chat' && n.ref?.id === peer).map((n) => n.id);
       if (ids.length) markNotificationsRead(ids);
     };
@@ -115,7 +125,7 @@ export const ChatView: React.FC<{ initialPeer?: string; onPeerChange?: (id: stri
     read();
     const t = window.setInterval(() => {
       loadMsgs(peer);
-      if (document.visibilityState === 'visible') api.chatRead(peer).catch(() => {});
+      if (document.visibilityState === 'visible') markRead(peer).catch(() => {});
     }, 2500);
     return () => {
       window.clearInterval(t);
@@ -129,9 +139,9 @@ export const ChatView: React.FC<{ initialPeer?: string; onPeerChange?: (id: stri
     const ids = notifications.filter((n) => !n.read && n.kind === 'chat' && n.ref?.id === peer).map((n) => n.id);
     if (ids.length) {
       markNotificationsRead(ids);
-      api.chatRead(peer).catch(() => {});
+      markRead(peer).catch(() => {});
     }
-  }, [notifications, peer, markNotificationsRead]);
+  }, [notifications, peer, markNotificationsRead, markRead]);
   useEffect(() => {
     if (msgs.length !== lastCount.current) {
       lastCount.current = msgs.length;
@@ -147,7 +157,9 @@ export const ChatView: React.FC<{ initialPeer?: string; onPeerChange?: (id: stri
     setMsgs((m) => [...m, temp]);
     setText('');
     try {
-      const saved = await api.chatSend(peer, t);
+      const saved: ChatMessage = peer.startsWith('g:')
+        ? await api.chatGroupSend(peer.slice(2), t).then((g) => ({ id: g.id, from: g.from, to: peer, text: g.text, at: g.at, read: false }))
+        : await api.chatSend(peer, t);
       setMsgs((m) => m.map((x) => (x.id === temp.id ? saved : x)));
       loadConvs();
     } catch {
@@ -167,6 +179,12 @@ export const ChatView: React.FC<{ initialPeer?: string; onPeerChange?: (id: stri
   }, [convs, people, search, nameOf]);
 
   const peerUser = staffList.find((u) => u.id === peer);
+  const peerGroup = peer.startsWith('g:') ? groups.find((g) => g.id === peer.slice(2)) : undefined;
+  const isGroupPeer = peer.startsWith('g:');
+  const shownGroups = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return groups.filter((g) => !q || g.name.toLowerCase().includes(q));
+  }, [groups, search]);
 
   return (
     <div ref={box} style={height ? { height } : { height: 520 }} className="grid grid-cols-1 grid-rows-[minmax(0,1fr)] md:grid-cols-12 bg-white overflow-hidden">
@@ -179,7 +197,29 @@ export const ChatView: React.FC<{ initialPeer?: string; onPeerChange?: (id: stri
           </div>
         </div>
         <div className="flex-1 overflow-y-auto">
-          {list.length === 0 && <div className="p-6 text-center text-xs font-bold text-[#8C6F66]">همکاری پیدا نشد.</div>}
+          {isManager && (
+            <button type="button" onClick={() => setGroupsOpen(true)} data-chat-groups-open className="w-full flex items-center gap-2 px-3.5 py-2.5 text-right text-[11px] font-black text-[#6E1B1B] bg-[#FBEFEA]/60 border-b border-[#EBDBCE]/40 cursor-pointer hover:bg-[#FBEFEA]"><Settings2 className="w-3.5 h-3.5" />ساخت و مدیریت گروه‌ها</button>
+          )}
+          {shownGroups.map((g) => {
+            const gid = 'g:' + g.id;
+            const nm = g.lastFrom === currentUser.id ? 'شما' : g.lastFrom ? nameOf(g.lastFrom) : '';
+            return (
+              <button key={gid} type="button" data-chat-group={g.id} onClick={() => setPeer(gid)} className={`w-full flex items-center gap-3 px-3.5 py-3 text-right cursor-pointer border-b border-[#EBDBCE]/40 transition-colors ${gid === peer ? 'bg-[#FBEFEA]' : 'hover:bg-[#FAF5F1]'}`}>
+                <span className="w-9 h-9 shrink-0 rounded-xl bg-[#F6D9CD] text-[#6E1B1B] flex items-center justify-center"><Users className="w-4.5 h-4.5" /></span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-black text-[12px] text-[#3A241F] truncate">{g.name}</span>
+                    {g.lastText && <span className="text-[10px] text-[#8C6F66] shrink-0">{timeOf(g.lastAt)}</span>}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 mt-0.5">
+                    <span className="text-[11px] text-[#8C6F66] truncate">{g.lastText ? `${nm}: ${toPersianDigits(g.lastText)}` : `${toPersianDigits(g.memberIds.length)} عضو`}</span>
+                    {g.unread > 0 && <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">{toPersianDigits(g.unread > 99 ? '99+' : g.unread)}</span>}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+          {list.length === 0 && shownGroups.length === 0 && <div className="p-6 text-center text-xs font-bold text-[#8C6F66]">همکاری پیدا نشد.</div>}
           {list.map((id) => {
             const c = convOf(id);
             const active = id === peer;
@@ -223,8 +263,8 @@ export const ChatView: React.FC<{ initialPeer?: string; onPeerChange?: (id: stri
             <div className="flex items-center gap-3 px-4 py-3 bg-white border-b border-[#EBDBCE]/60 shrink-0">
               <button type="button" onClick={() => setPeer('')} className="md:hidden w-9 h-9 rounded-xl bg-[#FAF5F1] flex items-center justify-center cursor-pointer" aria-label="بازگشت"><ArrowRight className="w-4 h-4" /></button>
               <div className="min-w-0">
-                <div className="font-black text-sm text-[#3A241F] truncate">{nameOf(peer)}</div>
-                <div className="text-[11px] text-[#8C6F66] truncate">{peerUser?.departmentName}</div>
+                <div className="font-black text-sm text-[#3A241F] truncate">{isGroupPeer ? peerGroup?.name || 'گروه' : nameOf(peer)}</div>
+                <div className="text-[11px] text-[#8C6F66] truncate">{isGroupPeer ? (peerGroup ? `${toPersianDigits(peerGroup.memberIds.length)} عضو: ${peerGroup.memberIds.map(nameOf).join('، ')}` : '') : peerUser?.departmentName}</div>
               </div>
             </div>
             <div className="flex-1 overflow-y-auto px-3 sm:px-5 py-4 space-y-1.5">
@@ -237,6 +277,7 @@ export const ChatView: React.FC<{ initialPeer?: string; onPeerChange?: (id: stri
                     {newDay && <div className="text-center py-2"><span className="px-3 py-1 rounded-full bg-white border border-[#EBDBCE] text-[10px] font-bold text-[#8C6F66]">{dayLabel(m.at)}</span></div>}
                     <div className={`flex ${mine ? 'justify-start' : 'justify-end'}`}>
                       <div className={`max-w-[82%] rounded-2xl px-3.5 py-2 shadow-sm ${mine ? 'bg-[#E3F5E9] text-[#1b3a28] rounded-br-md' : 'bg-white border border-[#EBDBCE] text-[#3A241F] rounded-bl-md'}`}>
+                        {isGroupPeer && !mine && <div className="text-[11px] font-black text-[#6E1B1B] mb-0.5">{nameOf(m.from)}</div>}
                         <div className="text-[13px] leading-6 whitespace-pre-wrap break-words">{toPersianDigits(m.text)}</div>
                         <div className="flex items-center justify-end gap-1 mt-0.5 text-[10px] text-[#8C6F66]">
                           <span>{timeOf(m.at)}</span>
@@ -275,6 +316,7 @@ export const ChatView: React.FC<{ initialPeer?: string; onPeerChange?: (id: stri
           </>
         )}
       </section>
+      {groupsOpen && <ChatGroupsDialog onClose={() => setGroupsOpen(false)} onChanged={loadConvs} />}
     </div>
   );
 };

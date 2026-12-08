@@ -228,6 +228,18 @@ export interface ChatMessage {
   read: boolean;
 }
 
+export interface ChatGroup {
+  id: string;
+  name: string;
+  memberIds: string[];
+  lastText: string;
+  lastAt: string;
+  lastFrom: string;
+  unread: number;
+  canManage: boolean;
+  createdAt: string;
+}
+
 export interface ChatConversation {
   userId: string;
   lastText: string;
@@ -727,6 +739,13 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   chatMessages: (withId: string) => request<{ messages: ChatMessage[] }>('GET', '/api/chat/messages?with=' + encodeURIComponent(withId)),
   chatSend: (to: string, text: string) => request<ChatMessage>('POST', '/api/chat/messages', { to, text }),
   chatRead: (withId: string) => request<{ ok: true }>('POST', '/api/chat/read', { with: withId }),
+  chatGroups: () => request<{ groups: ChatGroup[] }>('GET', '/api/chat/groups'),
+  chatGroupsManage: () => request<{ groups: ChatGroup[] }>('GET', '/api/chat/groups-manage'),
+  chatGroupSave: (id: string, name: string, memberIds: string[]) => request<{ ok: true }>('PUT', '/api/chat/groups/' + encodeURIComponent(id), { name, memberIds }),
+  chatGroupDelete: (id: string) => request<{ ok: true }>('DELETE', '/api/chat/groups/' + encodeURIComponent(id)),
+  chatGroupMessages: (id: string) => request<{ messages: { id: string; from: string; text: string; at: string; seen: number }[] }>('GET', '/api/chat/groups/' + encodeURIComponent(id) + '/messages'),
+  chatGroupSend: (id: string, text: string) => request<{ id: string; from: string; text: string; at: string; seen: number }>('POST', '/api/chat/groups/' + encodeURIComponent(id) + '/messages', { text }),
+  chatGroupRead: (id: string) => request<{ ok: true }>('POST', '/api/chat/groups/' + encodeURIComponent(id) + '/read', {}),
   version: async () => (await (await fetch('/api/version', { cache: 'no-store' })).json()) as { version: string; date?: string },
   licenseStatus: async () => (await (await fetch('/api/license/status')).json()) as LicenseStatus,
   licenseActivate: async (code: string) => {

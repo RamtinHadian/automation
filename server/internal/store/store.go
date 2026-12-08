@@ -478,6 +478,29 @@ var schema = []string{
 	  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 	  PRIMARY KEY (exam_id, user_id)
 	)`,
+	// chat groups: visible only to their members (member_ids)
+	`CREATE TABLE IF NOT EXISTS chat_groups (
+	  id TEXT PRIMARY KEY,
+	  name TEXT NOT NULL,
+	  member_ids TEXT[] NOT NULL DEFAULT '{}',
+	  created_by TEXT NOT NULL DEFAULT '',
+	  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+	)`,
+	`CREATE INDEX IF NOT EXISTS chat_groups_members_idx ON chat_groups USING GIN (member_ids)`,
+	`CREATE TABLE IF NOT EXISTS chat_group_messages (
+	  id TEXT PRIMARY KEY,
+	  group_id TEXT NOT NULL,
+	  sender_id TEXT NOT NULL,
+	  text TEXT NOT NULL,
+	  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+	)`,
+	`CREATE INDEX IF NOT EXISTS chat_group_msgs_idx ON chat_group_messages (group_id, created_at)`,
+	`CREATE TABLE IF NOT EXISTS chat_group_reads (
+	  group_id TEXT NOT NULL,
+	  user_id TEXT NOT NULL,
+	  last_read_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+	  PRIMARY KEY (group_id, user_id)
+	)`,
 	// ready-made samples («نمونه قرارداد»): written by hand or by the AI from a demo brief, used later as the start of a new contract
 	`CREATE TABLE IF NOT EXISTS contract_templates (
 	  id TEXT PRIMARY KEY,
