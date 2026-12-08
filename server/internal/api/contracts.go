@@ -200,6 +200,11 @@ func contractsPut(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data["signers"] = cleanSigners
+	if pv := jsonx.Sub(body, "payment"); len(pv) > 0 {
+		data["payment"] = cleanPayment(pv)
+	} else {
+		delete(data, "payment")
+	}
 	data["id"] = id
 	data["authorId"] = author
 	if existed {
@@ -336,6 +341,7 @@ func contractsRegister(w http.ResponseWriter, r *http.Request) {
 	if len(out) > 0 {
 		notify.Notify(ctx, out, notify.Note{Kind: "file", Label: "قرارداد", Title: "قرارداد «" + clean(jsonx.Str(data, "title"), 80) + "» در دبیرخانه ثبت شد: " + jsonx.Str(data, "number"), Ref: jsonx.M{"type": "contract", "id": id}}, me.ID())
 	}
+	contractPaymentsRegistered(ctx, id, data, me)
 	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true, "number": data["number"]})
 }
 
@@ -382,6 +388,7 @@ func registerContracts(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/contracts/{id}/circulate", auth.Require(contractsCirculate))
 	mux.HandleFunc("POST /api/contracts/{id}/step", auth.Require(contractsStep))
 	mux.HandleFunc("POST /api/contracts/{id}/reassign", auth.Require(contractsReassign))
+	mux.HandleFunc("POST /api/contracts/{id}/payments", auth.Require(contractsPayments))
 	mux.HandleFunc("POST /api/contracts/{id}/comment", auth.Require(contractsComment))
 	mux.HandleFunc("POST /api/contracts/{id}/scans", auth.Require(contractScanAdd))
 	mux.HandleFunc("GET /api/contracts/{id}/scans/{sid}", auth.Require(contractScanGet))

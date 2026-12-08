@@ -115,6 +115,7 @@ func contractsStatus(w http.ResponseWriter, r *http.Request) {
 			data["statusAt"] = nowISO()
 			data["statusNote"] = jsonx.Str(req, "reason")
 			addContractHistory(data, me, "status:TERMINATED", jsonx.Str(req, "reason"))
+			contractPaymentsDrop(ctx, id, "") // what still waits to be paid is not reminded any more
 		} else {
 			data["terminationRequest"] = req
 			addContractHistory(data, me, "terminate:approved1", note)

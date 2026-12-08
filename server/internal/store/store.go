@@ -416,6 +416,8 @@ var schema = []string{
 	`CREATE INDEX IF NOT EXISTS deadline_files_idx ON deadline_files (deadline_id)`,
 	`CREATE INDEX IF NOT EXISTS reminders_user_idx ON reminders (user_id, status, due_at)`,
 	`CREATE INDEX IF NOT EXISTS reminders_due_idx ON reminders (status, due_at)`,
+	`ALTER TABLE reminders ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE reminders ADD COLUMN IF NOT EXISTS ref TEXT NOT NULL DEFAULT ''`,
 	// meeting minutes («صورتجلسه»): one document per sheet; the colleagues named in it are kept apart so the list can be filtered
 	`CREATE TABLE IF NOT EXISTS minutes (
 	  id TEXT PRIMARY KEY,

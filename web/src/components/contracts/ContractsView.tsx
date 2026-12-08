@@ -19,6 +19,7 @@ import { MoneyInput, digitsOf, groupedFa } from '../common/MoneyInput';
 import { SubTabs } from '../common/SubTabs';
 import { AttachmentThumb, AttachmentViewer } from '../common/AttachmentViewer';
 import { JalaliDateField } from '../tasks/TasksView';
+import { ContractPayments } from './ContractPayments';
 
 /** Numbers typed inside a line of text (an amount in the payment terms …) get a separator every three digits, in Persian digits: 1000000 → ۱٬۰۰۰٬۰۰۰. Short numbers (years, days, percentages) stay as they are. */
 const groupNumbersInText = (t: string) =>
@@ -52,7 +53,7 @@ const STATUS: Record<ContractStatus, { label: string; cls: string }> = {
   COMPLETED: { label: 'خاتمه‌یافته', cls: 'bg-violet-50 text-violet-800 border-violet-200' },
   TERMINATED: { label: 'فسخ‌شده', cls: 'bg-rose-50 text-rose-800 border-rose-200' },
 };
-const HISTORY_TEXT: Record<string, string> = { created: 'ساخته شد', circulated: 'به گردش داده شد', approved: 'تأیید کرد', returned: 'برگرداند', submitted: 'برای دبیرخانه فرستاده شد', registered: 'در دبیرخانه ثبت شد', 'status:ACTIVE': 'جاری شد (امضا شده)', 'status:COMPLETED': 'خاتمه یافت', 'status:TERMINATED': 'فسخ شد', 'terminate:requested': 'درخواست فسخ داد', 'terminate:approved1': 'فسخ را تأیید کرد (تأیید اول)', 'terminate:cancelled': 'درخواست فسخ را لغو کرد', 'flow:blocked': 'گردش متوقف شد (فرد مرحله دیگر نیست)', 'flow:resumed': 'گردش ادامه یافت', 'flow:reassigned': 'جایگزین مرحله تعیین شد' };
+const HISTORY_TEXT: Record<string, string> = { created: 'ساخته شد', circulated: 'به گردش داده شد', approved: 'تأیید کرد', returned: 'برگرداند', submitted: 'برای دبیرخانه فرستاده شد', registered: 'در دبیرخانه ثبت شد', 'status:ACTIVE': 'جاری شد (امضا شده)', 'status:COMPLETED': 'خاتمه یافت', 'status:TERMINATED': 'فسخ شد', 'terminate:requested': 'درخواست فسخ داد', 'terminate:approved1': 'فسخ را تأیید کرد (تأیید اول)', 'terminate:cancelled': 'درخواست فسخ را لغو کرد', 'flow:blocked': 'گردش متوقف شد (فرد مرحله دیگر نیست)', 'flow:resumed': 'گردش ادامه یافت', 'flow:reassigned': 'جایگزین مرحله تعیین شد', 'payment:added': 'پرداخت تازه ثبت کرد', 'payment:paid': 'پرداخت را «پرداخت‌شده» زد', 'payment:unpaid': 'پرداخت را برگرداند', 'payment:removed': 'پرداختی را حذف کرد' };
 
 const isRegistered = (s: ContractStatus) => s !== 'DRAFT' && s !== 'SUBMITTED' && s !== 'REVIEW';
 const daysLeft = (c: Contract): number | null => {
@@ -535,6 +536,7 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
 
 
       {isRegistered(c.status) && <SignedScans c={c} canRemove={rights.secretariat || currentUser.role === 'SUPER_ADMIN'} onChanged={onChanged} />}
+      <ContractPayments c={c} set={set} editable={editable} canManage={mine || rights.secretariat || c.ownerId === currentUser.id} onChanged={onChanged} />
       <SignersEditor c={c} set={set} disabled={!editable} />
       {tableOpen && <TableDialog onInsert={insertAtCaret} onClose={() => setTableOpen(false)} />}
 

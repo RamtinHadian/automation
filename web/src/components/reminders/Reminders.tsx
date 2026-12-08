@@ -122,7 +122,7 @@ export const ReminderPopup: React.FC = () => {
               <BellRing className="w-10 h-10 animate-[remShake_1.4s_ease-in-out_infinite]" />
             </span>
           </div>
-          <div className="mt-4 text-[11px] font-black tracking-wide opacity-90">یادآور</div>
+          <div className="mt-4 text-[11px] font-black tracking-wide opacity-90">{r.kind === 'payment' ? 'یادآور پرداخت مالی' : 'یادآور'}</div>
           <h2 className="mt-1 text-xl font-black leading-8 break-words">{r.title}</h2>
         </div>
         <div className="relative z-10 -mt-6 mx-5 rounded-2xl bg-white shadow-md border border-[#EBDBCE] px-4 py-3 text-xs font-bold text-[#3A241F] flex items-center justify-center gap-2">
@@ -477,6 +477,7 @@ export const RemindersView: React.FC = () => {
       <div className="min-w-0 flex-1">
         <div className="text-xs font-black text-[#3A241F] truncate">{r.title}</div>
         <div className="text-[10px] font-bold text-[#8C6F66] flex items-center gap-1.5 flex-wrap">
+          {r.kind === 'payment' && <span className="px-1.5 py-px rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-black" data-reminder-payment>پرداخت مالی</span>}
           <span>{formatTaskDate(r.date)} · {toPersianDigits(r.time)}</span>
           {r.repeat !== 'none' && <span className="flex items-center gap-0.5 text-[#7C3AED]"><Repeat className="w-3 h-3" />{REPEAT_LABEL[r.repeat]}</span>}
           {r.status === 'fired' && <span className="text-[#BE123C]">زمانش رسیده</span>}

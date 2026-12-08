@@ -37,7 +37,7 @@ func remView(id, title, note string, due time.Time, repeat, status string, fired
 // GET /api/reminders: the person's own, waiting and fired first
 func remList(w http.ResponseWriter, r *http.Request) {
 	me := auth.Current(r)
-	rows, err := store.Pool.Query(r.Context(), `SELECT id, title, note, due_at, repeat, status, fired_at FROM reminders
+	rows, err := store.Pool.Query(r.Context(), `SELECT id, title, note, due_at, repeat, status, fired_at, kind, ref FROM reminders
 		WHERE user_id = $1 AND (status <> 'done' OR done_at > now() - interval '14 days') ORDER BY (status = 'done'), due_at LIMIT 300`, me.ID())
 	if err != nil {
 		internalError(w)
@@ -46,11 +46,16 @@ func remList(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	out := []jsonx.M{}
 	for rows.Next() {
-		var id, title, note, repeat, status string
+		var id, title, note, repeat, status, kind, ref string
 		var due time.Time
 		var fired *time.Time
-		if rows.Scan(&id, &title, &note, &due, &repeat, &status, &fired) == nil {
-			out = append(out, remView(id, title, note, due, repeat, status, fired))
+		if rows.Scan(&id, &title, &note, &due, &repeat, &status, &fired, &kind, &ref) == nil {
+			v := remView(id, title, note, due, repeat, status, fired)
+			if kind != "" {
+				v["kind"] = kind
+				v["ref"] = ref
+			}
+			out = append(out, v)
 		}
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"reminders": out, "now": time.Now().Format(time.RFC3339)})

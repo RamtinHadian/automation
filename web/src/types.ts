@@ -1408,6 +1408,8 @@ export interface ContractFlow { steps: { title: string; personId: string; person
 export interface ContractTemplate { id: string; title: string; kind: string; body: string; byAi?: boolean; authorId?: string; authorName?: string; createdAt?: string }
 export interface ContractsConfig { pattern?: string; prefix?: string; start?: number; flow?: { title: string; personId: string }[] }
 export type ContractStatus = 'DRAFT' | 'REVIEW' | 'SUBMITTED' | 'REGISTERED' | 'ACTIVE' | 'COMPLETED' | 'TERMINATED';
+/** the payment schedule of a contract: each payment becomes a reminder of kind «payment» when the contract is registered */
+export interface ContractPayment { mode: '' | 'CASH' | 'INSTALLMENT'; note?: string; items: { id: string; title: string; amount: number; date: string; paid?: boolean; paidAt?: string }[] }
 export interface Contract {
   id: string;
   /** a termination (فسخ) that waits for its two different confirmations */
@@ -1445,6 +1447,7 @@ export interface Contract {
   flow?: ContractFlow;
   /** what the last circulation decided (when it was returned) */
   flowLast?: ContractFlow;
+  payment?: ContractPayment;
   /** comments are kept for good: they are never changed or removed */
   comments?: { id: string; at: string; by: string; byId: string; text: string; quote?: string }[];
 }
