@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"math"
 	"math/rand"
 	"net/http"
@@ -27,6 +28,15 @@ func examManager(me auth.User) bool {
 var examTypes = map[string]bool{"SINGLE": true, "MULTI": true, "TEXT": true, "SCALE": true}
 
 func examNum(v any) float64 { return jsonx.Num(v) }
+
+// examIsNum: a number as the JSON reader hands it over (json.Number, float64 or an integer)
+func examIsNum(v any) bool {
+	switch v.(type) {
+	case json.Number, float64, int, int64:
+		return true
+	}
+	return false
+}
 
 // ---------- the question bank ----------
 
@@ -411,8 +421,8 @@ func examScore(att jsonx.M, exam jsonx.M) {
 			max += pts
 			got := map[int]bool{}
 			switch v := answers[id].(type) {
-			case float64:
-				got[int(v)] = true
+			case json.Number, float64, int, int64:
+				got[int(examNum(v))] = true
 			case []any:
 				for _, x := range v {
 					got[int(examNum(x))] = true
@@ -495,7 +505,7 @@ func examSubmit(w http.ResponseWriter, r *http.Request) {
 		bad := func() { httpx.Error(w, http.StatusBadRequest, "به همهٔ سؤال‌های اجباری پاسخ بدهید (سؤال‌های «اختیاری» را می‌شود خالی گذاشت).") }
 		switch typ {
 		case "SINGLE":
-			f, isNum := v.(float64)
+			f, isNum := examNum(v), examIsNum(v)
 			if !isNum || int(f) < 0 || int(f) >= nopts {
 				if opt {
 					continue
@@ -521,7 +531,7 @@ func examSubmit(w http.ResponseWriter, r *http.Request) {
 			}
 			clean1[qid] = sel
 		case "SCALE":
-			f, isNum := v.(float64)
+			f, isNum := examNum(v), examIsNum(v)
 			if !isNum || f < 1 || f > 5 {
 				if opt {
 					continue

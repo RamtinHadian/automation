@@ -6,7 +6,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { DayNightToggle } from '../components/common/DayNightToggle';
 import { askConfirm } from '../lib/confirmDialog';
 import { matchesAll } from '../lib/searchAll';
-import { adminMenuHidden, canSub } from '../lib/permissions';
+import { adminMenuHidden, canSub, isTopManager } from '../lib/permissions';
 import { ManagementReports } from '../components/admin/ManagementReports';
 import { VersionBadge } from '../components/common/VersionBadge';
 import { HoormandWord } from '../components/common/HoormandWord';
@@ -21,6 +21,7 @@ import { OrdersView } from '../components/orders/OrdersView';
 import { WorkflowView } from '../components/workflow/WorkflowView';
 import { Workflow } from 'lucide-react';
 import { ExamsView } from '../components/exams/ExamsView';
+import { RecruitView } from '../components/recruit/RecruitView';
 import { InternalLettersView } from '../components/letters/InternalLettersView';
 import { SideMenu, TopMenu } from '../components/common/SideMenu';
 import { MENU_TONES, MENU_TONE_KEY, MENU_SOUND_KEY, loadMenuTone, menuToneVars } from '../lib/menuTone';
@@ -50,6 +51,7 @@ import { SubTabs } from '../components/common/SubTabs';
 import {
   Users,
   ClipboardList,
+  UserPlus,
   Archive,
   Hash,
   ArchiveRestore,
@@ -161,7 +163,7 @@ export default function UserPanel() {
   // Top Main Menu: 'files' (ارسال فایل) vs 'letters' (نامه)
   /** the menu names the administrator chose in the console (settings ← نام منوها); the built-in name when none */
   const mn = (id: string, def: string) => settings.menuLabels?.[id]?.trim() || def;
-  const [filesSection, setFilesSection] = useState<'files' | 'chat' | 'leave' | 'board' | 'reminders' | 'minutes' | 'contracts' | 'orders' | 'workflow' | 'exams'>('files');
+  const [filesSection, setFilesSection] = useState<'files' | 'chat' | 'leave' | 'board' | 'reminders' | 'minutes' | 'contracts' | 'orders' | 'workflow' | 'exams' | 'recruit'>('files');
   const [workflowWaiting, setWorkflowWaiting] = useState(0);
   const [ordersUnread, setOrdersUnread] = useState(0);
   // the vertical menu layout is off until a person switches it on (kept in this browser)
@@ -1334,9 +1336,11 @@ export default function UserPanel() {
               className="mx-4 sm:mx-6 mb-2" /* no wrapper around it: a sticky bar cannot leave its parent, so it could not stay at the top while the page scrolls */
               value={filesSection}
               onChange={(k) => setFilesSection(k as typeof filesSection)}
-              tabs={([['files', 'ارسال و دریافت فایل‌ها', Send], ['chat', 'گفتگو', MessageCircle], ['leave', 'مرخصی و مساعده', CalendarCheck2], ['board', 'تابلو اعلانات', Megaphone], ['reminders', 'یادآور', BellRing], ['minutes', 'صورتجلسه', ScrollText], ['contracts', 'قراردادها', FileSignature], ['orders', 'دستورهای اداری', FileText], ['workflow', 'گردشکارها', Workflow], ['exams', 'آزمون پرسنل', ClipboardList]] as const).filter(([id]) => id === 'orders' || (id === 'exams' && (currentUser.role === 'SUPER_ADMIN' || currentUser.canSignOfficialLetters === true)) || (id !== 'exams' && canSub(currentUser, 'files.' + (id === 'files' ? 'transfer' : id)))).map(([id, label, Icon]) => ({ id, label: mn('files.' + id, label), Icon, badge: id === 'chat' ? chatUnread : id === 'orders' ? ordersUnread : id === 'workflow' ? workflowWaiting : 0 }))}
+              tabs={([['files', 'ارسال و دریافت فایل‌ها', Send], ['chat', 'گفتگو', MessageCircle], ['leave', 'مرخصی و مساعده', CalendarCheck2], ['board', 'تابلو اعلانات', Megaphone], ['reminders', 'یادآور', BellRing], ['minutes', 'صورتجلسه', ScrollText], ['contracts', 'قراردادها', FileSignature], ['orders', 'دستورهای اداری', FileText], ['workflow', 'گردشکارها', Workflow], ['exams', 'آزمون پرسنل', ClipboardList], ['recruit', 'استخدام', UserPlus]] as const).filter(([id]) => id === 'orders' || (id === 'exams' && isTopManager(currentUser)) || (id === 'recruit' && (isTopManager(currentUser) || currentUser.canRecruit === true)) || (id === 'contracts' && canSub(currentUser, 'files.contracts') && (isTopManager(currentUser) || currentUser.canUseContracts === true || currentUser.canRegisterContracts === true || currentUser.canSeeAllContracts === true)) || (id !== 'exams' && id !== 'recruit' && id !== 'contracts' && canSub(currentUser, 'files.' + (id === 'files' ? 'transfer' : id)))).map(([id, label, Icon]) => ({ id, label: mn('files.' + id, label), Icon, badge: id === 'chat' ? chatUnread : id === 'orders' ? ordersUnread : id === 'workflow' ? workflowWaiting : 0 }))}
             />
-            {filesSection === 'exams' ? (
+            {filesSection === 'recruit' ? (
+              <RecruitView />
+            ) : filesSection === 'exams' ? (
               <ExamsView />
             ) : filesSection === 'workflow' ? (
               <WorkflowView onWaiting={setWorkflowWaiting} />

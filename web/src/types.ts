@@ -68,6 +68,8 @@ export interface User {
   /** sees a pop-up for every incoming call of the company, not only the calls of the own extension */
   canSeeAllCalls?: boolean;
   /** the secretariat of the contracts: registers a contract (gives it its number in the register) and moves it between the later statuses */
+  /** may work with contracts (write, circulate, comment); without it only the CEO and administrators see the contracts menu */
+  canUseContracts?: boolean;
   canRegisterContracts?: boolean;
   /** sees every contract of the company (without it: only the own contracts and those he is responsible for) */
   canSeeAllContracts?: boolean;
@@ -81,6 +83,8 @@ export interface User {
   canViewStats?: boolean;
   /** May publish on the bulletin board (admins always may). */
   canPostAnnouncements?: boolean;
+  /** may run recruitment: job openings, applicants, their exam results (the CEO and administrators always may) */
+  canRecruit?: boolean;
   /** Phone extension on the company phone system (for incoming-call pop-ups and click-to-call). */
   extension?: string;
   /** more extensions of the same person (a desk phone and a softphone…), besides the main one */
@@ -1495,4 +1499,50 @@ export interface ExamAttempt {
   grade?: string;
   gradeLabel?: string;
   managerNote?: string;
+}
+
+// ---- recruitment (استخدام) ----
+export interface RecruitJob {
+  id: string;
+  key?: string;
+  status: 'OPEN' | 'CLOSED';
+  createdAt?: string;
+  title: string;
+  department?: string;
+  location?: string;
+  type?: string;
+  openings?: number;
+  salaryNote?: string;
+  description?: string;
+  requirements?: string;
+  benefits?: string;
+  exam: { on: boolean; count: number; minutes: number; intro?: string; pool: string[]; grades: ExamGrade[] };
+}
+export interface RecruitExam {
+  state?: string;
+  percent?: number;
+  grade?: string;
+  gradeLabel?: string;
+  pending?: number;
+  earned?: number;
+  max?: number;
+  submittedAt?: string;
+  late?: boolean;
+  questions?: ExamQuestion[];
+  answers?: Record<string, unknown>;
+  manual?: Record<string, number>;
+}
+export interface RecruitCandidate {
+  id: string;
+  jobId: string;
+  jobTitle: string;
+  form: Record<string, string>;
+  status: string;
+  createdAt: string;
+  resume?: { name: string; mime: string; size: number };
+  exam?: RecruitExam;
+  rating?: number;
+  interview?: { at?: string; place?: string; note?: string };
+  notes?: { at: string; by: string; text: string }[];
+  history?: { at: string; by: string; action: string; note?: string }[];
 }

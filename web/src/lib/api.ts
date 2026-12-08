@@ -929,6 +929,19 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   examQuestions: () => request<{ questions: import('../types').ExamQuestion[] }>('GET', '/api/exams/questions'),
   examQuestionSave: (q: import('../types').ExamQuestion) => request<{ ok: true }>('PUT', `/api/exams/questions/${encodeURIComponent(q.id)}`, q),
   examAiQuestions: (b: { topic: string; count: number; audience: string; kinds?: string; level?: string; note?: string }) => request<{ questions: Pick<import('../types').ExamQuestion, 'text' | 'type' | 'options' | 'points' | 'category' | 'sensitive'>[] }>('POST', '/api/exams/ai-questions', b),
+  recruitJobs: () => request<{ jobs: import('../types').RecruitJob[] }>('GET', '/api/recruit/jobs'),
+  recruitJobSave: (j: import('../types').RecruitJob) => request<import('../types').RecruitJob>('PUT', `/api/recruit/jobs/${encodeURIComponent(j.id)}`, j),
+  recruitJobDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/recruit/jobs/${encodeURIComponent(id)}`),
+  recruitCandidates: () => request<{ candidates: import('../types').RecruitCandidate[] }>('GET', '/api/recruit/candidates'),
+  recruitCandidate: (id: string) => request<import('../types').RecruitCandidate>('GET', `/api/recruit/candidates/${encodeURIComponent(id)}`),
+  recruitUpdate: (id: string, b: { status?: string; statusNote?: string; rating?: number; interview?: { at: string; place: string; note: string }; note?: string }) => request<import('../types').RecruitCandidate>('POST', `/api/recruit/candidates/${encodeURIComponent(id)}/update`, b),
+  recruitGrade: (id: string, manual: Record<string, number | null>) => request<import('../types').RecruitCandidate>('POST', `/api/recruit/candidates/${encodeURIComponent(id)}/grade`, { manual }),
+  recruitDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/recruit/candidates/${encodeURIComponent(id)}`),
+  recruitResumeBlob: async (id: string) => {
+    const res = await fetch(`/api/recruit/candidates/${encodeURIComponent(id)}/resume`, { headers: { Authorization: `Bearer ${getToken() || ''}` } });
+    if (!res.ok) throw new ApiError(res.status, 'رزومه‌ای پیوست نشده است.');
+    return res.blob();
+  },
   examQuestionDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/exams/questions/${encodeURIComponent(id)}`),
   examList: () => request<{ exams: import('../types').Exam[] }>('GET', '/api/exams'),
   examSave: (e: import('../types').Exam) => request<{ ok: true }>('PUT', `/api/exams/${encodeURIComponent(e.id)}`, e),

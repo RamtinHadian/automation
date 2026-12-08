@@ -571,6 +571,13 @@ func recruitExamSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := jsonx.Sub(body, "answers")
+	// when the time is over the answers given so far are accepted, even if a required question is still empty
+	timeUp := false
+	if m := jsonx.Int(jsonx.Sub(recruitJobDoc(r, jsonx.Str(c, "jobId")), "exam"), "minutes"); m > 0 {
+		if t, e := time.Parse(time.RFC3339, jsonx.Str(att, "startedAt")); e == nil && time.Since(t) >= time.Duration(m)*time.Minute-5*time.Second {
+			timeUp = true
+		}
+	}
 	cleaned := jsonx.M{}
 	for _, q := range jsonx.Arr(att, "questions") {
 		m, _ := q.(map[string]any)
@@ -578,7 +585,7 @@ func recruitExamSubmit(w http.ResponseWriter, r *http.Request) {
 		v, has := in[id]
 		empty := !has || v == nil || v == "" || func() bool { a, isArr := v.([]any); return isArr && len(a) == 0 }()
 		if empty {
-			if !jsonx.Bool(m, "optional") {
+			if !jsonx.Bool(m, "optional") && !timeUp {
 				httpx.Error(w, http.StatusBadRequest, "به همهٔ سؤال‌های اجباری پاسخ بدهید.")
 				return
 			}
@@ -586,12 +593,18 @@ func recruitExamSubmit(w http.ResponseWriter, r *http.Request) {
 		}
 		switch jsonx.Str(m, "type") {
 		case "SINGLE", "SCALE":
-			if _, isNum := v.(float64); isNum {
-				cleaned[id] = v
+			if examIsNum(v) {
+				cleaned[id] = examNum(v)
 			}
 		case "MULTI":
 			if arr, isArr := v.([]any); isArr {
-				cleaned[id] = arr
+				nums := []any{}
+				for _, x := range arr {
+					if examIsNum(x) {
+						nums = append(nums, examNum(x))
+					}
+				}
+				cleaned[id] = nums
 			}
 		case "TEXT":
 			if s, isStr := v.(string); isStr {

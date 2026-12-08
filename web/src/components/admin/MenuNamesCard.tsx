@@ -7,7 +7,7 @@ const box = 'bg-white border border-[#EBDBCE] rounded-3xl p-5 sm:p-6 space-y-4';
 
 const MAIN: [string, string][] = [['files', 'امور اداری'], ['letters', 'نامه'], ['tasks', 'وظایف'], ['crm', 'مشتریان'], ['sepidar', 'سپیدار'], ['warehouse', 'انبار'], ['warranty', 'گارانتی'], ['support', 'پشتیبانی'], ['calls', 'تماس‌ها'], ['stats', 'گزارشات']];
 const GROUPS: [string, [string, string][]][] = [
-  ['امور اداری', [['files.files', 'ارسال و دریافت فایل‌ها'], ['files.chat', 'گفتگو'], ['files.leave', 'مرخصی و مساعده'], ['files.board', 'تابلو اعلانات'], ['files.reminders', 'یادآور'], ['files.minutes', 'صورتجلسه'], ['files.contracts', 'قراردادها'], ['files.orders', 'دستورهای اداری'], ['files.workflow', 'گردشکارها'], ['files.exams', 'آزمون پرسنل']]],
+  ['امور اداری', [['files.files', 'ارسال و دریافت فایل‌ها'], ['files.chat', 'گفتگو'], ['files.leave', 'مرخصی و مساعده'], ['files.board', 'تابلو اعلانات'], ['files.reminders', 'یادآور'], ['files.minutes', 'صورتجلسه'], ['files.contracts', 'قراردادها'], ['files.orders', 'دستورهای اداری'], ['files.workflow', 'گردشکارها'], ['files.exams', 'آزمون پرسنل'], ['files.recruit', 'استخدام']]],
   ['قراردادها', [['contracts.list', 'قراردادها'], ['contracts.templates', 'نمونه‌ها'], ['contracts.register', 'دبیرخانه']]],
   ['نامه', [['letters.official', 'نامهٔ رسمی'], ['letters.internal', 'مکاتبات داخلی']]],
   ['وظایف', [['tasks.tasks', 'وظایف'], ['tasks.reports', 'گزارش روزانه']]],

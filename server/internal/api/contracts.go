@@ -29,7 +29,10 @@ import (
 // and the administrators register a contract and move it between the later statuses. A registered contract is never deleted (the register is a
 // record): the database itself refuses it.
 
-func contractsAllowed(me auth.User) bool { return !subOff(me, "files.contracts") }
+// By default only the top managers (the CEO and administrators) work with contracts; anybody else needs a tick: «استفاده از قراردادها», the secretariat or «دیدن همهٔ قراردادها».
+func contractsAllowed(me auth.User) bool {
+	return !subOff(me, "files.contracts") && (examManager(me) || jsonx.Bool(me.M, "canUseContracts") || jsonx.Bool(me.M, "canRegisterContracts") || jsonx.Bool(me.M, "canSeeAllContracts"))
+}
 
 // the secretariat: only the CEO (the authorised signer) and the person the CEO names (flag canRegisterContracts); registers the contracts, keeps the register
 func contractsSecretariat(me auth.User) bool {

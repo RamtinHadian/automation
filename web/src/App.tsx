@@ -10,6 +10,8 @@ import { LoginPage } from './pages/LoginPage';
 import { PortalPage } from './pages/PortalPage';
 const FieldPage = React.lazy(() => import('./pages/FieldPage').then((m) => ({ default: m.FieldPage })));
 const RegisterPage = React.lazy(() => import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const JobsPage = React.lazy(() => import('./pages/RecruitPage').then((m) => ({ default: m.JobsPage })));
+const ExamPage = React.lazy(() => import('./pages/RecruitPage').then((m) => ({ default: m.ExamPage })));
 const LeadPage = React.lazy(() => import('./pages/LeadPage').then((m) => ({ default: m.LeadPage })));
 import { useCompanyName } from './lib/useCompanyName';
 import { NotificationPopups } from './components/common/NotificationPopups';
@@ -86,6 +88,9 @@ function AppRoutes() {
       <Route path="/admin" element={<AdminPanel />} />
       <Route path="/support" element={<PortalPage />} />
       <Route path="/register" element={<React.Suspense fallback={null}><RegisterPage /></React.Suspense>} />
+      <Route path="/jobs" element={<React.Suspense fallback={null}><JobsPage /></React.Suspense>} />
+      <Route path="/jobs/:key" element={<React.Suspense fallback={null}><JobsPage /></React.Suspense>} />
+      <Route path="/exam/:token" element={<React.Suspense fallback={null}><ExamPage /></React.Suspense>} />
       <Route path="/lead" element={<React.Suspense fallback={null}><LeadPage /></React.Suspense>} />
       <Route path="*" element={<SlugGate />} />
     </Routes>

@@ -62,8 +62,10 @@ export const MENUS: MenuDef[] = [
       { id: 'files.board.post', label: 'انتشار در تابلو', hint: 'می‌تواند اخبار و اطلاعیه را برای همه منتشر کند.', flag: flag('board.post', 'canPostAnnouncements', 'انتشار در تابلو اعلانات', 'می‌تواند اخبار و اطلاعیه را برای همه منتشر کند.') },
       { id: 'files.reminders', label: 'یادآور', hint: 'یادآورهای شخصی خودش را می‌سازد.' },
       { id: 'files.contracts', label: 'قراردادها', hint: 'قراردادهای خودش را می‌نویسد، برای دبیرخانه می‌فرستد و قراردادهایی را که مسئولشان است می‌بیند.' },
+      { id: 'files.contractsUse', label: 'استفاده از قراردادها', hint: 'منوی قراردادها را می‌بیند، قرارداد می‌نویسد و برای دبیرخانه می‌فرستد؛ پیش‌فرض فقط مدیران ارشد.', flag: flag('contractsUse', 'canUseContracts', 'استفاده از قراردادها', 'منوی قراردادها را می‌بیند، قرارداد می‌نویسد و برای دبیرخانه می‌فرستد؛ پیش‌فرض فقط مدیران ارشد.') },
       { id: 'files.contractsAll', label: 'دیدن همهٔ قراردادهای شرکت', hint: 'همهٔ قراردادهای شرکت و دفتر ثبت دبیرخانه را می‌بیند.', flag: flag('contractsAll', 'canSeeAllContracts', 'دیدن همهٔ قراردادهای شرکت', 'همهٔ قراردادهای شرکت و دفتر ثبت دبیرخانه را می‌بیند.') },
       { id: 'files.contractsSecretariat', label: 'دبیرخانهٔ قراردادها', hint: 'قرارداد را در دفتر ثبت شماره‌گذاری و ثبت می‌کند و وضعیتش را (جاری، خاتمه، فسخ) تغییر می‌دهد؛ همهٔ قراردادها را هم می‌بیند.', flag: flag('contractsSecretariat', 'canRegisterContracts', 'دبیرخانهٔ قراردادها', 'قرارداد را در دفتر ثبت شماره‌گذاری و ثبت می‌کند و وضعیتش را (جاری، خاتمه، فسخ) تغییر می‌دهد؛ همهٔ قراردادها را هم می‌بیند.') },
+      { id: 'files.recruit', label: 'استخدام', hint: 'موقعیت‌های شغلی، متقاضیان، نتیجهٔ آزمون آن‌ها و تصمیم‌گیری استخدام؛ پیش‌فرض فقط مدیران ارشد.', flag: flag('recruit', 'canRecruit', 'استخدام', 'موقعیت‌های شغلی، متقاضیان، نتیجهٔ آزمون آن‌ها و تصمیم‌گیری استخدام؛ پیش‌فرض فقط مدیران ارشد.') },
       { id: 'files.minutes', label: 'صورتجلسه', hint: 'صورتجلسه می‌نویسد، چاپ و JPG می‌گیرد و صورتجلسه‌هایی را که در آن‌ها نامش آمده می‌بیند.' },
     ],
   },
@@ -250,6 +252,9 @@ export const colPatchMany = (u: User, cols: Column[], on: boolean): Partial<User
  * Is this sub-menu open for the person? Administrators see everything; everybody else sees every sub-menu of a menu they may enter
  * unless the administrator switched it off. Use it where a sub-menu, tab or tool is drawn:  canSub(currentUser, 'crm.reports').
  */
+/** the top managers: administrators and the CEO (the authorised signer). New sections that are not for everybody start visible to them only. */
+export const isTopManager = (u: Pick<User, 'role' | 'canSignOfficialLetters'>): boolean => u.role === 'SUPER_ADMIN' || u.canSignOfficialLetters === true;
+
 export const canSub = (u: Pick<User, 'role' | 'hiddenSub'>, id: string): boolean => !(u.hiddenSub || []).includes(id);
 
 /**
