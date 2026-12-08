@@ -670,7 +670,6 @@ export const CrmView: React.FC = () => {
             </div>
             {(c.kind === 'COMPANY' || c.kind === 'SHOP' || !!c.company) && c.repName && !c.hiddenContact && (
               <div className="flex items-center gap-2 rounded-xl bg-gradient-to-l from-indigo-50 to-white border border-indigo-100 px-2 py-1.5 min-w-0" data-customer-rep>
-                <span className="w-7 h-7 shrink-0 rounded-full bg-indigo-600 text-white text-[12px] font-black flex items-center justify-center" aria-hidden>{c.repName.trim().replace(/^(آقای|خانم|دکتر|مهندس)\s+/, '').charAt(0) || '؟'}</span>
                 <span className="min-w-0 leading-tight">
                   <span className="block text-[9px] font-bold text-indigo-500 truncate">نماینده{c.repPosition ? ` · ${c.repPosition}` : ''}{(c.reps?.length || 0) > 0 ? ` · +${toPersianDigits(c.reps!.length)} نفر دیگر` : ''}</span>
                   <span className="block text-[11.5px] font-black text-[#3A241F] truncate" title={c.repName}>{c.repName}</span>
