@@ -9,7 +9,7 @@ import type { ExamQuestion } from '../types';
 // The public pages of recruitment (nobody is logged in): the open jobs (/jobs), one job with its application form (/jobs/<key>) and, after the form,
 // the exam on a page of its own (/exam/<token>). The applicant never sees a score; the result goes to the HR people in the program.
 
-interface PubJob { key: string; title: string; department?: string; location?: string; type?: string; openings?: number; salaryNote?: string; description?: string; requirements?: string; benefits?: string; hasExam: boolean; examMinutes?: number }
+interface PubJob { key: string; title: string; department?: string; location?: string; type?: string; openings?: number; salaryNote?: string; description?: string; requirements?: string; benefits?: string; hasExam: boolean; examMinutes?: number; form?: RecruitFormCfg }
 
 const inp = 'w-full rounded-xl border border-[#EBDBCE] bg-[#FAF5F1] px-3.5 py-3 text-[14px] font-semibold text-[#3A241F] outline-none focus:border-[#6E1B1B] focus:bg-white';
 const lab = 'block text-[12px] font-black text-[#3A241F] mb-1.5';
@@ -76,6 +76,34 @@ const SECTIONS: { t: string; fields: F[] }[] = [
   ] },
 ];
 
+/** the questions of the application form; the console shows it as a sample (no cfg) to tune which fields exist and which are required */
+export interface RecruitFormCfg { hidden?: string[]; required?: string[] }
+export const RECRUIT_DEFAULT_REQUIRED = ['نام و نام خانوادگی', 'جنسیت', 'شمارهٔ موبایل'];
+const FieldsBlock: React.FC<{ v: Record<string, string>; set: (k: string, val: string) => void; miss: string[]; cfg?: RecruitFormCfg }> = ({ v, set, miss, cfg }) => {
+  const male = v.gender === 'M';
+  const hidden = cfg?.hidden || [];
+  const isReq = (f: F) => !!cfg && (cfg.required ?? RECRUIT_DEFAULT_REQUIRED).includes(f.l);
+  return (
+    <>
+        {SECTIONS.map((s) => (
+          <section key={s.t} className="bg-white border border-[#EBDBCE] rounded-3xl p-4 space-y-3">
+            <h2 className="font-black text-[14px] text-[#6E1B1B]">{s.t}</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {s.fields.filter((f) => (!f.only || (f.only === 'M' && male)) && !(cfg && hidden.includes(f.l))).map((f) => (
+                <div key={f.k} data-f={f.k} className={f.type === 'textarea' ? 'sm:col-span-2' : ''}>
+                  <label className={lab}>{f.l}{isReq(f) && <span className="text-rose-600"> *</span>}</label>
+                  {f.type === 'textarea' ? <textarea className={inp + ' min-h-[96px] leading-7'} value={v[f.k] || ''} onChange={(e) => set(f.k, e.target.value)} placeholder={f.ph} maxLength={2000} />
+                    : f.type === 'select' ? <select className={inp + (miss.includes(f.k) ? ' !border-rose-400' : '')} value={v[f.k] || ''} onChange={(e) => set(f.k, e.target.value)}><option value="">انتخاب کنید</option>{f.opts!.map((o) => { const [val, text] = o.includes('|') ? o.split('|') : [o, o]; return <option key={val} value={val}>{text}</option>; })}</select>
+                      : <input className={inp + (f.ltr ? ' text-left' : '') + (miss.includes(f.k) ? ' !border-rose-400' : '')} dir={f.ltr ? 'ltr' : undefined} inputMode={f.type === 'number' || f.type === 'tel' ? 'numeric' : undefined} value={v[f.k] || ''} onChange={(e) => set(f.k, e.target.value)} placeholder={f.ph} maxLength={200} />}
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+    </>
+  );
+};
+
 const JobApply: React.FC<{ jobKey: string }> = ({ jobKey }) => {
   const [job, setJob] = useState<PubJob | null>(null);
   const [bad, setBad] = useState(false);
@@ -92,7 +120,9 @@ const JobApply: React.FC<{ jobKey: string }> = ({ jobKey }) => {
 
   const submit = async () => {
     setErr('');
-    const required = SECTIONS.flatMap((s) => s.fields).filter((f) => f.req).map((f) => f.k);
+    const hid = job?.form?.hidden || [];
+    const reqL = job?.form?.required ?? RECRUIT_DEFAULT_REQUIRED;
+    const required = SECTIONS.flatMap((s) => s.fields).filter((f) => reqL.includes(f.l) && !hid.includes(f.l)).map((f) => f.k).concat(['fullName', 'mobile']).filter((k, i, a) => a.indexOf(k) === i);
     const missing = required.filter((k) => !(v[k] || '').trim());
     if (missing.length) { setMiss(missing); setErr('فیلدهای ستاره‌دار را پر کنید.'); document.querySelector(`[data-f="${missing[0]}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     setBusy(true);
@@ -117,7 +147,6 @@ const JobApply: React.FC<{ jobKey: string }> = ({ jobKey }) => {
   if (!job) return <Shell><div className="py-16 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-[#8C6F66]" /></div></Shell>;
   if (sent) return <Shell title={job.title}><Done title="اطلاعات شما ثبت شد" text="سپاس از شما. همکاران ما رزومه و نتیجه را بررسی می‌کنند و در صورت تناسب با شما تماس می‌گیرند.">{sent.hasExam && !sent.examDone && <a href={`/exam/${sent.token}`} className="inline-block mt-2 px-5 py-3 rounded-2xl bg-[#6E1B1B] text-white text-[13px] font-black">ادامه: آزمون</a>}</Done></Shell>;
 
-  const male = v.gender === 'M';
   return (
     <Shell title={job.title} sub={[job.department, job.type].filter(Boolean).join(' · ')}>
       <div className="bg-white border border-[#EBDBCE] rounded-3xl p-4 space-y-3 mb-4">
@@ -128,21 +157,7 @@ const JobApply: React.FC<{ jobKey: string }> = ({ jobKey }) => {
       </div>
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="space-y-4" noValidate>
         <div style={{ position: 'absolute', left: '-9999px' }} aria-hidden="true"><input tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} /></div>
-        {SECTIONS.map((s) => (
-          <section key={s.t} className="bg-white border border-[#EBDBCE] rounded-3xl p-4 space-y-3">
-            <h2 className="font-black text-[14px] text-[#6E1B1B]">{s.t}</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {s.fields.filter((f) => !f.only || (f.only === 'M' && male)).map((f) => (
-                <div key={f.k} data-f={f.k} className={f.type === 'textarea' ? 'sm:col-span-2' : ''}>
-                  <label className={lab}>{f.l}{f.req && <span className="text-rose-600"> *</span>}</label>
-                  {f.type === 'textarea' ? <textarea className={inp + ' min-h-[96px] leading-7'} value={v[f.k] || ''} onChange={(e) => set(f.k, e.target.value)} placeholder={f.ph} maxLength={2000} />
-                    : f.type === 'select' ? <select className={inp + (miss.includes(f.k) ? ' !border-rose-400' : '')} value={v[f.k] || ''} onChange={(e) => set(f.k, e.target.value)}><option value="">انتخاب کنید</option>{f.opts!.map((o) => { const [val, text] = o.includes('|') ? o.split('|') : [o, o]; return <option key={val} value={val}>{text}</option>; })}</select>
-                      : <input className={inp + (f.ltr ? ' text-left' : '') + (miss.includes(f.k) ? ' !border-rose-400' : '')} dir={f.ltr ? 'ltr' : undefined} inputMode={f.type === 'number' || f.type === 'tel' ? 'numeric' : undefined} value={v[f.k] || ''} onChange={(e) => set(f.k, e.target.value)} placeholder={f.ph} maxLength={200} />}
-                </div>
-              ))}
-            </div>
-          </section>
-        ))}
+        <FieldsBlock v={v} set={set} miss={miss} cfg={job.form} />
         <section className="bg-white border border-[#EBDBCE] rounded-3xl p-4 space-y-2">
           <h2 className="font-black text-[14px] text-[#6E1B1B]">رزومه (اختیاری)</h2>
           <input ref={fileRef} type="file" accept="application/pdf,image/*,.heic,.heif,.hif,.avif,.bmp,.jfif" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] || null)} />
@@ -238,5 +253,15 @@ export const ExamPage: React.FC = () => {
         </div>
       </div>
     </Shell>
+  );
+};
+
+/** the sample of the application form for the console (nothing is sent); the tuning bars are added by FormConfigRuntime */
+export const RecruitFormSample: React.FC = () => {
+  const [v, setV] = useState<Record<string, string>>({});
+  return (
+    <form data-form-id="recruit" onSubmit={(e) => e.preventDefault()} className="space-y-4" noValidate>
+      <FieldsBlock v={v} set={(k, val) => setV((c) => ({ ...c, [k]: val }))} miss={[]} />
+    </form>
   );
 };

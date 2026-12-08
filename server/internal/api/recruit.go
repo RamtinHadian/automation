@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"io"
 	"math/rand"
 	"net/http"
@@ -350,13 +351,25 @@ func recruitJobByKey(r *http.Request, key string) (jsonx.M, bool) {
 	return jsonx.Decode(raw), true
 }
 
+// recruitFormCfg is what the console decided about the application form (form id «recruit»): fields hidden and fields required (nil = the default list)
+func recruitFormCfg(ctx context.Context) map[string]any {
+	c := jsonx.Sub(jsonx.Sub(mainSettings(ctx), "formConfig"), "recruit")
+	out := map[string]any{"hidden": jsonx.Strings(c, "hidden")}
+	if _, has := c["required"]; has {
+		out["required"] = jsonx.Strings(c, "required")
+	}
+	return out
+}
+
 func recruitPublicOne(w http.ResponseWriter, r *http.Request) {
 	j, ok := recruitJobByKey(r, r.PathValue("key"))
 	if !ok || jsonx.Str(j, "status") != "OPEN" {
 		httpx.Error(w, http.StatusNotFound, "این موقعیت شغلی بسته شده یا وجود ندارد.")
 		return
 	}
-	httpx.JSON(w, http.StatusOK, recruitPublicJob(j))
+	pj := recruitPublicJob(j)
+	pj["form"] = recruitFormCfg(r.Context())
+	httpx.JSON(w, http.StatusOK, pj)
 }
 
 var recruitFormKeys = []string{"fullName", "fatherName", "nationalId", "birthYear", "gender", "marital", "mobile", "phone", "email", "city", "address", "education", "field", "university", "gpa", "military", "experienceYears", "lastEmployer", "lastTitle", "lastSalary", "experience", "skills", "languages", "software", "expectedSalary", "availability", "referral", "about", "linkedin"}
@@ -406,7 +419,7 @@ func recruitApply(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "شمارهٔ موبایل باید ۱۱ رقم و با ۰۹ شروع شود.")
 		return
 	}
-	if g := jsonx.Str(form, "gender"); g != "F" && g != "M" {
+	if g := jsonx.Str(form, "gender"); g != "" && g != "F" && g != "M" {
 		httpx.Error(w, http.StatusBadRequest, "جنسیت را انتخاب کنید.")
 		return
 	}
