@@ -1,6 +1,8 @@
 package api
 
 import (
+	"compress/gzip"
+	"strings"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -208,6 +210,16 @@ func jsonTagged(w http.ResponseWriter, r *http.Request, v any, minuteKeys ...str
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Add("Vary", "Accept-Encoding")
+	// the whole state is several megabytes of JSON: squeezed (about a tenth) it reaches a slow line far sooner
+	if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") && w.Header().Get("Content-Encoding") == "" {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.WriteHeader(http.StatusOK)
+		gz, _ := gzip.NewWriterLevel(w, gzip.BestSpeed)
+		_, _ = gz.Write(append(body, 0x0a))
+		_ = gz.Close()
+		return
+	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(append(body, 0x0a))
 }

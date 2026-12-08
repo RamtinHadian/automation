@@ -1,4 +1,5 @@
 import React from 'react';
+import { LoginProgress } from './components/common/LoginProgress';
 import { Routes, Route, Navigate } from './lib/router';
 import { AppProvider } from './context/AppContext';
 import { FormConfigRuntime } from './components/common/FormConfigRuntime';
@@ -57,6 +58,7 @@ function AppRoutes() {
 
   return (
     <>
+    <LoginProgress />
     <DemoBanner />
     <DemoNotifyKey />
     <CalculatorHost />

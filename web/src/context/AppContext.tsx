@@ -1,4 +1,5 @@
 import { looksLikeError, showError } from '../lib/errorBus';
+import { setLoginPhase } from '../lib/loginProgress';
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { setCurrencyUnit } from '../lib/money';
 import { DEFAULT_SIGNATURE_HEIGHT, resolveSignatureHeight } from '../lib/letterDefaults';
@@ -735,8 +736,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const loginWithCredentials = useCallback(
     async (identifier: string, password: string, adminOnly = false, code = '') => {
       try {
+        setLoginPhase('auth');
         const { token, user } = await api.login(identifier, password, adminOnly, code);
         setToken(token);
+        setLoginPhase('data');
         const s = await api.state();
         applyServerState(s, true);
         if (!adminOnly) setLoggedInUser(s.me);
@@ -746,6 +749,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (e) {
         setToken(null);
         return { ok: false as const, error: e instanceof Error ? e.message : 'خطا در ورود' };
+      } finally {
+        setLoginPhase(null);
       }
     },
     [applyServerState]

@@ -854,3 +854,15 @@ input { text-overflow: ellipsis; }
 @keyframes hmTip { from { opacity: 0; transform: translateY(4px) scale(.96); } to { opacity: 1; transform: none; } }
 .hm-tip { animation: hmTip .14s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .hm-glide { animation: none; } }
+
+/* sign-in progress (LoginProgress) */
+@keyframes hmLpSpin { to { transform: rotate(360deg); } }
+@keyframes hmLpPulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.14); opacity: .8; } }
+@keyframes hmLpPop { 0% { transform: scale(.4); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes hmLpIn { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+.hm-lp-card { animation: hmLpIn .22s ease-out both; }
+.hm-lp-ring { background: conic-gradient(from 0deg, transparent 0 25%, #c2563a 60%, #6E1B1B 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); animation: hmLpSpin 1.1s linear infinite; }
+.hm-lp-ring2 { background: conic-gradient(from 180deg, transparent 0 40%, #f0b39d 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); animation: hmLpSpin 1.8s linear infinite reverse; }
+.hm-lp-pulse { animation: hmLpPulse 1.2s ease-in-out infinite; }
+.hm-lp-pop { animation: hmLpPop .35s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .hm-lp-ring, .hm-lp-ring2, .hm-lp-pulse { animation-duration: 3s; } }
