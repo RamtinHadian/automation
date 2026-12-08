@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppContext } from '../../context/AppContext';
 import { FormCfg, requiredOf } from '../../lib/formConfig';
+import { getFormDraft, updateFormDraft, useFormDraft } from '../../lib/formDraft';
 
 /**
  * The forms of the app can be tuned from the management console: which fields exist, which are required, and where Enter goes from a field.
@@ -77,13 +78,17 @@ const Bar: React.FC<{ field: Field; fields: Field[]; cfg: FormCfg; formId: strin
 };
 
 export const FormConfigRuntime: React.FC = () => {
-  const { settings, setSettings } = useAppContext();
+  const { settings } = useAppContext();
+  const draft = useFormDraft();
   const [design, setDesign] = useState<string | null>(null);
   const [, bump] = useState(0);
   const forms = useRef<Map<HTMLFormElement, Field[]>>(new Map());
   const cfgRef = useRef<Record<string, FormCfg>>({});
   const designRef = useRef<string | null>(null);
-  cfgRef.current = settings.formConfig || {};
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  // the form being tuned shows the unsaved draft; every other form keeps what is saved
+  cfgRef.current = { ...(settings.formConfig || {}), ...(design && draft && draft[design] ? { [design]: draft[design] } : {}) };
   designRef.current = design;
 
   useEffect(() => {
@@ -93,9 +98,8 @@ export const FormConfigRuntime: React.FC = () => {
   }, []);
 
   const update = useCallback((formId: string, f: (c: FormCfg) => FormCfg) => {
-    setSettings((prev) => ({ ...prev, formConfig: { ...(prev.formConfig || {}), [formId]: f((prev.formConfig || {})[formId] || {}) } }));
-  }, [setSettings]);
-
+    updateFormDraft(settingsRef.current.formConfig, formId, (c) => f(getFormDraft()?.[formId] ?? settingsRef.current.formConfig?.[formId] ?? c));
+  }, []);
   const apply = useCallback(() => {
     const live = new Set<HTMLFormElement>();
     document.querySelectorAll<HTMLFormElement>('form[data-form-id]').forEach((form) => {
@@ -199,7 +203,7 @@ export const FormConfigRuntime: React.FC = () => {
     run();
     return () => { mo.disconnect(); cancelAnimationFrame(raf); };
   }, [apply]);
-  useEffect(() => { apply(); }, [settings.formConfig, design, apply]);
+  useEffect(() => { apply(); }, [settings.formConfig, draft, design, apply]);
 
   const portals: React.ReactNode[] = [];
   if (design) {
