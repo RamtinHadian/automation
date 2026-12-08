@@ -328,7 +328,7 @@ func recruitPublicJob(j jsonx.M) map[string]any {
 	ex := jsonx.Sub(j, "exam")
 	return map[string]any{
 		"key": jsonx.Str(j, "key"), "title": jsonx.Str(j, "title"), "department": jsonx.Str(j, "department"), "location": jsonx.Str(j, "location"),
-		"type": jsonx.Str(j, "type"), "openings": j["openings"], "salaryNote": jsonx.Str(j, "salaryNote"), "description": jsonx.Str(j, "description"),
+		"type": jsonx.Str(j, "type"), "openings": j["openings"], "description": jsonx.Str(j, "description"),
 		"requirements": jsonx.Str(j, "requirements"), "benefits": jsonx.Str(j, "benefits"), "hasExam": jsonx.Bool(ex, "on"), "examMinutes": ex["minutes"],
 	}
 }
