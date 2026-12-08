@@ -156,15 +156,20 @@ const JobApply: React.FC<{ jobKey: string }> = ({ jobKey }) => {
   );
 };
 
+/** a link copied from the screen may carry Persian digits: turn them back */
+const latin = (s: string) => s.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+
 export const JobsPage: React.FC = () => {
-  const { key } = useParams();
+  const { key: rawKey } = useParams();
+  const key = rawKey ? latin(rawKey) : rawKey;
   return key ? <JobApply jobKey={key} /> : <JobList />;
 };
 
 // ---------------- the exam page ----------------
 interface ExamState { state: 'none' | 'ready' | 'done'; name?: string; jobTitle?: string; title?: string; intro?: string; minutes?: number; remainingSec?: number; questions?: ExamQuestion[] }
 export const ExamPage: React.FC = () => {
-  const { token = '' } = useParams();
+  const { token: rawToken = '' } = useParams();
+  const token = latin(rawToken);
   const [s, setS] = useState<ExamState | null>(null);
   const [bad, setBad] = useState(false);
   const [ans, setAns] = useState<Record<string, unknown>>({});
