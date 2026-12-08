@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from '../lib/router';
 import { Briefcase, CheckCircle2, ClipboardCheck, Clock, FileUp, Loader2, MapPin, Send } from 'lucide-react';
 import { toPersianDigits } from '../lib/jalali';
 import { toWebpIfImage } from '../lib/imageWebp';
