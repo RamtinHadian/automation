@@ -1404,6 +1404,8 @@ export interface ContractsConfig { pattern?: string; prefix?: string; start?: nu
 export type ContractStatus = 'DRAFT' | 'REVIEW' | 'SUBMITTED' | 'REGISTERED' | 'ACTIVE' | 'COMPLETED' | 'TERMINATED';
 export interface Contract {
   id: string;
+  /** the pictures / PDF of the hand-signed paper copy (kept by the server; the contract's text stays locked) */
+  scans?: { id: string; name: string; mime: string; size: number; at: string; by: string; byId?: string }[];
   title: string;
   /** the sort of contract (id of CONTRACT_KINDS) */
   kind: string;

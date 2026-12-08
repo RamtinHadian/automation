@@ -905,6 +905,19 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
     return res.blob();
   },
   minutesScanDelete: (id: string, sid: string) => request<{ ok: true }>('DELETE', `/api/minutes/${encodeURIComponent(id)}/scans/${encodeURIComponent(sid)}`),
+  contractScanAdd: async (id: string, file0: File) => {
+    const file = await toWebpIfImage(file0);
+    const res = await fetch(`/api/contracts/${encodeURIComponent(id)}/scans?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { Authorization: `Bearer ${getToken() || ''}`, 'Content-Type': 'application/octet-stream' }, body: file });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, (j as { error?: string }).error || 'upload failed');
+    return j as { id: string; name: string; mime: string; size: number; at: string; by: string; byId?: string };
+  },
+  contractScanBlob: async (id: string, sid: string) => {
+    const res = await fetch(`/api/contracts/${encodeURIComponent(id)}/scans/${encodeURIComponent(sid)}`, { headers: { Authorization: `Bearer ${getToken() || ''}` } });
+    if (!res.ok) throw new ApiError(res.status, 'download failed');
+    return res.blob();
+  },
+  contractScanDelete: (id: string, sid: string) => request<{ ok: true }>('DELETE', `/api/contracts/${encodeURIComponent(id)}/scans/${encodeURIComponent(sid)}`),
   minutesList: () => request<{ minutes: import('../types').Minutes[] }>('GET', '/api/minutes'),
   minutesSave: (m: import('../types').Minutes) => request<{ ok: true }>('PUT', `/api/minutes/${encodeURIComponent(m.id)}`, m),
   minutesDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/minutes/${encodeURIComponent(id)}`),

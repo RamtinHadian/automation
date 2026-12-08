@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle, BookMarked, CheckCircle2, ChevronDown, Download, FileSignature, FilePlus2, FileText, Bell, PenLine, Table2, UserPlus, Gavel, Library, BookCopy, Loader2, MessageSquarePlus, Repeat2, Undo2, Lock, Pencil, Plus, Printer, Search, Send, Sparkles, Stamp, Trash2, Wand2, X, XCircle,
+  AlertTriangle, BookMarked, CheckCircle2, ChevronDown, Download, FileSignature, FilePlus2, FileText, Bell, PenLine, Table2, UserPlus, Gavel, Library, BookCopy, Loader2, MessageSquarePlus, Paperclip, Repeat2, Undo2, Lock, Pencil, Plus, Printer, Search, Send, Sparkles, Stamp, Trash2, Wand2, X, XCircle,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
@@ -17,6 +17,7 @@ import { Modal, field, label } from '../crm/crmUi';
 import { PersonPicker, customerItems, staffItems } from '../common/PersonPicker';
 import { MoneyInput, digitsOf, groupedFa } from '../common/MoneyInput';
 import { SubTabs } from '../common/SubTabs';
+import { AttachmentThumb, AttachmentViewer } from '../common/AttachmentViewer';
 import { JalaliDateField } from '../tasks/TasksView';
 
 /** Numbers typed inside a line of text (an amount in the payment terms …) get a separator every three digits, in Persian digits: 1000000 → ۱٬۰۰۰٬۰۰۰. Short numbers (years, days, percentages) stay as they are. */
@@ -254,6 +255,49 @@ const TableDialog: React.FC<{ onInsert: (text: string) => void; onClose: () => v
 };
 
 /** One contract: written (while it is a draft or waits for a number) or read (after it is registered) with its history. */
+
+/** The picture / PDF of the SIGNED contract: attached to the registered contract, shown as a gallery. The contract itself stays locked. */
+const SignedScans: React.FC<{ c: Contract; canRemove: boolean; onChanged: () => void }> = ({ c, canRemove, onChanged }) => {
+  const { showToast } = useAppContext();
+  const [busy, setBusy] = useState(false);
+  const [scans, setScans] = useState(c.scans || []);
+  const [view, setView] = useState<number | null>(null);
+  const load = useCallback((sid: string) => api.contractScanBlob(c.id, sid), [c.id]);
+  const add = async (list: FileList | null) => {
+    if (!list || !list.length) return;
+    setBusy(true);
+    try {
+      for (const f of Array.from(list)) { const it = await api.contractScanAdd(c.id, f); setScans((x) => [...x, it]); }
+      showToast('تصویر قرارداد امضاشده پیوست شد.');
+      onChanged();
+    } catch (e) { showToast(e instanceof Error ? e.message : 'پیوست نشد.'); } finally { setBusy(false); }
+  };
+  const del = async (sid: string) => {
+    if (!(await askConfirm('این پیوست حذف شود؟', { tone: 'danger', confirmText: 'حذف' }))) return;
+    try { await api.contractScanDelete(c.id, sid); setScans((x) => x.filter((y) => y.id !== sid)); onChanged(); } catch (e) { showToast(e instanceof Error ? e.message : 'حذف نشد.'); }
+  };
+  return (
+    <div className="rounded-2xl border border-emerald-200 bg-gradient-to-l from-emerald-50 to-white p-3 space-y-2" data-contract-scans>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-black text-emerald-900 flex items-center gap-1.5"><Lock className="w-3.5 h-3.5" />تصویر قرارداد امضاشده ({toPersianDigits(scans.length)})</span>
+        <label className="flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-[11px] font-black bg-white border border-emerald-200 hover:bg-emerald-50 cursor-pointer" title="پیوست تصویر یا PDF قرارداد امضاشده">
+          <Paperclip className="w-4 h-4" /><span className="max-sm:sr-only">{busy ? 'در حال بارگذاری…' : 'پیوست تصویر امضاشده'}</span>
+          <input type="file" multiple accept="application/pdf,image/*" className="sr-only" disabled={busy} onChange={(e) => { void add(e.target.files); e.target.value = ''; }} data-contract-scan-input />
+        </label>
+      </div>
+      <p className="text-[10.5px] font-bold text-emerald-900 leading-5">قرارداد ثبت‌شده هیچ تغییری نمی‌پذیرد. نسخهٔ کاغذیِ امضاشده را عکس بگیرید یا اسکن کنید و اینجا بگذارید (چند صفحه هم می‌شود؛ عکس‌ها خودکار کوچک می‌شوند).</p>
+      {scans.length > 0 && (
+        <div className="flex flex-wrap gap-2.5 pt-1">
+          {scans.map((s, k) => (
+            <AttachmentThumb key={s.id} item={s} load={load} onOpen={() => setView(k)} extra={canRemove ? <button type="button" aria-label="حذف پیوست" onClick={() => void del(s.id)} className="absolute top-1 left-1 p-1 rounded-full bg-white/90 text-rose-600 cursor-pointer"><Trash2 className="w-3 h-3" /></button> : null} />
+          ))}
+        </div>
+      )}
+      {view !== null && <AttachmentViewer items={scans} start={view} load={load} onClose={() => setView(null)} />}
+    </div>
+  );
+};
+
 const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boolean; seeAll: boolean }; templates: ContractTemplate[]; onClose: () => void; onChanged: () => void; onTemplateSaved: () => void }> = ({ initial, rights, templates, onClose, onChanged, onTemplateSaved }) => {
   const { currentUser, staffList, customers, settings, showToast } = useAppContext();
   const [c, setC] = useState<Contract>(initial);
@@ -439,6 +483,7 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
         </div>
       )}
 
+      {isRegistered(c.status) && <SignedScans c={c} canRemove={rights.secretariat || currentUser.role === 'SUPER_ADMIN'} onChanged={onChanged} />}
       <SignersEditor c={c} set={set} disabled={!editable} />
       {tableOpen && <TableDialog onInsert={insertAtCaret} onClose={() => setTableOpen(false)} />}
 

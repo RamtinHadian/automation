@@ -117,7 +117,7 @@ func contractsList(w http.ResponseWriter, r *http.Request) {
 }
 
 // the keys a client may not set: the server keeps them
-var contractServerKeys = []string{"id", "authorId", "authorName", "status", "number", "registeredAt", "registeredById", "registeredByName", "history", "createdAt", "statusNote", "statusAt", "flow", "comments"}
+var contractServerKeys = []string{"id", "authorId", "authorName", "status", "number", "registeredAt", "registeredById", "registeredByName", "history", "createdAt", "statusNote", "statusAt", "flow", "comments", "scans"}
 
 // PUT /api/contracts/{id}: create a contract, or change one that is not registered yet
 func contractsPut(w http.ResponseWriter, r *http.Request) {
@@ -411,6 +411,9 @@ func registerContracts(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/contracts/{id}/circulate", auth.Require(contractsCirculate))
 	mux.HandleFunc("POST /api/contracts/{id}/step", auth.Require(contractsStep))
 	mux.HandleFunc("POST /api/contracts/{id}/comment", auth.Require(contractsComment))
+	mux.HandleFunc("POST /api/contracts/{id}/scans", auth.Require(contractScanAdd))
+	mux.HandleFunc("GET /api/contracts/{id}/scans/{sid}", auth.Require(contractScanGet))
+	mux.HandleFunc("DELETE /api/contracts/{id}/scans/{sid}", auth.Require(contractScanDelete))
 	mux.HandleFunc("GET /api/contract-templates", auth.Require(contractTemplatesList))
 	mux.HandleFunc("PUT /api/contract-templates/{id}", auth.Require(contractTemplatesPut))
 	mux.HandleFunc("DELETE /api/contract-templates/{id}", auth.Require(contractTemplatesDelete))
