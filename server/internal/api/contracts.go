@@ -117,7 +117,7 @@ func contractsList(w http.ResponseWriter, r *http.Request) {
 }
 
 // the keys a client may not set: the server keeps them
-var contractServerKeys = []string{"id", "authorId", "authorName", "status", "number", "registeredAt", "registeredById", "registeredByName", "history", "createdAt", "statusNote", "statusAt", "flow", "comments", "scans"}
+var contractServerKeys = []string{"id", "authorId", "authorName", "status", "number", "registeredAt", "registeredById", "registeredByName", "history", "createdAt", "statusNote", "statusAt", "flow", "comments", "scans", "terminationRequest"}
 
 // PUT /api/contracts/{id}: create a contract, or change one that is not registered yet
 func contractsPut(w http.ResponseWriter, r *http.Request) {
@@ -327,45 +327,6 @@ func contractsRegister(w http.ResponseWriter, r *http.Request) {
 		notify.Notify(ctx, out, notify.Note{Kind: "file", Label: "قرارداد", Title: "قرارداد «" + clean(jsonx.Str(data, "title"), 80) + "» در دبیرخانه ثبت شد: " + jsonx.Str(data, "number"), Ref: jsonx.M{"type": "contract", "id": id}}, me.ID())
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true, "number": data["number"]})
-}
-
-// POST /api/contracts/{id}/status {status: ACTIVE | COMPLETED | TERMINATED, note}: the secretariat moves a registered contract on
-func contractsStatus(w http.ResponseWriter, r *http.Request) {
-	me := auth.Current(r)
-	if !contractsAllowed(me) || !contractsSecretariat(me) {
-		httpx.Forbidden(w)
-		return
-	}
-	body, ok := httpx.ReadBody(w, r)
-	if !ok {
-		return
-	}
-	next := jsonx.Str(body, "status")
-	if next != "ACTIVE" && next != "COMPLETED" && next != "TERMINATED" {
-		httpx.Error(w, http.StatusBadRequest, "وضعیت نادرست است.")
-		return
-	}
-	id := r.PathValue("id")
-	ctx := r.Context()
-	var raw []byte
-	if store.Pool.QueryRow(ctx, `SELECT data FROM contracts WHERE id = $1`, id).Scan(&raw) != nil {
-		httpx.Error(w, http.StatusNotFound, "قرارداد پیدا نشد.")
-		return
-	}
-	data := jsonx.Decode(raw)
-	if !contractRegistered(jsonx.Str(data, "status")) {
-		httpx.Error(w, http.StatusConflict, "ابتدا قرارداد باید در دبیرخانه ثبت شود.")
-		return
-	}
-	data["status"] = next
-	data["statusAt"] = nowISO()
-	data["statusNote"] = clean(jsonx.Str(body, "note"), 300)
-	addContractHistory(data, me, "status:"+next, jsonx.Str(body, "note"))
-	if _, err := store.Pool.Exec(ctx, `UPDATE contracts SET data = $2::jsonb, updated_at = now() WHERE id = $1`, id, jsonx.Encode(data)); err != nil {
-		internalError(w)
-		return
-	}
-	httpx.OK(w)
 }
 
 // DELETE /api/contracts/{id}: only a contract that is not registered, by its writer or the secretariat

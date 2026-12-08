@@ -902,7 +902,7 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   contractsList: () => request<{ contracts: import('../types').Contract[]; rights: { secretariat: boolean; seeAll: boolean } }>('GET', '/api/contracts'),
   contractSave: (c: import('../types').Contract) => request<{ ok: true }>('PUT', `/api/contracts/${encodeURIComponent(c.id)}`, c),
   contractRegister: (id: string) => request<{ ok: true; number: string }>('POST', `/api/contracts/${encodeURIComponent(id)}/register`),
-  contractStatus: (id: string, status: 'ACTIVE' | 'COMPLETED' | 'TERMINATED', note: string) => request<{ ok: true }>('POST', `/api/contracts/${encodeURIComponent(id)}/status`, { status, note }),
+  contractStatus: (id: string, action: 'request' | 'approve' | 'cancel', note: string) => request<{ ok: true }>('POST', `/api/contracts/${encodeURIComponent(id)}/status`, { action, note }),
   contractCirculate: (id: string) => request<{ ok: true }>('POST', `/api/contracts/${encodeURIComponent(id)}/circulate`, {}),
   contractStep: (id: string, decision: 'approve' | 'return', note: string) => request<{ ok: true }>('POST', `/api/contracts/${encodeURIComponent(id)}/step`, { decision, note }),
   contractComment: (id: string, text: string, quote?: string) => request<{ ok: true }>('POST', `/api/contracts/${encodeURIComponent(id)}/comment`, { text, quote }),

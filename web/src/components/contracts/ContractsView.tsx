@@ -52,7 +52,7 @@ const STATUS: Record<ContractStatus, { label: string; cls: string }> = {
   COMPLETED: { label: 'خاتمه‌یافته', cls: 'bg-violet-50 text-violet-800 border-violet-200' },
   TERMINATED: { label: 'فسخ‌شده', cls: 'bg-rose-50 text-rose-800 border-rose-200' },
 };
-const HISTORY_TEXT: Record<string, string> = { created: 'ساخته شد', circulated: 'به گردش داده شد', approved: 'تأیید کرد', returned: 'برگرداند', submitted: 'برای دبیرخانه فرستاده شد', registered: 'در دبیرخانه ثبت شد', 'status:ACTIVE': 'جاری شد (امضا شده)', 'status:COMPLETED': 'خاتمه یافت', 'status:TERMINATED': 'فسخ شد' };
+const HISTORY_TEXT: Record<string, string> = { created: 'ساخته شد', circulated: 'به گردش داده شد', approved: 'تأیید کرد', returned: 'برگرداند', submitted: 'برای دبیرخانه فرستاده شد', registered: 'در دبیرخانه ثبت شد', 'status:ACTIVE': 'جاری شد (امضا شده)', 'status:COMPLETED': 'خاتمه یافت', 'status:TERMINATED': 'فسخ شد', 'terminate:requested': 'درخواست فسخ داد', 'terminate:approved1': 'فسخ را تأیید کرد (تأیید اول)', 'terminate:cancelled': 'درخواست فسخ را لغو کرد' };
 
 const isRegistered = (s: ContractStatus) => s !== 'DRAFT' && s !== 'SUBMITTED' && s !== 'REVIEW';
 const daysLeft = (c: Contract): number | null => {
@@ -350,16 +350,22 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
       setBusy('');
     }
   };
-  const move = async (status: 'ACTIVE' | 'COMPLETED' | 'TERMINATED') => {
-    if (status === 'TERMINATED' && !(await askConfirm('این قرارداد «فسخ‌شده» شود؟', { tone: 'danger', title: 'فسخ قرارداد', confirmText: 'بله، فسخ شود' }))) return;
-    setBusy(status);
+  // A registered contract keeps its status. Only «فسخ» is possible, and it takes the secretariat's request plus two DIFFERENT confirmations (the first from the CEO).
+  const isCeo = currentUser.role === 'SUPER_ADMIN' || currentUser.canSignOfficialLetters === true;
+  const tr = c.terminationRequest;
+  const terminate = async (action: 'request' | 'approve' | 'cancel') => {
+    if (action === 'request' && !note.trim()) { showToast('دلیل فسخ را در کادر توضیح بنویسید.'); return; }
+    const q = action === 'request' ? 'درخواست فسخ این قرارداد ثبت شود؟ برای فسخ شدن، مدیرعامل و یک نفر دیگر باید جداگانه تأیید کنند.'
+      : action === 'approve' ? (tr && tr.approvals.length >= 1 ? 'تأیید دوم: با این تأیید قرارداد برای همیشه «فسخ‌شده» می‌شود. تأیید می‌کنید؟' : 'تأیید اول (مدیرعامل): فسخ این قرارداد تأیید شود؟') : 'درخواست فسخ لغو شود؟';
+    if (!(await askConfirm(q, { tone: 'danger', title: 'فسخ قرارداد', confirmText: action === 'request' ? 'بله، درخواست شود' : action === 'approve' ? 'بله، تأیید می‌کنم' : 'بله، لغو شود' }))) return;
+    setBusy('term-' + action);
     try {
-      await api.contractStatus(c.id, status, note);
-      showToast('وضعیت قرارداد عوض شد.');
+      await api.contractStatus(c.id, action, note);
+      showToast(action === 'approve' && tr && tr.approvals.length >= 1 ? 'قرارداد فسخ شد.' : 'انجام شد.');
       onChanged();
       onClose();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'تغییر نکرد.');
+      showToast(e instanceof Error ? e.message : 'انجام نشد.');
     } finally {
       setBusy('');
     }
@@ -471,17 +477,32 @@ const ContractDialog: React.FC<{ initial: Contract; rights: { secretariat: boole
       </div>
       <div><label className={label}>یادداشت داخلی</label><textarea className={`${field} min-h-[60px]`} value={c.notes || ''} disabled={!editable} onChange={(e) => set({ notes: e.target.value })} placeholder="فقط برای خودتان؛ چاپ نمی‌شود" /></div>
 
-      {isRegistered(c.status) && rights.secretariat && (
+      {isRegistered(c.status) && c.status !== 'TERMINATED' && (rights.secretariat || isCeo) && (
         <div className="rounded-2xl border border-[#EBDBCE] bg-[#FAF5F1]/70 p-3 space-y-2" data-contract-status>
-          <div className="text-[11px] font-black text-[#3A241F]">وضعیت قرارداد (دبیرخانه)</div>
-          <input className={field} value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیح (اختیاری)" />
-          <div className="flex flex-wrap gap-2">
-            {c.status !== 'ACTIVE' && <Ib icon={CheckCircle2} text="امضا شد؛ جاری" onClick={() => void move('ACTIVE')} busy={busy === 'ACTIVE'} tone="bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100" />}
-            {c.status !== 'COMPLETED' && <Ib icon={BookMarked} text="خاتمه یافت" onClick={() => void move('COMPLETED')} busy={busy === 'COMPLETED'} tone="bg-violet-50 text-violet-800 border-violet-200 hover:bg-violet-100" />}
-            {c.status !== 'TERMINATED' && <Ib icon={XCircle} text="فسخ شد" onClick={() => void move('TERMINATED')} busy={busy === 'TERMINATED'} tone="bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100" />}
-          </div>
+          <div className="text-[11px] font-black text-[#3A241F] flex items-center gap-1.5"><Lock className="w-3.5 h-3.5" />وضعیت قرارداد ثبت‌شده تغییر نمی‌کند؛ فقط «فسخ» ممکن است</div>
+          {!tr ? (
+            <>
+              <p className="text-[10.5px] font-bold text-[#8C6F66] leading-5">فسخ دو تأییدیهٔ جدا از دو نفر مختلف می‌خواهد: تأیید اول با مدیرعامل است و تأیید دوم با یک نفر دیگر از دبیرخانه.</p>
+              <input className={field} value={note} onChange={(e) => setNote(e.target.value)} placeholder="دلیل فسخ (الزامی)" />
+              <Ib icon={XCircle} text="درخواست فسخ" onClick={() => void terminate('request')} busy={busy === 'term-request'} tone="bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100" />
+            </>
+          ) : (
+            <div className="space-y-2" data-contract-terminate>
+              <div className="text-[11.5px] font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 leading-6">درخواست فسخ از «{tr.byName}»: {tr.reason}</div>
+              <div className="text-[11px] font-bold text-[#3A241F] space-y-1">
+                <div>{tr.approvals[0] ? `✓ تأیید اول: ${tr.approvals[0].byName}` : '○ تأیید اول: منتظر مدیرعامل'}</div>
+                <div>{tr.approvals[1] ? `✓ تأیید دوم: ${tr.approvals[1].byName}` : '○ تأیید دوم: منتظر یک نفر دیگر'}</div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {((tr.approvals.length === 0 && isCeo) || (tr.approvals.length === 1 && tr.approvals[0].byId !== currentUser.id && (rights.secretariat || isCeo))) && <Ib icon={CheckCircle2} text={tr.approvals.length === 0 ? 'تأیید اول (مدیرعامل)' : 'تأیید دوم'} onClick={() => void terminate('approve')} busy={busy === 'term-approve'} tone="bg-rose-600 text-white border-rose-600 hover:bg-rose-700" />}
+                {(tr.byId === currentUser.id || isCeo) && <Ib icon={X} text="لغو درخواست" onClick={() => void terminate('cancel')} busy={busy === 'term-cancel'} tone="bg-white text-[#3A241F] border-[#EBDBCE] hover:bg-[#FAF5F1]" />}
+              </div>
+              {tr.approvals.length === 1 && tr.approvals[0].byId === currentUser.id && <p className="text-[10.5px] font-bold text-[#8C6F66]">تأیید دوم باید از شخص دیگری باشد.</p>}
+            </div>
+          )}
         </div>
       )}
+
 
       {isRegistered(c.status) && <SignedScans c={c} canRemove={rights.secretariat || currentUser.role === 'SUPER_ADMIN'} onChanged={onChanged} />}
       <SignersEditor c={c} set={set} disabled={!editable} />
