@@ -155,8 +155,19 @@ func addSepidar(ctx context.Context, now time.Time, by map[string]account) error
 		{"id": 505, "code": "10505", "name": "داروسازی سلامت (آقای حیدری)", "phones": []string{"09124445566"}, "nationalId": ""}}); err != nil {
 		return err
 	}
-	if err := cache("balances", []jsonx.M{{"CustomerID": 501, "Title": "نرگس موسوی", "Remainder": 36000000}, {"CustomerID": 502, "Title": "حسین کاظمی", "Remainder": 0},
-		{"CustomerID": 503, "Title": "رضا حیدری", "Remainder": 18600000}, {"CustomerID": 504, "Title": "کامپیوتر آوا", "Remainder": 12000000}}); err != nil {
+	balances := []jsonx.M{{"CustomerID": 501, "Title": "نرگس موسوی", "Remainder": 36000000}, {"CustomerID": 502, "Title": "حسین کاظمی", "Remainder": 0},
+		{"CustomerID": 503, "Title": "رضا حیدری", "Remainder": 18600000}, {"CustomerID": 504, "Title": "کامپیوتر آوا", "Remainder": 12000000}}
+	// more customers tied to Sepidar, so the list shows debtors (positive), good payers (settled) and customers who paid ahead (negative)
+	remainders := []int{84000000, 0, 27500000, -9600000, 0, 4200000, 0, 152000000, -3000000, 0, 61000000, 0}
+	crows, _ := queryRows(ctx, `SELECT id, data FROM crm_customers WHERE id LIKE 'demo-c%' AND id NOT IN ('demo-c1','demo-c2','demo-c3','demo-c4') ORDER BY id LIMIT 12`)
+	var extraLinks [][]any
+	for i, cr := range crows {
+		sid := 600 + i
+		name, _ := cr.data["name"].(string)
+		balances = append(balances, jsonx.M{"CustomerID": sid, "Title": name, "Remainder": remainders[i%len(remainders)]})
+		extraLinks = append(extraLinks, []any{"customer", cr.id, sid, nil})
+	}
+	if err := cache("balances", balances); err != nil {
 		return err
 	}
 	if err := cache("bankAccounts", []jsonx.M{{"BankAccountID": 9, "DlTitle": "حساب جاری بانک ملت", "CurrencyRef": 1}, {"BankAccountID": 10, "DlTitle": "حساب جاری بانک پاسارگاد", "CurrencyRef": 1}}); err != nil {
@@ -188,7 +199,7 @@ func addSepidar(ctx context.Context, now time.Time, by map[string]account) error
 	if err := exec(ctx, `INSERT INTO settings (key, data) VALUES ('sepidarConnector', $1::jsonb) ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data`, jsonx.Encode(jsonx.M{"lastSeenAt": iso(now), "name": "سپیدار"})); err != nil {
 		return err
 	}
-	for _, l := range [][]any{{"customer", "demo-c2", 501, nil}, {"customer", "demo-c1", 502, nil}, {"quotation", "demo-d2", 901, 311}, {"invoice", "demo-d2", 701, 1182}} {
+	for _, l := range append([][]any{{"customer", "demo-c2", 501, nil}, {"customer", "demo-c1", 502, nil}, {"quotation", "demo-d2", 901, 311}, {"invoice", "demo-d2", 701, 1182}}, extraLinks...) {
 		if err := exec(ctx, `INSERT INTO sepidar_links (kind, ref, sepidar_id, number) VALUES ($1, $2, $3, $4)`, l...); err != nil {
 			return err
 		}
