@@ -14,12 +14,16 @@ interface Sample {
   ref?: RefType;
   /** 'customer' = a real customer of the demo (so the call card shows what is known about him), 'unknown' = a number nobody knows, 'ext' = an extension of a colleague */
   who?: 'customer' | 'unknown' | 'ext';
+  /** a fixed demo customer (its Sepidar balance decides the red / green strip in the call card) */
+  cid?: string;
 }
 
 /** Every kind of notification the system sends, grouped as the people in the office think of them. */
 const GROUPS: { name: string; items: Sample[] }[] = [
   { name: 'تماس', items: [
     { label: 'تماس ورودی', kind: 'call', title: 'تماس ورودی', body: 'مشتری شناخته‌شده زنگ می‌زند (کارت سابقه باز می‌شود)', ref: 'customer', who: 'customer' },
+    { label: 'تماس ورودی', kind: 'call', title: 'تماس ورودی', body: 'مشتری بدهکار در سپیدار زنگ می‌زند (نوار قرمز با مبلغ بدهی)', ref: 'customer', who: 'customer', cid: 'demo-c2' },
+    { label: 'تماس ورودی', kind: 'call', title: 'تماس ورودی', body: 'مشتری خوش‌حساب زنگ می‌زند (نوار سبز: بدون بدهی)', ref: 'customer', who: 'customer', cid: 'demo-c1' },
     { label: 'تماس ورودی', kind: 'call', title: 'تماس ورودی', body: 'شمارهٔ ناشناس (دکمهٔ «+ دفتر تلفن» می‌آید)', ref: 'phone', who: 'unknown' },
     { label: 'تماس ورودی', kind: 'call', title: 'تماس ورودی', body: 'یکی از همکاران با داخلی تماس گرفت', ref: 'phone', who: 'ext' },
     { label: 'تماس بی‌پاسخ', kind: 'call', title: 'تماس بی‌پاسخ', body: 'یک تماس را پاسخ ندادید', ref: 'customer', who: 'customer' },
@@ -101,11 +105,12 @@ export const DemoNotifyKey: React.FC = () => {
   const send = (s: Sample) => {
     seq += 1;
     let ref: AppNotification['ref'] = null;
-    if (s.ref && s.who === 'customer' && customer) ref = { type: 'customer', id: customer.id };
+    const cust = s.cid ? customers.find((c) => c.id === s.cid) || customer : customer;
+    if (s.ref && s.who === 'customer' && cust) ref = { type: 'customer', id: cust.id };
     else if (s.ref && s.who === 'unknown') ref = { type: 'phone', id: '09121234567' };
     else if (s.ref && s.who === 'ext') ref = { type: 'phone', id: '600' };
     else if (s.ref) ref = { type: s.ref, id: 'demo-' + seq };
-    const title = s.who === 'customer' && customer && s.kind === 'call' ? `${s.title} از «${customer.company || customer.name}»` : s.title;
+    const title = s.who === 'customer' && cust && s.kind === 'call' ? `${s.title} از «${cust.company || cust.name}»` : s.title;
     const n: AppNotification = { id: 'demo-' + Date.now() + '-' + seq, userId: loggedInUser.id, kind: s.kind, label: s.label, title, body: s.body, ref, createdAt: new Date().toISOString(), read: false };
     window.dispatchEvent(new CustomEvent('hoormand-demo-notify', { detail: n }));
   };

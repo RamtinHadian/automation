@@ -56,10 +56,9 @@ export const CustomerFinance: React.FC<{ customerId: string; compact?: boolean }
   const hasInvoices = !!data.invoices && data.invoices.length > 0;
   if (!hasBalance && !hasCredit && !hasInvoices && data.invoiceCount === undefined) return null; // nothing this person may see (e.g. no right to the money)
 
-  if (compact && hasBalance && !debtor && !hasCredit) return null; // a settled customer: nothing to say in the call pop-up
   if (compact) {
     return (
-      <div className={`px-3.5 border-t flex items-center justify-between gap-2 font-bold ${debtor ? 'py-3 border-rose-100 bg-rose-100 text-rose-950 text-[13px]' : paid ? 'py-2 border-emerald-100 bg-emerald-50 text-emerald-950 text-[11px]' : 'py-2 border-slate-100 bg-slate-50 text-slate-900 text-[11px]'}`} data-call-finance>
+      <div className={`px-3.5 border-t flex items-center justify-between gap-2 font-bold ${debtor ? 'py-3 border-rose-100 bg-rose-100 text-rose-950 text-[13px]' : paid ? 'py-2.5 border-emerald-200 bg-emerald-100 text-emerald-950 text-[12px]' : 'py-2 border-slate-100 bg-slate-50 text-slate-900 text-[11px]'}`} data-call-finance>
         <span className="flex items-center gap-1.5 min-w-0">
           <Landmark className={`w-3.5 h-3.5 shrink-0 ${debtor ? 'text-rose-700' : paid ? 'text-emerald-700' : 'text-slate-500'}`} />
           <span className="truncate">وضعیت مالی (سپیدار):</span>
