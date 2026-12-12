@@ -84,6 +84,25 @@ func pFail(key string) {
 	f.n++
 }
 
+// pDayLimit: wrong tries of one number over a whole day. The 15-minute block alone would still let a slow guesser (or one who comes
+// from many addresses) try about 570 codes a day against one number; with this cap the number is shut for the rest of the day after 20.
+const pDayLimit = 20
+
+func pDayKey(key string) string { return "phday:" + key }
+
+func pDayBlocked(key string) bool {
+	pMu.Lock()
+	defer pMu.Unlock()
+	now := time.Now()
+	n := 0
+	for _, t := range pRate[pDayKey(key)] {
+		if now.Sub(t) < 24*time.Hour {
+			n++
+		}
+	}
+	return n >= pDayLimit
+}
+
 // pAllow lets one key act `limit` times per window.
 func pAllow(key string, limit int, window time.Duration) bool {
 	pMu.Lock()
@@ -114,6 +133,10 @@ func supportSettings(ctx context.Context) jsonx.M {
 	}
 	if _, ok := s["portalEnabled"].(bool); !ok {
 		s["portalEnabled"] = true
+	}
+	// the SMS code is the default second step: it stays off only when the administrator switched it off on purpose
+	if _, ok := s["portalSmsLogin"].(bool); !ok {
+		s["portalSmsLogin"] = true
 	}
 	return s
 }
@@ -428,7 +451,7 @@ func portalLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	key := phoneKey(jsonx.Str(body, "phone"))
 	code := strings.TrimSpace(faDigits.Replace(jsonx.Str(body, "code")))
-	if pBlocked("ip:"+ip, 30) || (key != "" && pBlocked("ph:"+key, 6)) {
+	if pBlocked("ip:"+ip, 30) || (key != "" && (pBlocked("ph:"+key, 6) || pDayBlocked(key))) {
 		httpx.Error(w, http.StatusTooManyRequests, "تلاش‌های ناموفق زیاد است. ۱۵ دقیقه بعد دوباره امتحان کنید.")
 		return
 	}
@@ -436,6 +459,7 @@ func portalLogin(w http.ResponseWriter, r *http.Request) {
 		pFail("ip:" + ip)
 		if key != "" {
 			pFail("ph:" + key)
+			pAllow(pDayKey(key), pDayLimit+1000, 24*time.Hour) // records one wrong try for the day
 		}
 		httpx.Error(w, http.StatusUnauthorized, "شمارهٔ موبایل یا چهار رقم آخر کد ملی درست نیست، یا پشتیبانی شما فعال نیست.")
 	}
@@ -503,6 +527,7 @@ func portalLogin(w http.ResponseWriter, r *http.Request) {
 			if !portalOTPCheck(customer, entered) {
 				pFail("ip:" + ip)
 				pFail("ph:" + key)
+				pAllow(pDayKey(key), pDayLimit+1000, 24*time.Hour)
 				httpx.Error(w, http.StatusUnauthorized, "کد پیامکی درست نیست یا منقضی شده است.")
 				return
 			}

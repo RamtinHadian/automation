@@ -2,6 +2,7 @@ package api
 
 import (
 	"testing"
+	"time"
 
 	"automation/server/internal/auth"
 )
@@ -31,5 +32,22 @@ func TestPortalOTP(t *testing.T) {
 	}
 	if portalOTPCheck("c3", code) {
 		t.Fatal("the code still worked after too many wrong tries")
+	}
+}
+
+func TestPortalDayLimit(t *testing.T) {
+	key := "9120000000"
+	for i := 0; i < pDayLimit-1; i++ {
+		pAllow(pDayKey(key), pDayLimit+1000, 24*time.Hour)
+	}
+	if pDayBlocked(key) {
+		t.Fatal("blocked before the limit")
+	}
+	pAllow(pDayKey(key), pDayLimit+1000, 24*time.Hour)
+	if !pDayBlocked(key) {
+		t.Fatal("not blocked after the daily limit")
+	}
+	if pDayBlocked("9129999999") {
+		t.Fatal("another number was blocked")
 	}
 }
