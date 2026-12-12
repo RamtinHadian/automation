@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from './api';
 import type { Campaign } from '../types';
 
-export interface CampaignDiscount { percent: number; name: string; id: string }
+export interface CampaignDiscount { percent: number; name: string; id: string; servicesOnly?: boolean }
 
 const atTime = (day: string | undefined, time: string | undefined, fallback: string) => (day ? new Date(`${day}T${/^\d{1,2}:\d{2}$/.test(time || '') ? (time as string).padStart(5, '0') : fallback}:00`) : null);
 
@@ -24,7 +24,7 @@ export const campaignDiscountFor = (list: Campaign[], customerId: string | undef
   for (const c of list) {
     if (!(c.customerIds || []).includes(customerId) || !discountRunning(c, at)) continue;
     const pct = Math.min(100, c.discountPercent || 0);
-    if (!best || pct > best.percent) best = { percent: pct, name: c.name, id: c.id };
+    if (!best || pct > best.percent) best = { percent: pct, name: c.name, id: c.id, servicesOnly: !!c.discountServicesOnly };
   }
   return best;
 };

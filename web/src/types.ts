@@ -440,6 +440,8 @@ export interface ProformaItem {
   unitPrice: number;
   /** Fixed discount on this row, Toman. */
   discount?: number;
+  /** the row discount was put in by itself from a running «services only» campaign (it follows quantity and price until the person types his own) */
+  campaignDiscount?: boolean;
 }
 
 export type ProformaSectionId = 'meta' | 'parties' | 'items' | 'totals' | 'terms' | 'signatures';
@@ -1388,6 +1390,8 @@ export interface Campaign {
   discountFromTime?: string;
   discountTo?: string;
   discountToTime?: string;
+  /** the campaign discount is given on the service lines only (goods are not discounted) */
+  discountServicesOnly?: boolean;
   createdById?: string;
   createdByName?: string;
   createdAt?: string;

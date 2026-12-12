@@ -78,9 +78,10 @@ export const ProformaModal: React.FC<{
   // a running campaign discount of this customer is put in by itself (only for a proforma not yet issued whose discount was never set, and until the user types his own)
   const campaign = useCampaignDiscount(customer?.id || deal.customerId);
   const discountTouched = React.useRef(false);
-  const campaignApplied = !!campaign && deal.discountPercent === undefined && !deal.proformaNumber && !discountTouched.current && discountPercent >= campaign.percent;
+  // a «services only» campaign never sets the overall percent: it puts a discount on each service line instead (see the effect below)
+  const campaignApplied = !!campaign && !campaign.servicesOnly && deal.discountPercent === undefined && !deal.proformaNumber && !discountTouched.current && discountPercent >= campaign.percent;
   useEffect(() => {
-    if (campaign && deal.discountPercent === undefined && !deal.proformaNumber && !discountTouched.current) setDiscountPercent((cur) => Math.max(cur, campaign.percent));
+    if (campaign && !campaign.servicesOnly && deal.discountPercent === undefined && !deal.proformaNumber && !discountTouched.current) setDiscountPercent((cur) => Math.max(cur, campaign.percent));
   }, [campaign]); // eslint-disable-line react-hooks/exhaustive-deps
   // the warehouse: what is in stock and the prices of the product, to put next to each line
   const codeLocked = useWarehouseCodeLock();
@@ -239,6 +240,26 @@ export const ProformaModal: React.FC<{
 
   const totals = useMemo(() => proformaTotals(items, discountPercent, taxPercent), [items, discountPercent, taxPercent]);
   const patchItem = (i: number, u: Partial<ProformaItem>) => setItems((p) => p.map((x, idx) => (idx === i ? { ...x, ...u } : x)));
+  // a running «services only» campaign: each service line (a product the warehouse marks as a service) gets the campaign percent as its own row discount; it follows the line's
+  // quantity and price until the person types a discount of his own on that line. Goods and free-text lines are never touched. Only for a proforma not yet issued.
+  const svcCampaign = campaign?.servicesOnly && !deal.proformaNumber ? campaign : null;
+  const campaignSvcPercent = svcCampaign?.percent;
+  useEffect(() => {
+    if (campaignSvcPercent === undefined || !catalog.length) return;
+    const isSvc = (code?: string) => !!code && catalog.some((p) => p.code === code && p.kind === 'service');
+    setItems((cur) => {
+      let changed = false;
+      const next = cur.map((it) => {
+        if (!isSvc(it.code)) return it;
+        if ((it.discount || 0) > 0 && !it.campaignDiscount) return it; // the person's own discount stays
+        const d = Math.round((Math.max(0, it.qty * it.unitPrice) * campaignSvcPercent) / 100);
+        if (it.campaignDiscount && (it.discount || 0) === d) return it;
+        changed = true;
+        return { ...it, discount: d, campaignDiscount: true };
+      });
+      return changed ? next : cur;
+    });
+  }, [campaignSvcPercent, catalog, items]);
   const okItems = items.filter((i) => i.title.trim() && i.qty > 0);
   const problems = official ? officialProblems(f, okItems) : [];
 
@@ -533,7 +554,7 @@ export const ProformaModal: React.FC<{
                   </div>
                   <div>
                     <label className={label}>تخفیف ردیف ({unitName()})</label>
-                    <input className={field} inputMode="numeric" value={it.discount ? toman(it.discount) : ''} onChange={(e) => patchItem(i, { discount: fromDisplay(parseNumber(e.target.value)) })} />
+                    <input className={field} inputMode="numeric" value={it.discount ? toman(it.discount) : ''} onChange={(e) => patchItem(i, { discount: fromDisplay(parseNumber(e.target.value)), campaignDiscount: false })} />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -574,6 +595,7 @@ export const ProformaModal: React.FC<{
               <label className={label}>تخفیف کل (٪)</label>
               <input className={field} inputMode="numeric" value={discountPercent ? toPersianDigits(discountPercent) : ''} onChange={(e) => { discountTouched.current = true; setDiscountPercent(Math.min(100, parseNumber(e.target.value))); }} placeholder="۰" />
               {campaign && campaignApplied && <div className="mt-1 text-[10.5px] font-black text-fuchsia-700" data-campaign-discount>تخفیف کمپین «{campaign.name}» اعمال شد</div>}
+              {svcCampaign && <div className="mt-1 text-[10.5px] font-black text-fuchsia-700" data-campaign-services-discount>تخفیف کمپین «{svcCampaign.name}» ({toPersianDigits(svcCampaign.percent)}٪) فقط روی ردیف‌های خدمات اعمال می‌شود.</div>}
             </div>
             <div>
               <label className={label}>مالیات (٪)</label>
