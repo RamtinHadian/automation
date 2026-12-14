@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MessageSquareText, Plus, Search, Trash2, X } from 'lucide-react';
+import { Check, MessageSquareText, Pencil, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { api } from '../../lib/api';
 
 const DEFAULTS = [
@@ -45,19 +45,24 @@ export const PhraseChips: React.FC<{ sources: string[]; onPick: (text: string) =
   const learned = useMemo(() => commonPhrases(sources, 24), [sources]);
   const [open, setOpen] = useState(false);
   const [mine, setMine] = useState<string[]>([]);
+  const [hidden, setHidden] = useState<string[]>([]);
+  // the row being edited: its key (own or suggested + the text) and the new text
+  const [edit, setEdit] = useState<{ key: string; old: string; own: boolean; text: string } | null>(null);
   const [q, setQ] = useState('');
   const [draft, setDraft] = useState('');
   const search = useRef<HTMLInputElement>(null);
-  const save = (list: string[]) => {
+  const save = (list: string[], hid: string[] = hidden) => {
     setMine(list);
-    api.saveMyPhrases(list).then((r) => setMine(r.phrases)).catch(() => {});
+    setHidden(hid);
+    api.saveMyPhrases(list, hid).then((r) => { setMine(r.phrases); setHidden(r.hidden || []); }).catch(() => {});
   };
   useEffect(() => {
     let live = true;
     api.myPhrases().then((r) => {
       if (!live) return;
       const old = oldLocal();
-      if (r.phrases.length === 0 && old.length > 0) { setMine(old); api.saveMyPhrases(old).then((x) => { if (live) setMine(x.phrases); try { localStorage.removeItem(OLD_KEY); } catch { /* ignore */ } }).catch(() => {}); }
+      setHidden(r.hidden || []);
+      if (r.phrases.length === 0 && old.length > 0) { setMine(old); api.saveMyPhrases(old, r.hidden || []).then((x) => { if (live) setMine(x.phrases); try { localStorage.removeItem(OLD_KEY); } catch { /* ignore */ } }).catch(() => {}); }
       else setMine(r.phrases);
     }).catch(() => {});
     return () => { live = false; };
@@ -71,7 +76,7 @@ export const PhraseChips: React.FC<{ sources: string[]; onPick: (text: string) =
   }, [open]);
   const match = (t: string) => !q.trim() || t.includes(q.trim());
   const mineShown = mine.filter(match);
-  const learnedShown = learned.filter((p) => !mine.includes(p)).filter(match);
+  const learnedShown = learned.filter((p) => !mine.includes(p) && !hidden.includes(p)).filter(match);
   const pick = (t: string) => { setOpen(false); setQ(''); onPick(t); };
   const add = () => {
     const t = draft.replace(/\s+/g, ' ').trim();
@@ -79,12 +84,35 @@ export const PhraseChips: React.FC<{ sources: string[]; onPick: (text: string) =
     if (!mine.includes(t)) save([t, ...mine]);
     setDraft('');
   };
-  const row = (t: string, own: boolean) => (
-    <div key={(own ? 'm:' : 'l:') + t} className="flex items-stretch gap-1.5">
-      <button type="button" onClick={() => pick(t)} className="flex-1 min-w-0 text-right px-3.5 py-2.5 rounded-xl border border-[#EBDBCE] bg-white hover:bg-violet-50 hover:border-violet-300 text-xs font-bold text-[#3A241F] leading-6 cursor-pointer transition-colors" data-phrase-item>{t}</button>
-      {own && <button type="button" onClick={() => save(mine.filter((x) => x !== t))} aria-label="حذف این پاسخ" className="px-2.5 rounded-xl border border-[#EBDBCE] bg-white text-rose-600 hover:bg-rose-50 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>}
-    </div>
-  );
+  const remove = (t: string, own: boolean) => { if (own) save(mine.filter((x) => x !== t)); else save(mine, [...hidden, t]); };
+  const commitEdit = () => {
+    if (!edit) return;
+    const text = edit.text.replace(/\s+/g, ' ').trim();
+    if (!text) { setEdit(null); return; }
+    if (text === edit.old) { setEdit(null); return; }
+    if (edit.own) save([text, ...mine.filter((x) => x !== edit.old && x !== text)]);
+    else save([text, ...mine.filter((x) => x !== text)], [...hidden, edit.old]); // a suggested sentence that is changed becomes the person's own and the suggested one goes away for him
+    setEdit(null);
+  };
+  const row = (t: string, own: boolean) => {
+    const key = (own ? 'm:' : 'l:') + t;
+    if (edit?.key === key) {
+      return (
+        <div key={key} className="flex items-stretch gap-1.5" data-phrase-editing>
+          <input autoFocus value={edit.text} maxLength={200} onChange={(e) => setEdit({ ...edit, text: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); commitEdit(); } else if (e.key === 'Escape') { e.stopPropagation(); setEdit(null); } }} className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-violet-300 bg-white text-xs font-bold text-[#3A241F] outline-hidden focus:ring-2 focus:ring-violet-500/20" />
+          <button type="button" onClick={commitEdit} aria-label="ذخیرهٔ ویرایش" className="px-2.5 rounded-xl bg-violet-600 text-white cursor-pointer"><Check className="w-4 h-4" /></button>
+          <button type="button" onClick={() => setEdit(null)} aria-label="انصراف" className="px-2.5 rounded-xl border border-[#EBDBCE] bg-white text-[#8C6F66] cursor-pointer"><X className="w-4 h-4" /></button>
+        </div>
+      );
+    }
+    return (
+      <div key={key} className="flex items-stretch gap-1.5">
+        <button type="button" onClick={() => pick(t)} className="flex-1 min-w-0 text-right px-3.5 py-2.5 rounded-xl border border-[#EBDBCE] bg-white hover:bg-violet-50 hover:border-violet-300 text-xs font-bold text-[#3A241F] leading-6 cursor-pointer transition-colors" data-phrase-item>{t}</button>
+        <button type="button" onClick={() => setEdit({ key, old: t, own, text: t })} aria-label="ویرایش این پاسخ" className="px-2.5 rounded-xl border border-[#EBDBCE] bg-white text-violet-700 hover:bg-violet-50 cursor-pointer" data-phrase-edit><Pencil className="w-3.5 h-3.5" /></button>
+        <button type="button" onClick={() => remove(t, own)} aria-label="حذف این پاسخ" className="px-2.5 rounded-xl border border-[#EBDBCE] bg-white text-rose-600 hover:bg-rose-50 cursor-pointer" data-phrase-delete><Trash2 className="w-3.5 h-3.5" /></button>
+      </div>
+    );
+  };
   return (
     <div className="mb-2">
       <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-violet-200 bg-violet-50 text-[11px] font-black text-violet-800 hover:bg-violet-100 cursor-pointer" data-phrase-open>
@@ -114,9 +142,10 @@ export const PhraseChips: React.FC<{ sources: string[]; onPick: (text: string) =
               {learnedShown.length > 0 && (
                 <div className="space-y-1.5"><div className="text-[11px] font-black text-[#8C6F66]">پرتکرار و پیشنهادی</div>{learnedShown.map((t) => row(t, false))}</div>
               )}
+              {hidden.length > 0 && <button type="button" onClick={() => save(mine, [])} className="flex items-center gap-1.5 text-[11px] font-black text-[#8C6F66] hover:text-violet-700 cursor-pointer" data-phrase-restore><RotateCcw className="w-3 h-3" />بازگرداندن پاسخ‌های پیشنهادیِ پاک‌شده ({hidden.length.toLocaleString('fa-IR')})</button>}
               {mineShown.length + learnedShown.length === 0 && <div className="text-center text-xs font-bold text-gray-400 py-8">پاسخی پیدا نشد؛ بالا می‌توانید پاسخ خودتان را اضافه کنید.</div>}
             </div>
-            <div className="px-5 py-2.5 border-t border-[#EBDBCE] text-[10.5px] font-bold text-[#8C6F66]">با زدن روی هر پاسخ، پنجره بسته می‌شود و همان متن در کادر می‌نشیند. پاسخ‌های «من» فقط برای خود شما نمایش داده می‌شود و با دکمهٔ سطل زباله پاک می‌شود.</div>
+            <div className="px-5 py-2.5 border-t border-[#EBDBCE] text-[10.5px] font-bold text-[#8C6F66]">با زدن روی هر پاسخ، پنجره بسته می‌شود و همان متن در کادر می‌نشیند. هر پاسخ را می‌توانید با مداد ویرایش و با سطل زباله پاک کنید؛ این تغییرها فقط برای خود شماست و دیگران نمی‌بینند.</div>
           </div>
         </div>, document.body)}
     </div>

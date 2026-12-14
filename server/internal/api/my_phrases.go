@@ -23,11 +23,15 @@ func myPhrasesGet(w http.ResponseWriter, r *http.Request) {
 	me := auth.Current(r)
 	var raw []byte
 	_ = store.Pool.QueryRow(r.Context(), `SELECT data FROM settings WHERE key = $1`, myPhrasesKey(me)).Scan(&raw)
-	list := jsonx.Strings(jsonx.Decode(raw), "phrases")
+	d := jsonx.Decode(raw)
+	list, hidden := jsonx.Strings(d, "phrases"), jsonx.Strings(d, "hidden")
 	if list == nil {
 		list = []string{}
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{"phrases": list})
+	if hidden == nil {
+		hidden = []string{}
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"phrases": list, "hidden": hidden})
 }
 
 // PUT /api/my/phrases {phrases: [...]}
@@ -37,24 +41,29 @@ func myPhrasesPut(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out := []string{}
-	seen := map[string]bool{}
-	for _, t := range jsonx.Strings(body, "phrases") {
-		t = strings.Join(strings.Fields(t), " ")
-		if t == "" || utf8.RuneCountInString(t) > 200 || seen[t] {
-			continue
+	clean := func(in []string, max int) []string {
+		out := []string{}
+		seen := map[string]bool{}
+		for _, t := range in {
+			t = strings.Join(strings.Fields(t), " ")
+			if t == "" || utf8.RuneCountInString(t) > 200 || seen[t] {
+				continue
+			}
+			seen[t] = true
+			out = append(out, t)
+			if len(out) >= max {
+				break
+			}
 		}
-		seen[t] = true
-		out = append(out, t)
-		if len(out) >= maxMyPhrases {
-			break
-		}
+		return out
 	}
-	if _, err := store.Pool.Exec(r.Context(), `INSERT INTO settings (key, data) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET data = $2::jsonb`, myPhrasesKey(me), jsonx.Encode(jsonx.M{"phrases": out})); err != nil {
+	out := clean(jsonx.Strings(body, "phrases"), maxMyPhrases)
+	hidden := clean(jsonx.Strings(body, "hidden"), 200) // suggested sentences this person took off his own list
+	if _, err := store.Pool.Exec(r.Context(), `INSERT INTO settings (key, data) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET data = $2::jsonb`, myPhrasesKey(me), jsonx.Encode(jsonx.M{"phrases": out, "hidden": hidden})); err != nil {
 		internalError(w)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true, "phrases": out})
+	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true, "phrases": out, "hidden": hidden})
 }
 
 func registerMyPhrases(mux *http.ServeMux) {
