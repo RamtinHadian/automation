@@ -329,6 +329,8 @@ export interface Deal {
   discountPercent?: number;
   taxPercent?: number;
   proformaNumber?: string;
+  /** the discount campaign this proforma / invoice was issued under (for the campaign report) */
+  campaign?: DealCampaign;
   /** an invoice issued straight to a customer (no proforma, not an opportunity of the pipeline) */
   standalone?: boolean;
   /** Which company issues the proforma («main» = the organisation itself, else the id of a ProformaIssuer). */
@@ -1394,10 +1396,31 @@ export interface Campaign {
   discountServicesOnly?: boolean;
   /** the subscribers of the campaign, each with a discount window of their own (set from the package they bought). A customer who is listed here gets the discount only inside his own window, even while the campaign itself is running. */
   discountMembers?: CampaignDiscountMember[];
+  /** show this campaign on proformas and invoices: the person who issues one can put the customer into it there */
+  showOnInvoice?: boolean;
+  /** the packages the campaign designer wrote (name, months, percent): the choices when a subscriber is added or an invoice is issued; none = the standard 1 / 3 / 6 / 12 months */
+  discountPackages?: CampaignPackage[];
   createdById?: string;
   createdByName?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+/** The campaign a proforma / invoice was issued under: what was given as discount (Toman) and at what percent. */
+export interface DealCampaign {
+  id: string;
+  name: string;
+  percent: number;
+  /** the discount this document gave in Toman (the percent part, or the service lines' discounts) */
+  amount: number;
+}
+
+/** A package of a discount campaign: how long (months; 0 = until the campaign's end) and how much. */
+export interface CampaignPackage {
+  id: string;
+  name: string;
+  months: number;
+  percent: number;
 }
 
 /** One subscriber of a discount campaign: his own percent and his own window (day + time), independent of the campaign's year. */

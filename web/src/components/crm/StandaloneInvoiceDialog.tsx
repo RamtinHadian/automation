@@ -2,7 +2,8 @@ import { CODE_LOCK_CLASS, CODE_LOCK_HINT, useWarehouseCodeLock } from '../../lib
 import { PriceBox } from '../common/PriceBox';
 import { enterNextKeyDown } from '../../lib/enterNext';
 import React, { useEffect, useMemo, useState } from 'react';
-import { useCampaignDiscount } from '../../lib/campaignDiscount';
+import { CampaignPick, joinCampaign, useCampaignDiscount, useJoinableCampaigns } from '../../lib/campaignDiscount';
+import { CampaignChoice } from './CampaignChoice';
 import { PackageSearch, Plus, Receipt, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
@@ -18,7 +19,7 @@ import { MoneyInput, digitsOf } from '../common/MoneyInput';
 import { askConfirm } from '../../lib/confirmDialog';
 import { InvoiceSepidarFields, InvoiceExtra, emptyInvoiceExtra } from './InvoiceSepidarFields';
 
-interface Row { title: string; code: string; unit: string; qty: string; price: string; discount: string }
+interface Row { title: string; code: string; unit: string; qty: string; price: string; discount: string; campaignDiscount?: boolean }
 const blank = (): Row => ({ title: '', code: '', unit: '', qty: '1', price: '', discount: '' });
 const inp = 'w-full px-3 py-2 rounded-xl border border-[#EBDBCE] bg-white text-xs font-bold text-[#3A241F] focus:outline-none focus:border-[#C98B6A]';
 const lbl = 'block text-[11px] font-black text-[#503730] mb-1 mt-2';
@@ -37,9 +38,17 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
   const [rows, setRows] = useState<Row[]>([blank()]);
   const [discountPercent, setDiscountPercent] = useState('0');
   // a running campaign discount of the chosen customer is put in by itself, until the user types his own
-  const campaign = useCampaignDiscount(customerId);
+  const autoCampaign = useCampaignDiscount(customerId);
+  // or the person puts the customer into a running campaign right here (the campaign picker)
+  const joinable = useJoinableCampaigns();
+  const [pick, setPick] = useState<CampaignPick | null>(null);
+  const campaign = pick ? { percent: pick.percent, name: pick.name, id: pick.id, servicesOnly: pick.servicesOnly } : autoCampaign;
   const [discTouched, setDiscTouched] = useState(false);
-  useEffect(() => { if (campaign && !discTouched) setDiscountPercent(String(campaign.percent)); if (!campaign && !discTouched) setDiscountPercent('0'); }, [campaign]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (campaign?.servicesOnly) { if (!discTouched) setDiscountPercent('0'); return; } // a «services only» campaign puts a discount on the service rows instead (the effect below)
+    if (campaign && (!discTouched || pick)) setDiscountPercent(String(campaign.percent));
+    if (!campaign && !discTouched) setDiscountPercent('0');
+  }, [campaign?.id, campaign?.percent, campaign?.servicesOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   const [taxPercent, setTaxPercent] = useState<string>(String(issuers[0].taxPercent ?? 0));
   const [note, setNote] = useState('');
   const [paidTick, setPaidTick] = useState(false);
@@ -63,6 +72,25 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
     });
     setPickFor(null);
   };
+  // a «services only» campaign: each service row (a product the warehouse marks as a service) gets the campaign percent as its own row discount, until the person types one of his own
+  const svcPercent = campaign?.servicesOnly ? campaign.percent : undefined;
+  useEffect(() => {
+    if (!catalog.length && svcPercent !== undefined) return;
+    const isSvc = (code: string) => !!code && catalog.some((p) => p.code === code && p.kind === 'service');
+    setRows((cur) => {
+      let changed = false;
+      const next = cur.map((r) => {
+        if (svcPercent === undefined) { if (r.campaignDiscount) { changed = true; return { ...r, discount: '', campaignDiscount: false }; } return r; }
+        if (!isSvc(r.code)) return r;
+        if (r.discount && !r.campaignDiscount) return r;
+        const d = String(Math.round((num(r.qty) * num(r.price) * svcPercent) / 100));
+        if (r.campaignDiscount && r.discount === d) return r;
+        changed = true;
+        return { ...r, discount: d, campaignDiscount: true };
+      });
+      return changed ? next : cur;
+    });
+  }, [svcPercent, catalog, rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const customer = customers.find((c) => c.id === customerId);
   const kind = issuer.kind === 'OFFICIAL' ? 'OFFICIAL' : 'UNOFFICIAL';
   const items = useMemo(() => rows.filter((r) => r.title.trim()).map((r) => ({ id: '', title: r.title.trim(), code: r.code.trim(), unit: r.unit.trim(), qty: num(r.qty) || 0, unitPrice: fromDisplay(num(r.price)), discount: fromDisplay(num(r.discount)) })), [rows]);
@@ -85,7 +113,16 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
     if (!ok) return;
     setBusy(true);
     try {
-      const r = await api.invoiceStandalone({ customerId, issuerId, kind, items: items.map(({ id: _id, ...x }) => ({ ...x, discount: x.discount || undefined })), discountPercent: Number(discountPercent) || 0, taxPercent: Number(taxPercent) || 0, note, paid: paidTick, ...extra });
+      let campaignRecord: { id: string; name: string; percent: number; amount: number } | undefined;
+      if (campaign) {
+        const svc = rows.filter((x) => x.campaignDiscount).reduce((s, x) => s + fromDisplay(num(x.discount)), 0);
+        campaignRecord = { id: campaign.id, name: campaign.name, percent: campaign.percent, amount: campaign.servicesOnly ? svc : Math.round((totals.gross - items.reduce((s, x) => s + (x.discount || 0), 0)) * (Number(discountPercent) || 0) / 100) };
+      }
+      if (pick && !pick.keep && pick.percent > 0) {
+        const c = joinable.find((x) => x.id === pick.id);
+        if (c) await joinCampaign(c, pick, customerId);
+      }
+      const r = await api.invoiceStandalone({ customerId, issuerId, kind, campaign: campaignRecord, items: items.map(({ id: _id, ...x }) => ({ ...x, discount: x.discount || undefined })), discountPercent: Number(discountPercent) || 0, taxPercent: Number(taxPercent) || 0, note, paid: paidTick, ...extra });
       showToast(`فاکتور ${toPersianDigits(r.number || '')} صادر شد.`);
       onIssued();
     } catch (e) {
@@ -160,6 +197,8 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
           <button type="button" onClick={() => setPickFor('new')} className="mt-2 ml-2 px-3 py-1.5 rounded-xl bg-violet-600 text-white text-[11px] font-black cursor-pointer" data-pick-product><PackageSearch className="w-3.5 h-3.5 inline ml-1" />انتخاب کالا از انبار</button>
           <button type="button" onClick={() => setRows((p) => [...p, blank()])} className="mt-2 px-3 py-1.5 rounded-xl border border-dashed border-[#C98B6A] text-[11px] font-black text-[#6E1B1B] cursor-pointer"><Plus className="w-3.5 h-3.5 inline ml-1" />ردیف تازه</button>
         </div>
+
+        <CampaignChoice customerId={customerId} value={pick} onChange={setPick} />
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div><label className={lbl}>تخفیف کل (٪)</label><input className={inp} inputMode="decimal" value={discountPercent} onChange={(e) => { setDiscTouched(true); setDiscountPercent(e.target.value.replace(/[^\d.]/g, '')); }} />{campaign && !discTouched && <div className="mt-1 text-[10.5px] font-black text-fuchsia-700" data-campaign-discount>تخفیف کمپین «{campaign.name}» اعمال شد</div>}</div>

@@ -7,6 +7,7 @@ import { isoToJalaliParts, todayIso } from '../../lib/taskDates';
 import { isCompleteMobile, isMobileNumber, normPhone, normText } from '../../lib/customerImport';
 import { JalaliDateField } from '../tasks/TasksView';
 import { Modal, field, label, SOURCES } from './crmUi';
+import { ComboField } from '../common/ComboField';
 import { PersonPicker, staffItems } from '../common/PersonPicker';
 import { IRAN_CITIES, PROVINCE_LIST } from '../../lib/iranCities';
 import { PhraseChips } from '../common/PhraseChips';
@@ -444,12 +445,7 @@ export const CustomerForm: React.FC<{
                 </div>
                 <div>
                   <label className={label}>نوع فعالیت / صنف</label>
-                  <input className={field} list="crm-shop-types" value={c.shopType || ''} onChange={(e) => patch({ shopType: e.target.value })} placeholder="مثلاً لوازم یدکی" />
-                  <datalist id="crm-shop-types">
-                    {[...new Set(customers.map((x) => (x.shopType || '').trim()).filter(Boolean))].map((x) => (
-                      <option key={x} value={x} />
-                    ))}
-                  </datalist>
+                  <ComboField className={field} placeholder="مثلاً لوازم یدکی" options={[...new Set(customers.map((x) => (x.shopType || '').trim()).filter(Boolean))]} value={c.shopType || ''} onChange={(v) => patch({ shopType: v })} />
                 </div>
                 <div className="sm:col-span-3 sm:max-w-sm">
                   <label className={label}>شمارهٔ پروانهٔ کسب / شناسهٔ صنفی</label>
@@ -702,13 +698,8 @@ export const CustomerForm: React.FC<{
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div data-source-required>
               <label className={label}>منبع آشنایی</label>
-              <input className={field + (sourceErr && !(c.source || '').trim() ? ' !border-rose-500 !ring-2 !ring-rose-200' : '')} list="crm-sources" value={c.source || ''} onChange={(e) => { patch({ source: e.target.value }); if (e.target.value.trim()) setSourceErr(false); }} aria-required="true" />
+              <ComboField className={field + (sourceErr && !(c.source || '').trim() ? ' !border-rose-500 !ring-2 !ring-rose-200' : '')} options={SOURCES} value={c.source || ''} onChange={(v) => { patch({ source: v }); if (v.trim()) setSourceErr(false); }} invalid={sourceErr && !(c.source || '').trim()} />
               {sourceErr && !(c.source || '').trim() && <div className="mt-1 text-[11px] font-bold text-rose-700">منبع آشنایی را انتخاب یا بنویسید؛ گزارش‌های بازاریابی از آن ساخته می‌شود.</div>}
-              <datalist id="crm-sources">
-                {SOURCES.map((s) => (
-                  <option key={s} value={s} />
-                ))}
-              </datalist>
             </div>
             <div>
               <label className={label}>وضعیت سرنخ</label>
@@ -719,13 +710,11 @@ export const CustomerForm: React.FC<{
             </div>
             <div>
               <label className={label}>صنعت</label>
-              <input className={field} list="crm-industries" value={c.industry || ''} onChange={(e) => patch({ industry: e.target.value })} />
-              <datalist id="crm-industries">{['کشاورزی', 'بانکداری', 'ساخت‌وساز', 'آموزش', 'انرژی', 'مالی', 'سلامت و درمان', 'فناوری اطلاعات', 'بیمه', 'تولید', 'رسانه', 'خرده‌فروشی', 'حمل‌ونقل', 'خدمات'].map((x) => <option key={x} value={x} />)}</datalist>
+              <ComboField className={field} options={['کشاورزی', 'بانکداری', 'ساخت‌وساز', 'آموزش', 'انرژی', 'مالی', 'سلامت و درمان', 'فناوری اطلاعات', 'بیمه', 'تولید', 'رسانه', 'خرده‌فروشی', 'حمل‌ونقل', 'خدمات']} value={c.industry || ''} onChange={(v) => patch({ industry: v })} />
             </div>
             <div>
               <label className={label}>پیشوند (عنوان)</label>
-              <input className={field} list="crm-prefixes" value={c.prefix || ''} onChange={(e) => patch({ prefix: e.target.value })} />
-              <datalist id="crm-prefixes">{['آقای', 'خانم', 'دکتر', 'مهندس', 'استاد', 'حاج‌آقا'].map((x) => <option key={x} value={x} />)}</datalist>
+              <ComboField className={field} options={['آقای', 'خانم', 'دکتر', 'مهندس', 'استاد', 'حاج‌آقا']} value={c.prefix || ''} onChange={(v) => patch({ prefix: v })} />
             </div>
             <div>
               <label className={label}>نقش (سمت)</label>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
-import { isoToJalaliParts, jalaliPartsToIso } from './taskDates';
+import { isoToJalaliParts, jalaliPartsToIso, todayIso } from './taskDates';
 import type { Campaign, CampaignDiscountMember } from '../types';
 
 export interface CampaignDiscount { percent: number; name: string; id: string; servicesOnly?: boolean }
@@ -84,4 +84,46 @@ export const useCampaignDiscount = (customerId?: string): CampaignDiscount | nul
     return () => { live = false; };
   }, [customerId]);
   return found;
+};
+
+export const forgetCampaigns = forgetCampaignCache;
+
+/** The campaigns a person can put a customer into when issuing: switched on, active, and not past their end day. */
+export const joinableCampaigns = (list: Campaign[], at = new Date()): Campaign[] => {
+  const day = todayIso();
+  return list.filter((c) => c.discountOn && c.showOnInvoice && c.status === 'ACTIVE' && !(c.discountTo && day > c.discountTo));
+};
+export const useJoinableCampaigns = (): Campaign[] => {
+  const [list, setList] = useState<Campaign[]>([]);
+  useEffect(() => {
+    let live = true;
+    load().then((l) => { if (live) setList(joinableCampaigns(l)); });
+    return () => { live = false; };
+  }, []);
+  return list;
+};
+
+/** What the person chose on the invoice: the campaign, the package (months; 0 = until the campaign's end) and the percent. `keep`: the customer is already a subscriber and keeps his running window. */
+export interface CampaignPick { id: string; name: string; percent: number; months: number; servicesOnly: boolean; keep?: boolean }
+
+export const nowTime = () => {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/** The window a new subscriber gets: from now, for the package months, or until the campaign's end day (a year when it has none). */
+export const pickWindow = (c: Campaign, months: number): { from: string; fromTime: string; to: string; toTime: string } => {
+  const from = todayIso();
+  const fromTime = nowTime();
+  if (months > 0) return { from, fromTime, to: addJalaliMonths(from, months), toTime: fromTime };
+  if (c.discountTo) return { from, fromTime, to: c.discountTo, toTime: c.discountToTime || '23:59' };
+  return { from, fromTime, to: addJalaliMonths(from, 12), toTime: fromTime };
+};
+
+/** Puts the customer into the campaign (the server keeps a running window and only starts a new one for a new or finished subscriber). */
+export const joinCampaign = async (c: Campaign, pick: CampaignPick, customerId: string) => {
+  if (pick.keep) return;
+  const w = pickWindow(c, pick.months);
+  await api.campaignJoin(c.id, { customerId, percent: pick.percent, months: pick.months || undefined, ...w });
+  forgetCampaignCache();
 };

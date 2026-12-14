@@ -6,6 +6,7 @@ import { addJalaliMonths, memberState } from '../../lib/campaignDiscount';
 import { formatTaskDate, todayIso } from '../../lib/taskDates';
 import { JalaliDateField } from '../tasks/TasksView';
 import { field, label } from './crmUi';
+import { PersonPicker, customerItems } from '../common/PersonPicker';
 
 const PACKAGES = [1, 3, 6, 12];
 const nowTime = () => {
@@ -44,9 +45,13 @@ export const CampaignDiscountMembers: React.FC<{ campaign: Campaign; customers: 
   const setStart = (from: string, fromTime: string) => {
     setF((cur) => (manualEnd || !cur.months ? { ...cur, from, fromTime } : { ...cur, from, fromTime, to: addJalaliMonths(from, cur.months), toTime: fromTime }));
   };
-  const pickPackage = (months: number) => {
+  const designed = (campaign.discountPackages || []).filter((x) => x.name.trim() || x.months > 0);
+  const pickPackage = (months: number, percent?: number) => {
     setManualEnd(false);
-    setF((cur) => ({ ...cur, months, to: addJalaliMonths(cur.from, months), toTime: cur.fromTime }));
+    setF((cur) => {
+      const to = months > 0 ? addJalaliMonths(cur.from, months) : campaign.discountTo || addJalaliMonths(cur.from, 12);
+      return { ...cur, months, to, toTime: months > 0 ? cur.fromTime : campaign.discountToTime || '23:59', ...(percent ? { percent: String(percent) } : {}) };
+    });
   };
 
   const outside = (() => {
@@ -105,12 +110,7 @@ export const CampaignDiscountMembers: React.FC<{ campaign: Campaign; customers: 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className={label}>مشترک</label>
-            <input className={field + ' mb-1.5'} placeholder="جستجوی نام…" value={q} onChange={(e) => setQ(e.target.value)} disabled={!!editing} />
-            <select className={field} value={f.customerId} onChange={(e) => setF({ ...f, customerId: e.target.value })} disabled={!!editing}>
-              <option value="">انتخاب مشترک…</option>
-              {editing && !matches.some((x) => x.id === f.customerId) && <option value={f.customerId}>{nameOf(f.customerId) || members.find((m) => m.customerId === f.customerId)?.name}</option>}
-              {matches.map((x) => <option key={x.id} value={x.id}>{x.name}{x.company ? ` — ${x.company}` : ''}</option>)}
-            </select>
+            <PersonPicker title="انتخاب مشترک از دفتر تلفن" placeholder="انتخاب مشترک…" items={customerItems(customers)} value={f.customerId} onChange={(id) => setF({ ...f, customerId: id })} disabled={!!editing} />
           </div>
           <div>
             <label className={label}>درصد تخفیف این مشترک (٪)</label>
@@ -118,9 +118,13 @@ export const CampaignDiscountMembers: React.FC<{ campaign: Campaign; customers: 
             <div className="mt-2">
               <span className={label}>مدت بسته</span>
               <div className="flex flex-wrap gap-1.5">
-                {PACKAGES.map((n) => (
-                  <button key={n} type="button" onClick={() => pickPackage(n)} className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer ${!manualEnd && f.months === n ? 'bg-fuchsia-600 text-white border-fuchsia-600' : 'bg-white text-[#3A241F] border-[#EBDBCE] hover:bg-[#FAF5F1]'}`}>{toPersianDigits(n)} ماهه</button>
-                ))}
+                {designed.length > 0
+                  ? designed.map((pk) => (
+                      <button key={pk.id} type="button" onClick={() => pickPackage(pk.months, pk.percent)} className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer ${!manualEnd && f.months === pk.months && Number(latin(f.percent)) === pk.percent ? 'bg-fuchsia-600 text-white border-fuchsia-600' : 'bg-white text-[#3A241F] border-[#EBDBCE] hover:bg-[#FAF5F1]'}`}>{pk.name.trim() || `${toPersianDigits(pk.months)} ماهه`}{pk.percent ? ` · ${toPersianDigits(pk.percent)}٪` : ''}</button>
+                    ))
+                  : PACKAGES.map((n) => (
+                      <button key={n} type="button" onClick={() => pickPackage(n)} className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer ${!manualEnd && f.months === n ? 'bg-fuchsia-600 text-white border-fuchsia-600' : 'bg-white text-[#3A241F] border-[#EBDBCE] hover:bg-[#FAF5F1]'}`}>{toPersianDigits(n)} ماهه</button>
+                    ))}
                 <button type="button" onClick={() => setManualEnd(true)} className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer ${manualEnd ? 'bg-fuchsia-600 text-white border-fuchsia-600' : 'bg-white text-[#3A241F] border-[#EBDBCE] hover:bg-[#FAF5F1]'}`}>تاریخ دلخواه</button>
               </div>
             </div>

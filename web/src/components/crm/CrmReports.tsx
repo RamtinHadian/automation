@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BadgeDollarSign, Download, Filter, MessageSquare, Moon, Tag, Target, Users, XCircle, ShieldAlert, Coins } from 'lucide-react';
+import { BadgeDollarSign, Download, Filter, Megaphone, MessageSquare, Moon, Tag, Target, Users, XCircle, ShieldAlert, Coins } from 'lucide-react';
+import { CampaignReport } from './CampaignReport';
 import { CrmActivity, Customer, Deal, User } from '../../types';
 import { downloadCsv } from '../../lib/csv';
 import { api } from '../../lib/api';
@@ -12,7 +13,7 @@ import { field, label } from './crmUi';
 import { useAppContext } from '../../context/AppContext';
 import { canSeeSalesTotals } from '../../lib/permissions';
 
-type Kind = 'buyers' | 'interactions' | 'quotes' | 'dormant' | 'needs' | 'lost' | 'quality' | 'profit';
+type Kind = 'buyers' | 'interactions' | 'quotes' | 'dormant' | 'needs' | 'lost' | 'quality' | 'profit' | 'campaigns';
 
 const REPORTS: [Kind, string, React.ElementType][] = [
   ['buyers', 'خریداران در بازه', BadgeDollarSign],
@@ -22,6 +23,7 @@ const REPORTS: [Kind, string, React.ElementType][] = [
   ['needs', 'نیاز مشتریان', Target],
   ['lost', 'دلایل ازدست‌رفتن فروش', XCircle],
   ['quality', 'کیفیت اطلاعات', ShieldAlert],
+  ['campaigns', 'کمپین‌های تخفیف', Megaphone],
 ];
 const ACT_LABEL: Record<string, string> = { NOTE: 'یادداشت', CALL: 'تماس', MEETING: 'جلسه', FOLLOWUP: 'پیگیری', MISSING: 'کالای ناموجود', QUOTE: 'قیمت داده شد' };
 
@@ -233,6 +235,8 @@ export const CrmReports: React.FC<{ customers: Customer[]; deals: Deal[]; activi
         ))}
       </div>
 
+      {kind === 'campaigns' && <CampaignReport customers={customers} deals={deals} canMoney={canSeeSalesTotals(currentUser)} onOpenCustomer={onOpenCustomer} />}
+      {kind !== 'campaigns' && (<>
       <div className="bg-white border border-[#EBDBCE] rounded-2xl p-3.5 space-y-3">
         <div className="flex items-center gap-2 text-xs font-black text-[#3A241F]"><Filter className="w-4 h-4 text-violet-600" />فیلتر و جستجوی پیشرفته</div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -384,6 +388,7 @@ export const CrmReports: React.FC<{ customers: Customer[]; deals: Deal[]; activi
         {rowCount === 0 && <div className="text-center text-xs font-bold text-gray-400 py-12">موردی با این فیلترها پیدا نشد.</div>}
       </div>
       <div className="text-[10px] font-bold text-[#8C6F66]">با کلیک روی هر ردیف، پروندهٔ مشتری باز می‌شود.</div>
+      </>)}
     </div>
   );
 };

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"math"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -98,6 +99,10 @@ func invoiceStandaloneIssue(w http.ResponseWriter, r *http.Request) {
 	}
 	if doc["proformaFields"] == nil {
 		doc["proformaFields"] = jsonx.M{}
+	}
+	// the discount campaign this invoice was issued under (for the campaign report): only its id, name, percent and the discount it gave
+	if cm := jsonx.Sub(body, "campaign"); cm != nil && strings.TrimSpace(jsonx.Str(cm, "id")) != "" {
+		doc["campaign"] = jsonx.M{"id": cutRunes(strings.TrimSpace(jsonx.Str(cm, "id")), 64), "name": cutRunes(strings.TrimSpace(jsonx.Str(cm, "name")), 200), "percent": math.Min(100, math.Max(0, jsonx.Num(cm["percent"]))), "amount": math.Min(1e13, math.Max(0, jsonx.Num(cm["amount"])))}
 	}
 	// the amount (after discount and tax) is computed here, the same way as for a proforma
 	doc["proformaNumber"] = "-"

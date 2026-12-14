@@ -15,6 +15,8 @@ import { NETWORKS, SocialLogo } from './SocialNetworks';
 import { InboxPanel } from './InboxPanel';
 import { JalaliDateField } from '../tasks/TasksView';
 import { CampaignDiscountMembers } from './CampaignDiscountMembers';
+import { CampaignPackagesEditor } from './CampaignPackagesEditor';
+import { PersonPickerMulti, customerItems } from '../common/PersonPicker';
 import { C, ChartCard, compact, Donut, HBars, SERIES } from '../admin/charts';
 
 /**
@@ -220,6 +222,8 @@ const CampaignForm: React.FC<{ value: Campaign; customers: Customer[]; staff: Us
                   </div>
                   <label className="flex items-start gap-2 text-xs font-black text-[#3A241F] cursor-pointer" data-campaign-services-only><input type="checkbox" className="accent-fuchsia-600 mt-0.5" checked={!!c.discountServicesOnly} onChange={(e) => p({ discountServicesOnly: e.target.checked })} /><span>تخفیف فقط روی خدمات<span className="block text-[10.5px] font-bold text-[#8C6F66] leading-5">ردیف‌هایی که در انبار «خدمت» هستند تخفیف می‌گیرند و کالاها نه؛ تخفیف هر ردیف خدمت به‌صورت مبلغ همان ردیف می‌نشیند.</span></span></label>
                   <p className="text-[11px] font-bold text-fuchsia-900 leading-6">پیش‌فاکتور یا فاکتوری که برای مشترکِ این کمپین صادر شود، تخفیف همان مشترک را خودکار می‌گیرد، تا وقتی مدت مخصوص خودش (پایین) تمام نشده؛ فروشنده می‌تواند عدد را دستی عوض کند. مشتری‌ای که فقط در فهرست «مشتریان این کمپین» (پایین صفحه) باشد و مشترک جدا نباشد، درصد پیش‌فاکتور را در بازهٔ خود کمپین می‌گیرد. اگر کمپین «لغو شده» یا «غیرفعال» باشد، تخفیفی اعمال نمی‌شود. اگر مشتری در چند کمپین باشد، بیشترین تخفیف می‌خورد.</p>
+                  <label className="flex items-start gap-2 text-xs font-black text-[#3A241F] cursor-pointer" data-campaign-on-invoice><input type="checkbox" className="accent-fuchsia-600 mt-0.5" checked={!!c.showOnInvoice} onChange={(e) => p({ showOnInvoice: e.target.checked })} /><span>نمایش در فاکتور و پیش‌فاکتور<span className="block text-[10.5px] font-bold text-[#8C6F66] leading-5">اگر تیک بخورد (و کمپین «فعال» باشد)، کسی که فاکتور یا پیش‌فاکتور صادر می‌کند می‌تواند مشتری را همان‌جا وارد این کمپین کند و تخفیفش را بگیرد.</span></span></label>
+                  <CampaignPackagesEditor packages={c.discountPackages || []} defaultPercent={c.discountPercent || 0} onChange={(pk) => p({ discountPackages: pk })} />
                   <CampaignDiscountMembers campaign={c} customers={customers} onChange={(members) => p({ discountMembers: members, customerIds: [...new Set([...(c.customerIds || []), ...members.map((m) => m.customerId)])] })} />
                   {!(c.customerIds || []).length && !(c.discountMembers || []).length && <p className="text-[11px] font-black text-rose-600">هنوز مشترک یا مشتری‌ای برای این کمپین انتخاب نشده.</p>}
                 </>
@@ -229,19 +233,7 @@ const CampaignForm: React.FC<{ value: Campaign; customers: Customer[]; staff: Us
           <div><label className={label}>توضیحات</label><textarea className={field + ' min-h-[80px]'} value={c.goal || ''} onChange={(e) => p({ goal: e.target.value })} /></div>
           <div>
             <label className={label}>مشتریان این کمپین ({toPersianDigits(chosen.size)} نفر)</label>
-            <input className={field + ' mb-2'} placeholder="جستجوی مشتری…" value={q} onChange={(e) => setQ(e.target.value)} />
-            <div className="flex items-center gap-3 mb-2 text-[11px] font-black">
-              <button type="button" onClick={() => p({ customerIds: [...new Set([...(c.customerIds || []), ...customers.filter((x) => !q || x.name.includes(q) || (x.company || '').includes(q)).map((x) => x.id)])] })} className="text-violet-700 hover:underline cursor-pointer" data-campaign-add-all>افزودن همهٔ {q ? 'نتیجه‌های جستجو' : 'مشتریان'}</button>
-              {chosen.size > 0 && <button type="button" onClick={() => p({ customerIds: [] })} className="text-rose-600 hover:underline cursor-pointer">برداشتن همه</button>}
-            </div>
-            <div className="max-h-40 overflow-y-auto border border-[#EBDBCE] rounded-xl divide-y divide-[#EBDBCE]/60">
-              {list.map((x) => (
-                <label key={x.id} className="flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-[#3A241F] cursor-pointer hover:bg-[#FAF5F1]">
-                  <input type="checkbox" className="accent-violet-600" checked={chosen.has(x.id)} onChange={(e) => { const s = new Set(chosen); if (e.target.checked) s.add(x.id); else s.delete(x.id); p({ customerIds: [...s] }); }} />
-                  <span className="truncate">{x.name}</span>
-                </label>
-              ))}
-            </div>
+            <PersonPickerMulti title="انتخاب مشتریان این کمپین" placeholder="انتخاب از دفتر تلفن…" items={customerItems(customers)} values={[...chosen]} onChange={(ids) => p({ customerIds: ids, discountMembers: (c.discountMembers || []).filter((m) => ids.includes(m.customerId)) })} />
           </div>
         </div>
         <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-[#EBDBCE]">

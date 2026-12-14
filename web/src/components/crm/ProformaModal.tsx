@@ -15,14 +15,15 @@ import { toPersianDigits } from '../../lib/jalali';
 import { addDaysIso, DEFAULT_PROFORMA_TERMS, nextProformaNumber, openProformaPdf, proformaTotals } from '../../lib/proformaPdf';
 import { normalizeTemplate } from '../../lib/proformaTemplates';
 import { todayIso } from '../../lib/taskDates';
-import { Customer, Deal, ProformaFields, ProformaIssuer, ProformaItem, SystemSettings } from '../../types';
+import { Customer, Deal, DealCampaign, ProformaFields, ProformaIssuer, ProformaItem, SystemSettings } from '../../types';
 import { JalaliDateField } from '../tasks/TasksView';
 import { formatMoney, fromDisplay, toDisplay, unitName } from '../../lib/money';
 import { WarehousePicker, WarehouseProduct } from './WarehousePicker';
 import { DeliveryMinutesDialog } from '../minutes/DeliveryMinutesDialog';
 import { ProformaShareDialog } from './ProformaShare';
 import { fold, matchesQuery, titledName } from '../../lib/customerSearch';
-import { useCampaignDiscount } from '../../lib/campaignDiscount';
+import { CampaignPick, joinCampaign, useCampaignDiscount, useJoinableCampaigns } from '../../lib/campaignDiscount';
+import { CampaignChoice } from './CampaignChoice';
 
 const toman = formatMoney;
 const parseNumber = (s: string) => {
@@ -55,7 +56,7 @@ export const ProformaModal: React.FC<{
   onClose: () => void;
   /** Called with the deal updated by the proforma (items, number, amount...). */
   onSave: (d: Deal) => void;
-}> = ({ deal, allDeals, customer, settings, issuerName, defaultDiscount, onClose, onSave }) => {
+}> = ({ deal, allDeals, customer, settings, issuerName, defaultDiscount, onClose, onSave: onSaveProp }) => {
   // A proforma that is made for the first time starts with every OPEN opportunity of this customer as a line (this one first); the lines that are not wanted are removed.
   // A proforma that already has its lines keeps them.
   const OPEN = ['NEW', 'CONTACTED', 'PROPOSAL', 'NEGOTIATION'];
@@ -76,10 +77,40 @@ export const ProformaModal: React.FC<{
   );
   const [discountPercent, setDiscountPercent] = useState(deal.discountPercent ?? (deal.proformaNumber ? 0 : defaultDiscount || 0));
   // a running campaign discount of this customer is put in by itself (only for a proforma not yet issued whose discount was never set, and until the user types his own)
-  const campaign = useCampaignDiscount(customer?.id || deal.customerId);
+  const autoCampaign = useCampaignDiscount(customer?.id || deal.customerId);
+  // the person may also put the customer into a running campaign right here (the campaign picker): the customer becomes its subscriber and the percent is given on this document
+  const joinable = useJoinableCampaigns();
+  const [pick, setPick] = useState<CampaignPick | null>(null);
+  const pickWasSet = React.useRef(false);
+  const campaign = pick ? { percent: pick.percent, name: pick.name, id: pick.id, servicesOnly: pick.servicesOnly } : autoCampaign;
+  const joinedKey = React.useRef('');
+  const onSave = (d: Deal) => {
+    const cid = customer?.id || deal.customerId;
+    if (pick && !pick.keep && cid && pick.percent > 0) {
+      const key = `${pick.id}|${cid}|${pick.months}|${pick.percent}`;
+      const c = joinable.find((x) => x.id === pick.id);
+      if (c && joinedKey.current !== key) {
+        joinedKey.current = key;
+        joinCampaign(c, pick, cid).catch((e) => { joinedKey.current = ''; showToast(e instanceof Error ? e.message : 'اضافه شدن مشتری به کمپین انجام نشد.'); });
+      }
+    }
+    onSaveProp(d);
+  };
   const discountTouched = React.useRef(false);
+  const pickFirst = React.useRef(true);
+  useEffect(() => {
+    if (pickFirst.current) { pickFirst.current = false; return; }
+    if (pick) {
+      pickWasSet.current = true;
+      discountTouched.current = true;
+      if (!pick.servicesOnly) setDiscountPercent(pick.percent);
+    } else if (pickWasSet.current) {
+      discountTouched.current = false;
+      setDiscountPercent(deal.discountPercent ?? (deal.proformaNumber ? 0 : defaultDiscount || 0));
+    }
+  }, [pick?.id, pick?.percent, pick?.servicesOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   // a «services only» campaign never sets the overall percent: it puts a discount on each service line instead (see the effect below)
-  const campaignApplied = !!campaign && !campaign.servicesOnly && deal.discountPercent === undefined && !deal.proformaNumber && !discountTouched.current && discountPercent >= campaign.percent;
+  const campaignApplied = !!campaign && !campaign.servicesOnly && (pick ? discountPercent >= campaign.percent : deal.discountPercent === undefined && !deal.proformaNumber && !discountTouched.current && discountPercent >= campaign.percent);
   useEffect(() => {
     if (campaign && !campaign.servicesOnly && deal.discountPercent === undefined && !deal.proformaNumber && !discountTouched.current) setDiscountPercent((cur) => Math.max(cur, campaign.percent));
   }, [campaign]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -242,10 +273,15 @@ export const ProformaModal: React.FC<{
   const patchItem = (i: number, u: Partial<ProformaItem>) => setItems((p) => p.map((x, idx) => (idx === i ? { ...x, ...u } : x)));
   // a running «services only» campaign: each service line (a product the warehouse marks as a service) gets the campaign percent as its own row discount; it follows the line's
   // quantity and price until the person types a discount of his own on that line. Goods and free-text lines are never touched. Only for a proforma not yet issued.
-  const svcCampaign = campaign?.servicesOnly && !deal.proformaNumber ? campaign : null;
+  const svcCampaign = campaign?.servicesOnly && (pick || !deal.proformaNumber) ? campaign : null;
   const campaignSvcPercent = svcCampaign?.percent;
   useEffect(() => {
-    if (campaignSvcPercent === undefined || !catalog.length) return;
+    if (campaignSvcPercent === undefined) {
+      // the campaign was taken off this document: the row discounts it had put in go too
+      if (pickWasSet.current) setItems((cur) => (cur.some((it) => it.campaignDiscount) ? cur.map((it) => (it.campaignDiscount ? { ...it, discount: undefined, campaignDiscount: undefined } : it)) : cur));
+      return;
+    }
+    if (!catalog.length) return;
     const isSvc = (code?: string) => !!code && catalog.some((p) => p.code === code && p.kind === 'service');
     setItems((cur) => {
       let changed = false;
@@ -263,8 +299,17 @@ export const ProformaModal: React.FC<{
   const okItems = items.filter((i) => i.title.trim() && i.qty > 0);
   const problems = official ? officialProblems(f, okItems) : [];
 
+  // what the campaign gave on this document (for the campaign report): the percent part of the discount, or the discounts of the service lines
+  const campaignRecord: DealCampaign | undefined = (() => {
+    if (!campaign) return pickWasSet.current ? undefined : deal.campaign;
+    const svc = items.filter((i) => i.campaignDiscount).reduce((s, i) => s + (i.discount || 0), 0);
+    if (campaign.servicesOnly) return pick || svc > 0 ? { id: campaign.id, name: campaign.name, percent: campaign.percent, amount: svc } : deal.campaign;
+    return pick || campaignApplied ? { id: campaign.id, name: campaign.name, percent: campaign.percent, amount: totals.discount } : deal.campaign;
+  })();
+
   const build = (): Deal => ({
     ...deal,
+    campaign: campaignRecord,
     items: okItems.map((i) => ({ ...i, title: i.title.trim() })),
     discountPercent,
     taxPercent,
@@ -589,6 +634,8 @@ export const ProformaModal: React.FC<{
               </button>
             </div>
           </div>
+
+          <CampaignChoice customerId={customer?.id || deal.customerId} value={pick} onChange={setPick} />
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
