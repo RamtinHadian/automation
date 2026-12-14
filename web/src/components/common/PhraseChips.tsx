@@ -51,18 +51,26 @@ export const PhraseChips: React.FC<{ sources: string[]; onPick: (text: string) =
   const [q, setQ] = useState('');
   const [draft, setDraft] = useState('');
   const search = useRef<HTMLInputElement>(null);
-  const save = (list: string[], hid: string[] = hidden) => {
+  // the newest lists live in a ref too: two quick clicks (two deletions in a row) must each start from the result of the one before, and an answer of the server must never bring back what was just deleted
+  const latest = useRef<{ mine: string[]; hidden: string[] }>({ mine: [], hidden: [] });
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const touched = useRef(false); // the person already changed something: a late answer of the first load must not overwrite it
+  const save = (list: string[], hid: string[] = latest.current.hidden) => {
+    touched.current = true;
+    latest.current = { mine: list, hidden: hid };
     setMine(list);
     setHidden(hid);
-    api.saveMyPhrases(list, hid).then((r) => { setMine(r.phrases); setHidden(r.hidden || []); }).catch(() => {});
+    // the saves go one after the other, each with the newest lists
+    queue.current = queue.current.then(() => api.saveMyPhrases(latest.current.mine, latest.current.hidden)).catch(() => {});
   };
   useEffect(() => {
     let live = true;
     api.myPhrases().then((r) => {
-      if (!live) return;
+      if (!live || touched.current) return;
       const old = oldLocal();
+      latest.current = { mine: r.phrases, hidden: r.hidden || [] };
       setHidden(r.hidden || []);
-      if (r.phrases.length === 0 && old.length > 0) { setMine(old); api.saveMyPhrases(old, r.hidden || []).then((x) => { if (live) setMine(x.phrases); try { localStorage.removeItem(OLD_KEY); } catch { /* ignore */ } }).catch(() => {}); }
+      if (r.phrases.length === 0 && old.length > 0) { latest.current = { mine: old, hidden: r.hidden || [] }; setMine(old); api.saveMyPhrases(old, r.hidden || []).then(() => { try { localStorage.removeItem(OLD_KEY); } catch { /* ignore */ } }).catch(() => {}); }
       else setMine(r.phrases);
     }).catch(() => {});
     return () => { live = false; };
@@ -81,17 +89,18 @@ export const PhraseChips: React.FC<{ sources: string[]; onPick: (text: string) =
   const add = () => {
     const t = draft.replace(/\s+/g, ' ').trim();
     if (!t) return;
-    if (!mine.includes(t)) save([t, ...mine]);
+    if (!latest.current.mine.includes(t)) save([t, ...latest.current.mine]);
     setDraft('');
   };
-  const remove = (t: string, own: boolean) => { if (own) save(mine.filter((x) => x !== t)); else save(mine, [...hidden, t]); };
+  const remove = (t: string, own: boolean) => { const { mine: m, hidden: h } = latest.current; if (own) save(m.filter((x) => x !== t)); else save(m, h.includes(t) ? h : [...h, t]); };
   const commitEdit = () => {
     if (!edit) return;
     const text = edit.text.replace(/\s+/g, ' ').trim();
     if (!text) { setEdit(null); return; }
     if (text === edit.old) { setEdit(null); return; }
-    if (edit.own) save([text, ...mine.filter((x) => x !== edit.old && x !== text)]);
-    else save([text, ...mine.filter((x) => x !== text)], [...hidden, edit.old]); // a suggested sentence that is changed becomes the person's own and the suggested one goes away for him
+    const { mine: m, hidden: h } = latest.current;
+    if (edit.own) save([text, ...m.filter((x) => x !== edit.old && x !== text)]);
+    else save([text, ...m.filter((x) => x !== text)], h.includes(edit.old) ? h : [...h, edit.old]); // a suggested sentence that is changed becomes the person's own and the suggested one goes away for him
     setEdit(null);
   };
   const row = (t: string, own: boolean) => {
@@ -142,7 +151,7 @@ export const PhraseChips: React.FC<{ sources: string[]; onPick: (text: string) =
               {learnedShown.length > 0 && (
                 <div className="space-y-1.5"><div className="text-[11px] font-black text-[#8C6F66]">پرتکرار و پیشنهادی</div>{learnedShown.map((t) => row(t, false))}</div>
               )}
-              {hidden.length > 0 && <button type="button" onClick={() => save(mine, [])} className="flex items-center gap-1.5 text-[11px] font-black text-[#8C6F66] hover:text-violet-700 cursor-pointer" data-phrase-restore><RotateCcw className="w-3 h-3" />بازگرداندن پاسخ‌های پیشنهادیِ پاک‌شده ({hidden.length.toLocaleString('fa-IR')})</button>}
+              {hidden.length > 0 && <button type="button" onClick={() => save(latest.current.mine, [])} className="flex items-center gap-1.5 text-[11px] font-black text-[#8C6F66] hover:text-violet-700 cursor-pointer" data-phrase-restore><RotateCcw className="w-3 h-3" />بازگرداندن پاسخ‌های پیشنهادیِ پاک‌شده ({hidden.length.toLocaleString('fa-IR')})</button>}
               {mineShown.length + learnedShown.length === 0 && <div className="text-center text-xs font-bold text-gray-400 py-8">پاسخی پیدا نشد؛ بالا می‌توانید پاسخ خودتان را اضافه کنید.</div>}
             </div>
             <div className="px-5 py-2.5 border-t border-[#EBDBCE] text-[10.5px] font-bold text-[#8C6F66]">با زدن روی هر پاسخ، پنجره بسته می‌شود و همان متن در کادر می‌نشیند. هر پاسخ را می‌توانید با مداد ویرایش و با سطل زباله پاک کنید؛ این تغییرها فقط برای خود شماست و دیگران نمی‌بینند.</div>
