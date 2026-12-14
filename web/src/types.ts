@@ -1392,10 +1392,25 @@ export interface Campaign {
   discountToTime?: string;
   /** the campaign discount is given on the service lines only (goods are not discounted) */
   discountServicesOnly?: boolean;
+  /** the subscribers of the campaign, each with a discount window of their own (set from the package they bought). A customer who is listed here gets the discount only inside his own window, even while the campaign itself is running. */
+  discountMembers?: CampaignDiscountMember[];
   createdById?: string;
   createdByName?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+/** One subscriber of a discount campaign: his own percent and his own window (day + time), independent of the campaign's year. */
+export interface CampaignDiscountMember {
+  customerId: string;
+  name: string;
+  percent: number;
+  /** the length of the package in months (only a note; the window is `from` .. `to`) */
+  months?: number;
+  from: string;
+  fromTime?: string;
+  to: string;
+  toTime?: string;
 }
 
 /** One question of a survey: free text, a scale (number), several answers allowed, or one answer. */

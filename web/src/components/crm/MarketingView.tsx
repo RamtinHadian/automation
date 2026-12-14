@@ -6,7 +6,7 @@ import { BadgeDollarSign, BookOpen, ClipboardList, Contact, MessageCircle, Megap
 import { api } from '../../lib/api';
 import { askConfirm } from '../../lib/confirmDialog';
 import { toPersianDigits } from '../../lib/jalali';
-import { discountRunning } from '../../lib/campaignDiscount';
+import { discountRunning, memberState } from '../../lib/campaignDiscount';
 import { formatMoney, fromDisplay, toDisplay, unitName } from '../../lib/money';
 import { formatTaskDate, todayIso } from '../../lib/taskDates';
 import { CONTACT_TYPES, contactTypeOf } from '../../lib/contactTypes';
@@ -14,6 +14,7 @@ import { Campaign, Customer, Deal, SurveyQuestion, User } from '../../types';
 import { NETWORKS, SocialLogo } from './SocialNetworks';
 import { InboxPanel } from './InboxPanel';
 import { JalaliDateField } from '../tasks/TasksView';
+import { CampaignDiscountMembers } from './CampaignDiscountMembers';
 import { C, ChartCard, compact, Donut, HBars, SERIES } from '../admin/charts';
 
 /**
@@ -213,13 +214,14 @@ const CampaignForm: React.FC<{ value: Campaign; customers: Customer[]; staff: Us
               {c.discountOn && (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div><label className={label}>درصد تخفیف (٪)</label>{decimal('discountPercent')}</div>
-                    <div><label className={label}>از (روز و ساعت)</label><div className="flex flex-col gap-2"><div className="min-w-0"><JalaliDateField value={c.discountFrom || undefined} onChange={(v) => p({ discountFrom: v || '', discountFromTime: v ? c.discountFromTime || '00:00' : '' })} /></div><input type="time" dir="ltr" className={`${field} !w-[130px] shrink-0 text-center`} value={c.discountFromTime || ''} onChange={(e) => p({ discountFromTime: e.target.value })} /></div></div>
-                    <div><label className={label}>تا (روز و ساعت)</label><div className="flex flex-col gap-2"><div className="min-w-0"><JalaliDateField value={c.discountTo || undefined} onChange={(v) => p({ discountTo: v || '', discountToTime: v ? c.discountToTime || '23:59' : '' })} /></div><input type="time" dir="ltr" className={`${field} !w-[130px] shrink-0 text-center`} value={c.discountToTime || ''} onChange={(e) => p({ discountToTime: e.target.value })} /></div></div>
+                    <div><label className={label}>درصد تخفیف پیش‌فرض (٪)</label>{decimal('discountPercent')}</div>
+                    <div><label className={label}>آغاز کمپین (روز و ساعت)</label><div className="flex flex-col gap-2"><div className="min-w-0"><JalaliDateField value={c.discountFrom || undefined} onChange={(v) => p({ discountFrom: v || '', discountFromTime: v ? c.discountFromTime || '00:00' : '' })} /></div><input type="time" dir="ltr" className={`${field} !w-[130px] shrink-0 text-center`} value={c.discountFromTime || ''} onChange={(e) => p({ discountFromTime: e.target.value })} /></div></div>
+                    <div><label className={label}>پایان کمپین (روز و ساعت)</label><div className="flex flex-col gap-2"><div className="min-w-0"><JalaliDateField value={c.discountTo || undefined} onChange={(v) => p({ discountTo: v || '', discountToTime: v ? c.discountToTime || '23:59' : '' })} /></div><input type="time" dir="ltr" className={`${field} !w-[130px] shrink-0 text-center`} value={c.discountToTime || ''} onChange={(e) => p({ discountToTime: e.target.value })} /></div></div>
                   </div>
                   <label className="flex items-start gap-2 text-xs font-black text-[#3A241F] cursor-pointer" data-campaign-services-only><input type="checkbox" className="accent-fuchsia-600 mt-0.5" checked={!!c.discountServicesOnly} onChange={(e) => p({ discountServicesOnly: e.target.checked })} /><span>تخفیف فقط روی خدمات<span className="block text-[10.5px] font-bold text-[#8C6F66] leading-5">ردیف‌هایی که در انبار «خدمت» هستند تخفیف می‌گیرند و کالاها نه؛ تخفیف هر ردیف خدمت به‌صورت مبلغ همان ردیف می‌نشیند.</span></span></label>
-                  <p className="text-[11px] font-bold text-fuchsia-900 leading-6">در بازهٔ بالا، هر پیش‌فاکتور یا فاکتوری که برای مشتریان همین کمپین صادر شود، این درصد تخفیف را خودکار می‌گیرد؛ فروشنده می‌تواند عدد را دستی عوض کند. بیرون از بازه، یا اگر کمپین «لغو شده»، «غیرفعال» یا «تمام‌شده» باشد، تخفیفی اعمال نمی‌شود. اگر مشتری در چند کمپین باشد، بیشترین تخفیف می‌خورد.</p>
-                  {!(c.customerIds || []).length && <p className="text-[11px] font-black text-rose-600">هنوز مشتری‌ای برای این کمپین انتخاب نشده؛ در پایین مشتریان را انتخاب کنید.</p>}
+                  <p className="text-[11px] font-bold text-fuchsia-900 leading-6">پیش‌فاکتور یا فاکتوری که برای مشترکِ این کمپین صادر شود، تخفیف همان مشترک را خودکار می‌گیرد، تا وقتی مدت مخصوص خودش (پایین) تمام نشده؛ فروشنده می‌تواند عدد را دستی عوض کند. مشتری‌ای که فقط در فهرست «مشتریان این کمپین» (پایین صفحه) باشد و مشترک جدا نباشد، درصد پیش‌فاکتور را در بازهٔ خود کمپین می‌گیرد. اگر کمپین «لغو شده» یا «غیرفعال» باشد، تخفیفی اعمال نمی‌شود. اگر مشتری در چند کمپین باشد، بیشترین تخفیف می‌خورد.</p>
+                  <CampaignDiscountMembers campaign={c} customers={customers} onChange={(members) => p({ discountMembers: members, customerIds: [...new Set([...(c.customerIds || []), ...members.map((m) => m.customerId)])] })} />
+                  {!(c.customerIds || []).length && !(c.discountMembers || []).length && <p className="text-[11px] font-black text-rose-600">هنوز مشترک یا مشتری‌ای برای این کمپین انتخاب نشده.</p>}
                 </>
               )}
             </div>
@@ -509,9 +511,9 @@ export const MarketingView: React.FC<{ customers: Customer[]; allContacts: Custo
                       <div className="bg-[#FAF5F1] rounded-xl p-2"><div className="font-bold text-[#8C6F66]">درآمد واقعی</div><div className="font-black text-emerald-700">{compact(toDisplay(rev))}</div></div>
                       <div className="bg-[#FAF5F1] rounded-xl p-2"><div className="font-bold text-[#8C6F66]">ROI</div><div className={`font-black ${roi !== null && roi < 0 ? 'text-rose-700' : 'text-[#3A241F]'}`}>{roi === null ? '—' : `${toPersianDigits(roi)}٪`}</div></div>
                     </div>
-                    {c.discountOn && (c.discountPercent || 0) > 0 && (
-                      <div className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-[11px] font-black ${discountRunning(c) ? 'bg-gradient-to-l from-fuchsia-600 to-violet-600 text-white' : 'bg-slate-100 text-slate-600'}`} data-campaign-discount-chip>
-                        <span>تخفیف {toPersianDigits(c.discountPercent || 0)}٪</span>
+                    {c.discountOn && ((c.discountPercent || 0) > 0 || (c.discountMembers || []).length > 0) && (
+                      <div className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-[11px] font-black ${(discountRunning(c) || (c.discountMembers || []).some((m) => memberState(m) === 'ACTIVE')) ? 'bg-gradient-to-l from-fuchsia-600 to-violet-600 text-white' : 'bg-slate-100 text-slate-600'}`} data-campaign-discount-chip>
+                        <span>{(c.discountMembers || []).length > 0 ? `تخفیف مشترکین · ${toPersianDigits((c.discountMembers || []).filter((m) => memberState(m) === 'ACTIVE').length)} فعال از ${toPersianDigits((c.discountMembers || []).length)}` : `تخفیف ${toPersianDigits(c.discountPercent || 0)}٪`}</span>
                         <span className="opacity-90 truncate">{discountRunning(c) ? 'در جریان' : 'خارج از بازه'}{c.discountFrom ? ` · از ${formatTaskDate(c.discountFrom)}${c.discountFromTime ? ' ' + toPersianDigits(c.discountFromTime) : ''}` : ''}{c.discountTo ? ` تا ${formatTaskDate(c.discountTo)}${c.discountToTime ? ' ' + toPersianDigits(c.discountToTime) : ''}` : ''}</span>
                       </div>
                     )}
