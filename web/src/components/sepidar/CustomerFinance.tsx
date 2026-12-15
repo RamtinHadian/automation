@@ -37,7 +37,12 @@ export const CustomerFinance: React.FC<{ customerId: string; compact?: boolean }
 
   if (state !== 'ok' || !data) return null;
   if (!data.linked) {
-    return compact ? null : <div className="rounded-2xl border border-[#EBDBCE] bg-[#FAF5F1] px-4 py-3 text-[11px] font-bold text-[#8C6F66]">این مشتری هنوز در سپیدار ثبت نشده است؛ وضعیت مالی ندارد.</div>;
+    return compact ? (
+      <div className="px-3.5 py-2 border-t border-slate-200 bg-slate-50 flex items-center gap-1.5 text-[11px] font-bold text-slate-600" data-call-finance-none>
+        <Landmark className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+        وضعیت مالی: این مشتری هنوز در سپیدار ثبت نشده است.
+      </div>
+    ) : <div className="rounded-2xl border border-[#EBDBCE] bg-[#FAF5F1] px-4 py-3 text-[11px] font-bold text-[#8C6F66]">این مشتری هنوز در سپیدار ثبت نشده است؛ وضعیت مالی ندارد.</div>;
   }
 
   // the account may show nothing for an invoice that has no voucher yet: what Sepidar says is still unpaid counts as the debt (never both added: the larger one)
@@ -54,7 +59,14 @@ export const CustomerFinance: React.FC<{ customerId: string; compact?: boolean }
 
   const hasCredit = typeof data.creditRemainder === 'number';
   const hasInvoices = !!data.invoices && data.invoices.length > 0;
-  if (!hasBalance && !hasCredit && !hasInvoices && data.invoiceCount === undefined) return null; // nothing this person may see (e.g. no right to the money)
+  if (!hasBalance && !hasCredit && !hasInvoices && data.invoiceCount === undefined) {
+    return compact ? (
+      <div className="px-3.5 py-2 border-t border-slate-200 bg-slate-50 flex items-center gap-1.5 text-[11px] font-bold text-slate-600" data-call-finance-none>
+        <Landmark className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+        وضعیت مالی (سپیدار): مانده‌ای از سپیدار نرسیده است.
+      </div>
+    ) : null;
+  } // nothing this person may see (e.g. no right to the money)
 
   if (compact) {
     return (

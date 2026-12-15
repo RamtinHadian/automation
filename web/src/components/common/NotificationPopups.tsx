@@ -75,6 +75,10 @@ const Card: React.FC<{ n: AppNotification; onOpen: () => void; onClose: () => vo
       interest: (cust.interest || '').trim(),
     };
   }, [cust, activities, deals]);
+  const opp = React.useMemo(() => {
+    const mine = cust ? deals.filter((d) => d.customerId === cust.id) : [];
+    return { open: mine.filter((d) => d.stage !== 'WON' && d.stage !== 'LOST'), won: mine.filter((d) => d.stage === 'WON'), lost: mine.filter((d) => d.stage === 'LOST') };
+  }, [cust, deals]);
   const area = useVoipArea();
   const callNumber = isCall && n.ref?.type === 'phone' ? fullPhone(n.ref.id, area) : '';
   const savedContact = useSavedContact(callNumber);
@@ -216,15 +220,18 @@ const Card: React.FC<{ n: AppNotification; onOpen: () => void; onClose: () => vo
 
       ) : null}
 
-      {isCall && cust && history && history.openDeals.length > 0 && (
-        <button type="button" onClick={onOpen} className="w-full text-right px-3.5 py-2.5 bg-violet-100 border-t-2 border-violet-400 space-y-1.5 cursor-pointer hover:bg-violet-200/70" data-call-open-deals>
-          <div className="text-[11px] font-black text-violet-900">فرصت فروش باز</div>
-          {history.openDeals.map((d) => (
-            <div key={d.id} className="flex items-center justify-between gap-2 text-[12px] font-black text-violet-950">
-              <span className="truncate">{d.title}</span>
-              <span className="shrink-0">{formatMoney(d.amount || 0)} {unitName()}</span>
-            </div>
-          ))}
+      {isCall && cust && (opp.open.length + opp.won.length + opp.lost.length > 0) && (
+        <button type="button" onClick={onOpen} className="w-full text-right px-3.5 py-2 bg-violet-50 border-t border-violet-200 cursor-pointer hover:bg-violet-100/70" data-call-open-deals>
+          <div className="text-[10px] font-black text-violet-900 mb-1">فرصت‌های فروش</div>
+          <div className="grid grid-cols-3 gap-1.5 text-center">
+            {([['باز', opp.open, 'bg-violet-100 text-violet-900'], ['موفق', opp.won, 'bg-emerald-100 text-emerald-900'], ['ناموفق', opp.lost, 'bg-rose-100 text-rose-900']] as const).map(([label, list, cls]) => (
+              <div key={label} className={`rounded-lg px-1 py-1 ${cls}`}>
+                <div className="text-[10px] font-bold">{label}</div>
+                <div className="text-[13px] font-black">{toPersianDigits(list.length)}</div>
+                {canSeeSalesTotals(currentUser) && list.length > 0 && <div className="text-[9.5px] font-bold truncate">{formatMoney(list.reduce((t, d) => t + (d.amount || 0), 0))}</div>}
+              </div>
+            ))}
+          </div>
         </button>
       )}
       {isCall && cust && cust.status === 'INQUIRER' && (

@@ -191,9 +191,18 @@ export const CustomerForm: React.FC<{
   };
 
   const [sourceErr, setSourceErr] = useState(false);
+  // why the save did not happen, shown at the top of the window (the field itself is marked too)
+  const [formErr, setFormErr] = useState('');
+  React.useEffect(() => {
+    if (formErr) setTimeout(() => document.querySelector('[data-form-error]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  }, [formErr]);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!displayName) return;
+    setFormErr('');
+    if (!displayName) {
+      setFormErr(isCompany || isShop ? 'ذخیره نشد: نام را ننوشته‌اید. نام شرکت یا فروشگاه را در بخش بالای فرم بنویسید و دوباره بزنید.' : 'ذخیره نشد: نام و نام خانوادگی را ننوشته‌اید. دست‌کم یکی از آن‌ها را در بخش بالای فرم بنویسید و دوباره بزنید.');
+      return;
+    }
     let m = mobiles;
     let l = landlines;
     const md = cleanNumber(mobileDraft);
@@ -203,12 +212,14 @@ export const CustomerForm: React.FC<{
     // a new customer or person is registered only with a mobile number (the whole company works with it: calls, SMS, Sepidar)
     if (isNew && !contactKind && mobileMust && !m.some((x) => isCompleteMobile(x))) {
       setMobileErr(true);
+      setFormErr('ذخیره نشد: برای مشتری جدید شمارهٔ موبایل ۱۱ رقمی لازم است (مثل ۰۹۱۲۳۴۵۶۷۸۹). موبایل را در بخش شماره‌ها بنویسید و «+» را بزنید. اگر فقط شمارهٔ ثابت دارید، آن را به‌عنوان تأمین‌کننده، همکار یا «سایر» در دفتر تلفن ذخیره کنید.');
       document.querySelector('[data-mobile-required]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
     // the way the customer got to know the company is required for every customer (marketing reports are worked out from it)
     if (!contactKind && mustHave('منبع آشنایی') && !(c.source || '').trim()) {
       setSourceErr(true);
+      setFormErr('ذخیره نشد: «منبع آشنایی» را انتخاب نکرده‌اید. از فهرست یکی را انتخاب یا بنویسید؛ گزارش‌های بازاریابی از آن ساخته می‌شود.');
       document.querySelector('[data-source-required]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
@@ -355,13 +366,16 @@ export const CustomerForm: React.FC<{
               <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-black text-[#3A241F] bg-[#FAF5F1] border border-[#EBDBCE] cursor-pointer">
                 انصراف
               </button>
-              <button type="submit" disabled={!displayName} className="px-5 py-2 rounded-xl text-xs font-black text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 cursor-pointer">
+              <button type="submit" className="px-5 py-2 rounded-xl text-xs font-black text-white bg-violet-600 hover:bg-violet-700 cursor-pointer">
                 {contactKind ? (isNew ? 'ذخیره در دفتر تلفن' : 'ذخیره تغییرات') : isNew ? 'ثبت مشتری' : 'ذخیره'}
               </button>
             </div>
           </>
         }
       >
+        {formErr && (
+          <div role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-[12px] font-black text-rose-800" data-form-error>{formErr}</div>
+        )}
         {dups.length > 0 && (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-[11px] font-bold text-amber-900 space-y-1" data-duplicate-warning>
             <div className="font-black">{contactKind ? 'این شماره شاید قبلاً در دفتر تلفن ثبت شده باشد:' : 'این مشتری شاید قبلاً ثبت شده باشد:'}</div>
