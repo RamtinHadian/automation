@@ -201,7 +201,7 @@ export const CustomerForm: React.FC<{
     if (md) m = [...new Set([...m, md])];
     if (ld) l = [...new Set([...l, ld])];
     // a new customer or person is registered only with a mobile number (the whole company works with it: calls, SMS, Sepidar)
-    if (isNew && mobileMust && !m.some((x) => isCompleteMobile(x))) {
+    if (isNew && !contactKind && mobileMust && !m.some((x) => isCompleteMobile(x))) {
       setMobileErr(true);
       document.querySelector('[data-mobile-required]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
