@@ -253,9 +253,9 @@ const CategoryField: React.FC<{ value: string; cats: string[]; counts: Record<st
   const chosen = fresh.trim() || pick;
   return (
     <div className="space-y-1" data-in-catpick>
-      <span className="text-[11px] font-black text-[#6B4F47]">دسته (مثلاً نام شرکت یا سازمان فرستنده)</span>
+      <span className="text-[10px] font-black text-[#8C7468]">دسته (مثلاً نام شرکت یا سازمان فرستنده)</span>
       <div className="flex items-center gap-2">
-        <button type="button" onClick={openIt} className={`${field} flex-1 text-right cursor-pointer flex items-center justify-between gap-2`}>
+        <button type="button" onClick={openIt} className="flex-1 px-2.5 py-1.5 bg-white border border-[#EFE2D7] rounded-lg text-[11px] font-semibold text-right cursor-pointer flex items-center justify-between gap-2">
           <span className={value ? 'text-[#3A241F]' : 'text-[#B9A59C]'}>{value || 'بدون دسته؛ برای انتخاب بزنید'}</span><span className="text-[10px] font-black text-[#8C5A3C] shrink-0">انتخاب ‹</span>
         </button>
         {value && <button type="button" onClick={() => onChange('')} className="text-[11px] font-black text-rose-700 cursor-pointer shrink-0">برداشتن</button>}
@@ -313,10 +313,10 @@ const LetterFields: React.FC<{ f: Fields; setF: React.Dispatch<React.SetStateAct
       </div>
       <L t="تاریخ رسیدن به شرکت"><JalaliDateField value={f.receivedDate || undefined} onChange={(v) => setF((p) => ({ ...p, receivedDate: v || '' }))} /></L>
       </Card>
-      <Card title="دسته و متن">
+      <div className="rounded-xl border border-[#EFE2D7] bg-[#FFFBF8] p-2.5 space-y-2" data-in-cattext>
       <CategoryField value={f.category} cats={cats} counts={counts} onChange={(c) => setF((p) => ({ ...p, category: c }))} />
-      <L t="متن یا خلاصهٔ نامه (در جستجو هم می‌آید)"><textarea className={field} rows={5} style={{ textAlign: "justify" }} value={f.summary} onChange={set('summary')} /></L>
-      </Card>
+      <textarea className="w-full px-2.5 py-1.5 bg-white border border-[#EFE2D7] rounded-lg text-[11px] font-semibold leading-5 text-[#3A241F] focus:outline-none focus:border-[#D34A32]" rows={3} placeholder="متن یا خلاصهٔ نامه (در جستجو هم می‌آید)" style={{ textAlign: 'justify' }} value={f.summary} onChange={set('summary')} />
+      </div>
     </>
   );
 };
