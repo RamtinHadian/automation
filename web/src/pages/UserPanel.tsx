@@ -2,6 +2,7 @@ import { toWebpIfImage } from '../lib/imageWebp';
 import { CompanyFooter } from '../components/common/CompanyFooter';
 import { SepidarStatusChip } from '../components/sepidar/SepidarStatusChip';
 import { TwoFactorCard } from '../components/common/TwoFactorCard';
+import { SmsLoginCard } from '../components/common/SmsLoginCard';
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { DayNightToggle } from '../components/common/DayNightToggle';
 import { askConfirm } from '../lib/confirmDialog';
@@ -2785,6 +2786,7 @@ export default function UserPanel() {
               </div>
             </form>
             <TwoFactorCard showToast={showToast} />
+            <SmsLoginCard showToast={showToast} />
           </div>
         </div>
       )}

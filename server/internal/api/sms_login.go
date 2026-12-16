@@ -102,7 +102,8 @@ func smsLoginStep(ctx context.Context, u auth.User, code, ip string) (required, 
 		return false, true, ""
 	}
 	mode := jsonx.Str(mainSettings(ctx), "smsLogin")
-	if mode != "all" && !(mode == "admins" && u.IsAdmin()) {
+	// switched on by the console for this kind of person, or by the person himself in his own panel (after confirming his number)
+	if mode != "all" && !(mode == "admins" && u.IsAdmin()) && !jsonx.Bool(u.M, "smsLogin") {
 		return false, true, ""
 	}
 	mob := userMobile(u.M)
@@ -295,7 +296,63 @@ func adminAudit(r *http.Request, email, text string) {
 	insertJournal(entry)
 }
 
+// the person's own switch: GET /api/auth/sms-login (state), POST /api/auth/sms-login/send (a code to the number in the user card),
+// POST /api/auth/sms-login {enabled, code} (on only with the right code, so a wrong number can never lock the person out; off needs no code)
+func smsLoginState(w http.ResponseWriter, r *http.Request) {
+	me := auth.Current(r)
+	mode := jsonx.Str(mainSettings(r.Context()), "smsLogin")
+	byConsole := mode == "all" || (mode == "admins" && me.IsAdmin())
+	httpx.JSON(w, http.StatusOK, map[string]any{
+		"enabled": jsonx.Bool(me.M, "smsLogin"), "byConsole": byConsole, "mobile": maskMobile(userMobile(me.M)),
+		"hasMobile": userMobile(me.M) != "", "ready": smsReady(r.Context()) && !DemoMode,
+	})
+}
+
+func smsLoginSend(w http.ResponseWriter, r *http.Request) {
+	me := auth.Current(r)
+	mob := userMobile(me.M)
+	if DemoMode || !smsReady(r.Context()) {
+		httpx.Error(w, http.StatusBadRequest, "پنل پیامک هنوز آماده نیست؛ از مدیر سیستم بخواهید آن را در تنظیمات پیامک روشن کند.")
+		return
+	}
+	if mob == "" {
+		httpx.Error(w, http.StatusBadRequest, "شمارهٔ موبایل شما در کارت کاربری ثبت نشده است؛ از مدیر بخواهید در «کاربران» شمارهٔ ۱۱ رقمی شما را بنویسد.")
+		return
+	}
+	if !allow("sle:"+me.ID(), 3, 10*time.Minute) {
+		httpx.Error(w, http.StatusTooManyRequests, "درخواست زیاد بود؛ چند دقیقه بعد دوباره امتحان کنید.")
+		return
+	}
+	c := newSmsCode("enable:"+me.ID(), 10*time.Minute)
+	if _, err := sms.SendTemplateAndLog(r.Context(), "فعال‌سازی ورود با پیامک", mob, "login_code", map[string]string{"number": c, "name": me.Name(), "company": sms.Company(r.Context())}); err != nil {
+		httpx.Error(w, http.StatusBadGateway, "ارسال کد پیامکی انجام نشد: "+err.Error())
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true, "mobile": maskMobile(mob)})
+}
+
+func smsLoginSet(w http.ResponseWriter, r *http.Request) {
+	me := auth.Current(r)
+	body, ok := httpx.ReadBody(w, r)
+	if !ok {
+		return
+	}
+	on := jsonx.Bool(body, "enabled")
+	if on && !checkSmsCode("enable:"+me.ID(), jsonx.Str(body, "code")) {
+		httpx.Error(w, http.StatusUnauthorized, "کد پیامکی نادرست است یا منقضی شده. دوباره کد بخواهید.")
+		return
+	}
+	if _, err := store.Pool.Exec(r.Context(), `UPDATE users SET data = jsonb_set(data, '{smsLogin}', $2::jsonb) WHERE id = $1`, me.ID(), fmt.Sprint(on)); err != nil {
+		internalError(w)
+		return
+	}
+	httpx.OK(w)
+}
+
 func registerSmsLogin(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/auth/sms-login", auth.Require(smsLoginState))
+	mux.HandleFunc("POST /api/auth/sms-login/send", auth.Require(smsLoginSend))
+	mux.HandleFunc("POST /api/auth/sms-login", auth.Require(smsLoginSet))
 	auth.SmsStep = smsLoginStep
 	mux.HandleFunc("POST /api/auth/admin-forgot", adminForgot)
 	mux.HandleFunc("POST /api/auth/admin-verify", adminVerify)
