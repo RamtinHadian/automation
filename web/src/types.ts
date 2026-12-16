@@ -815,6 +815,8 @@ export interface SystemSettings {
   proformaApprovalRequired?: boolean;
   /** a new customer or person must have a complete mobile number (default: yes); the administrator can make it optional in the console */
   requireMobile?: boolean;
+  /** sign-in with an SMS code after the password: off, only administrators, or everybody (needs a mobile number in the user card and the SMS panel) */
+  smsLogin?: 'off' | 'admins' | 'all';
   /** the company's default rules of the customer import (what is carried over and how) */
   importRules?: import('./lib/importRules').ImportRulesConfig;
   /** Sent files older than this many days are removed from the server (0 = keep). Files marked «keep» stay. */

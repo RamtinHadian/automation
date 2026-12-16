@@ -6,6 +6,7 @@ import { IconTab } from '../components/common/IconTab';
 import { VersionBadge } from '../components/common/VersionBadge';
 import { ManagementReports } from '../components/admin/ManagementReports';
 import { api } from '../lib/api';
+import { AdminForgotPassword } from '../components/admin/AdminForgotPassword';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Users,
@@ -261,7 +262,7 @@ export default function AdminPanel() {
     if (!result.ok) {
       if (result.error.startsWith('کد ورود دو مرحله‌ای را وارد')) {
         setAdminNeedCode(true);
-        setAuthError('کد برنامهٔ احراز هویت (یا کد بازیابی) را وارد کنید.');
+        setAuthError(result.error.includes('پیامک') ? result.error.replace('کد ورود دو مرحله‌ای را وارد کنید.', '').trim() : 'کد برنامهٔ احراز هویت (یا کد بازیابی) را وارد کنید.');
         return;
       }
       setAuthError(result.error);
@@ -400,7 +401,7 @@ export default function AdminPanel() {
                   autoFocus
                   value={adminCode}
                   onChange={(e) => setAdminCode(e.target.value)}
-                  placeholder="کد برنامهٔ احراز هویت"
+                  placeholder="کد برنامهٔ احراز هویت یا کد پیامکی"
                   dir="ltr"
                   data-two-factor-input
                   className="w-full px-3.5 py-2.5 bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl text-xs font-bold text-[#3A241F] text-center tracking-widest font-mono focus:outline-none focus:border-[#6E1B1B]"
@@ -435,6 +436,7 @@ export default function AdminPanel() {
             </button>
 
           </form>
+          <AdminForgotPassword initialName={adminUsername} />
         </div>
       </LoginBackdrop>
     );

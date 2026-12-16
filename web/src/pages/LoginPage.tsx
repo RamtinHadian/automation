@@ -34,6 +34,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ staffList, onLogin, onAdmi
   // two-step sign-in: the server asks for the authenticator code after a right password
   const [needCode, setNeedCode] = useState(false);
   const [code, setCode] = useState('');
+  const [codeHint, setCodeHint] = useState('');
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const filtered = staffList.filter((u) => u.isActive !== false).filter((u) =>
@@ -80,6 +81,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ staffList, onLogin, onAdmi
     setSubmitting(false);
     if (failure && failure.startsWith('کد ورود دو مرحله‌ای را وارد')) {
       setNeedCode(true);
+      if (failure.includes('پیامک')) setCodeHint(failure.replace('کد ورود دو مرحله‌ای را وارد کنید.', '').trim());
       return;
     }
     if (failure) setError(failure);
@@ -200,13 +202,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ staffList, onLogin, onAdmi
                 enterKeyHint="go"
                 autoFocus
                 aria-label="کد ورود دو مرحله‌ای"
-                placeholder="کد برنامهٔ احراز هویت"
+                placeholder={codeHint ? 'کد پیامکی' : 'کد برنامهٔ احراز هویت'}
                 data-two-factor-input
                 className="glass-input flex-1 bg-transparent text-center text-sm font-bold text-white placeholder:text-white/70 focus:outline-none font-mono min-w-0 tracking-widest"
               />
               <ShieldCheck className="w-5 h-5 text-white/85 shrink-0" />
             </div>
           )}
+
+          {needCode && codeHint && <div className="text-center text-xs font-bold text-white/90" data-sms-hint>{codeHint}</div>}
 
           {/* Error Message */}
           {error && (

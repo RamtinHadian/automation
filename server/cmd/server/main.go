@@ -6,6 +6,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"os"
 
 	"automation/server/internal/api"
 	"automation/server/internal/auth"
@@ -24,6 +25,15 @@ import (
 func main() {
 	cfg := config.Load()
 	auth.SetSecret(cfg.JWTSecret)
+
+	// `/server reset-admin [user name]`: a new password for the administrator who forgot it (run on the server itself)
+	if len(os.Args) > 1 && os.Args[1] == "reset-admin" {
+		who := ""
+		if len(os.Args) > 2 {
+			who = os.Args[2]
+		}
+		os.Exit(resetAdmin(cfg, who))
+	}
 
 	// The server image has no system mime table; make sure the files of the web app get the right types.
 	for ext, typ := range map[string]string{

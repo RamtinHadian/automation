@@ -1262,6 +1262,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </span>
         </label>
       </div>
+      <div className="bg-white p-6 rounded-3xl border border-[#EBDBCE] shadow-xs space-y-3 text-xs" data-sms-login-card>
+        <div className="flex items-center gap-2.5 text-[#3A241F]">
+          <Phone className="w-5 h-5 text-[#6E1B1B]" />
+          <h3 className="font-bold text-sm">ورود با کد پیامکی</h3>
+        </div>
+        <p className="text-[#8C6F66] leading-6">بعد از رمز درست، یک کد ۶ رقمی به شمارهٔ موبایلی که در کارت کاربر ثبت شده می‌رود و باید وارد شود. کسی که شماره ندارد، یا وقتی پنل پیامک آماده نیست، بدون کد وارد می‌شود (قفل نمی‌شود). کسی که «ورود دو مرحله‌ای» با برنامهٔ احراز هویت را روشن کرده همان را نگه می‌دارد.</p>
+        <select className="px-3 py-2 rounded-xl border border-[#EBDBCE] bg-[#FAF5F1] font-bold text-[#3A241F]" value={settings.smsLogin || 'off'} onChange={(e) => setSettings({ ...settings, smsLogin: e.target.value as 'off' | 'admins' | 'all' })} data-sms-login>
+          <option value="off">خاموش</option>
+          <option value="admins">فقط مدیران</option>
+          <option value="all">همهٔ کاربران</option>
+        </select>
+        <p className="text-[#8C6F66] leading-6">«فراموشی رمز» فقط برای مدیران و فقط در صفحهٔ ورود پنل مدیریت هست؛ کد به موبایل همان مدیر می‌رود. اگر پنل پیامک اعتبار ندارد و مدیر وارد نمی‌شود، سرور را با <span dir="ltr" className="font-mono">SMS_LOGIN_OFF=1</span> دوباره راه بیندازید.</p>
+      </div>
       {/* ========================================================================= */}
       {/* SECTION 6: SYSTEM POLICIES & UPLOAD LIMITS */}
       {/* ========================================================================= */}

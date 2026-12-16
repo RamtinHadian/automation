@@ -312,6 +312,15 @@ func CheckPassword(pw string, own ...string) string {
 	return ""
 }
 
+// SmsStep is set by the api package: after a right password it says whether an SMS code is needed (required), whether the one given is right
+// (ok) and the text to show. SmsRequiredPrefix starts the text that tells the sign-in page to show the code box (the code was just sent).
+var SmsStep func(ctx context.Context, u User, code, ip string) (required, ok bool, msg string)
+
+const SmsRequiredPrefix = "کد ورود دو مرحله‌ای را وارد کنید."
+
+// ClearLocks forgets the failed-sign-in counters of an account name (after its password was reset).
+func ClearLocks(identifier string) { clearFailureKey("acct:" + strings.ToLower(strings.TrimSpace(identifier))) }
+
 // Login checks the password and returns a token for a new session.
 func Login(w http.ResponseWriter, r *http.Request) {
 	ip := httpx.ClientIP(r)
@@ -385,7 +394,8 @@ func Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// two-step sign-in: the password was right; whoever has it switched on must also give the code of the authenticator app (or a recovery code)
-	if needed, good := verifySecondStep(r.Context(), id, jsonx.Str(body, "code")); needed && !good {
+	needed, good := verifySecondStep(r.Context(), id, jsonx.Str(body, "code"))
+	if needed && !good {
 		if strings.TrimSpace(jsonx.Str(body, "code")) == "" {
 			httpx.Error(w, http.StatusUnauthorized, TwoFactorRequired)
 			return
@@ -397,6 +407,20 @@ func Login(w http.ResponseWriter, r *http.Request) {
 		}
 		httpx.Error(w, http.StatusUnauthorized, "کد ورود دو مرحله‌ای نادرست است.")
 		return
+	}
+	// the SMS code as the second step, for whoever has not switched on the authenticator app (set by the api package; may be off)
+	if !needed && SmsStep != nil {
+		if req, okSms, msg := SmsStep(r.Context(), user, jsonx.Str(body, "code"), ip); req && !okSms {
+			if !strings.HasPrefix(msg, SmsRequiredPrefix) {
+				noteFailure(ip)
+				noteFailureKey("acct:" + identifier)
+				if OnLogin != nil {
+					OnLogin(r, identifier, nil, false, "کد پیامکی ورود نادرست بود")
+				}
+			}
+			httpx.Error(w, http.StatusUnauthorized, msg)
+			return
+		}
 	}
 	clearFailures(ip)
 	clearFailureKey("acct:" + identifier)
