@@ -120,8 +120,8 @@ func smsLoginStep(ctx context.Context, u auth.User, code, ip string) (required, 
 		return true, false, "درخواست کد پیامکی زیاد بود؛ چند دقیقه بعد دوباره امتحان کنید."
 	}
 	c := newSmsCode(key, 5*time.Minute)
-	if err := sms.SendAndLog(ctx, "ورود به سامانه", []string{mob}, "کد ورود شما به هورمند: "+c+"\nاین کد تا ۵ دقیقه معتبر است. آن را به کسی ندهید."); err != nil {
-		return true, false, "ارسال پیامک انجام نشد؛ کمی بعد دوباره امتحان کنید یا از مدیر سیستم کمک بگیرید."
+	if _, err := sms.SendTemplateAndLog(ctx, "ورود به سامانه", mob, "login_code", map[string]string{"number": c, "name": u.Name(), "company": sms.Company(ctx)}); err != nil {
+		return true, false, "ارسال کد پیامکی انجام نشد: " + err.Error() + " (از مدیر سیستم بخواهید «قالب hmlogincode» را در پنل کاوه‌نگار ثبت کند یا ورود با پیامک را خاموش کند.)"
 	}
 	return true, false, auth.SmsRequiredPrefix + " کد پیامکی به شمارهٔ " + maskMobile(mob) + " فرستاده شد."
 }
@@ -177,8 +177,8 @@ func adminForgot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := newSmsCode("reset:"+id, 10*time.Minute)
-	if err := sms.SendAndLog(r.Context(), "بازیابی رمز مدیر", []string{mob}, "کد بازیابی رمز مدیر هورمند: "+c+"\nاین کد تا ۱۰ دقیقه معتبر است. اگر شما درخواست نکرده‌اید، آن را به کسی ندهید."); err != nil {
-		httpx.Error(w, http.StatusBadGateway, "ارسال پیامک انجام نشد؛ کمی بعد دوباره امتحان کنید.")
+	if _, err := sms.SendTemplateAndLog(r.Context(), "بازیابی رمز مدیر", mob, "admin_reset_code", map[string]string{"number": c, "name": jsonx.Str(m, "fullName"), "company": sms.Company(r.Context())}); err != nil {
+		httpx.Error(w, http.StatusBadGateway, "ارسال کد پیامکی انجام نشد: "+err.Error()+" (قالب «hmresetcode» باید در پنل کاوه‌نگار ثبت و تأیید شده باشد.)")
 		return
 	}
 	adminAudit(r, jsonx.Str(m, "email"), "درخواست کد پیامکی برای فراموشی رمز مدیر")

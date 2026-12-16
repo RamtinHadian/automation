@@ -88,4 +88,6 @@ var KVTemplates = []KVTemplate{
 	{Key: "staff_target_progress", Name: "hmstafftargetprogress2", Auto: true, Staff: true, Text: "{name} عزیز، پیشرفت هدف ماه شما: {subject}\nاز طرف {company}\nاتوماسیون هورمند"},
 	{Key: "staff_occasion", Name: "hmstaffoccasion2", Auto: true, Staff: true, Text: "{name} عزیز، {subject} را به شما تبریک می‌گوییم.\nاز طرف {company}\nاتوماسیون هورمند"},
 	{Key: "staff_security", Name: "hmstaffsecurity2", Auto: true, Staff: true, Text: "{name} عزیز، هشدار امنیتی: {subject}. اگر شما نبودید، رمز عبور را عوض کنید.\nاز طرف {company}\nاتوماسیون هورمند"},
+	{Key: "login_code", Name: "hmlogincode", Auto: true, Staff: true, Text: "{name} عزیز، کد ورود شما به {company}: {number}\nاین کد تا ۵ دقیقه معتبر است؛ آن را به کسی ندهید.\nاتوماسیون هورمند"},
+	{Key: "admin_reset_code", Name: "hmresetcode", Auto: true, Staff: true, Text: "{name} عزیز، کد بازیابی رمز مدیر {company}: {number}\nاین کد تا ۱۰ دقیقه معتبر است؛ اگر شما درخواست نکرده‌اید آن را به کسی ندهید.\nاتوماسیون هورمند"},
 }
