@@ -1,0 +1,27 @@
+const puppeteer = require('D:/Project/اتوماسیون هورمند/ثبت قالب پیامک کاوه نگار/kavenegar/node_modules/puppeteer-core');
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const M='.z-\\[80\\]';
+(async()=>{
+const BASE='http://localhost:8095';
+const lg = await (await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: 'demo', password: 'demo' }) })).json();
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--no-sandbox'] });
+const p = await b.newPage(); await p.setViewport({width:1440,height:1100});
+p.on('pageerror',e=>console.log('PAGEERR',e.message));
+await p.goto(BASE+'/'); await p.evaluate((t)=>{localStorage.setItem('app_token_v6',t);localStorage.setItem('admin_session_auth_v5','1');localStorage.setItem('hoormand_notice_version','9.9.9');},lg.token);
+await p.goto(BASE+'/'); await sleep(2500);
+const click=async(txt)=>p.evaluate((t)=>{const e=[...document.querySelectorAll('button,a,[role=tab]')].find(x=>x.textContent.trim().includes(t)&&x.offsetParent);if(e){e.click();return true}return false},txt);
+await click('نامه‌نگاری')||await click('نامه'); await sleep(1200);
+await click('نامه‌های وارده'); await sleep(1000);
+await click('ثبت نامهٔ وارده'); await sleep(500);
+const texts=await p.$$(M+' input[type=text], '+M+' input:not([type])');
+await texts[1].type('شرکت آلفا'); await texts[2].type('نامهٔ چندفایلی'); await texts[texts.length-1].type('آلفا');
+const fi=await p.$(M+' input[type=file]'); await fi.uploadFile('D:/Project/Automation/guide/_scan.png','D:/Project/Automation/guide/_scan.pdf');
+await p.waitForFunction((m)=>(document.querySelector(m).innerText.match(/←|همان ماند/g)||[]).length>=2,{timeout:60000},M);
+await p.screenshot({path:'inl5.png'});
+await p.evaluate((m)=>{[...document.querySelectorAll(m+' button')].find(x=>x.textContent.trim()==='ثبت نامه').click()},M); await sleep(5000);
+await p.evaluate(()=>{document.querySelector('[data-in-card]').click()}); await sleep(1200);
+await p.screenshot({path:'inl6.png'});
+await p.evaluate(()=>document.querySelector('[data-in-edit]').click()); await sleep(600);
+await p.screenshot({path:'inl7.png'});
+await b.close();
+})();

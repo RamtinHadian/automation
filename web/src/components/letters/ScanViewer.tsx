@@ -9,22 +9,23 @@ const auth = () => ({ Authorization: `Bearer ${getToken() || ''}` });
 const thumbCache = new Map<string, string>();
 
 /** The small picture of a letter's scan (loaded when it scrolls into view, kept in memory). */
-export const ScanThumb: React.FC<{ id: string; has: boolean }> = ({ id, has }) => {
-  const [src, setSrc] = useState(thumbCache.get(id) || '');
+export const ScanThumb: React.FC<{ id: string; fid: string; has: boolean }> = ({ id, fid, has }) => {
+  const key = id + ':' + fid;
+  const [src, setSrc] = useState(thumbCache.get(key) || '');
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!has || src) return;
     const el = ref.current;
     let dead = false;
-    const go = () => fetch(`/api/inletters/${encodeURIComponent(id)}/file?kind=thumb`, { headers: auth() }).then((r) => (r.ok ? r.blob() : null)).then((b) => {
+    const go = () => fetch(`/api/inletters/${encodeURIComponent(id)}/file?kind=thumb&fid=${encodeURIComponent(fid)}`, { headers: auth() }).then((r) => (r.ok ? r.blob() : null)).then((b) => {
       if (!b || dead) return;
-      const u = URL.createObjectURL(b); thumbCache.set(id, u); setSrc(u);
+      const u = URL.createObjectURL(b); thumbCache.set(key, u); setSrc(u);
     }).catch(() => {});
     if (!el || typeof IntersectionObserver === 'undefined') { go(); return; }
     const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: '200px' });
     io.observe(el);
     return () => { dead = true; io.disconnect(); };
-  }, [id, has, src]);
+  }, [id, fid, key, has, src]);
   return (
     <div ref={ref} className="w-16 h-20 sm:w-20 sm:h-24 shrink-0 rounded-xl border border-[#EBDBCE] bg-[#FAF5F1] overflow-hidden flex items-center justify-center" data-in-thumb>
       {src ? <img src={src} alt="" className="w-full h-full object-cover object-top" draggable={false} /> : <span className="text-[9px] font-black text-[#B9A59C]">{has ? '…' : 'بدون اسکن'}</span>}
@@ -91,14 +92,14 @@ const PdfPages: React.FC<{ blob: Blob }> = ({ blob }) => {
 };
 
 /** The full-screen viewer of a scan: a picture or the pages of a PDF, drawn only when they come into view. */
-export const ScanViewer: React.FC<{ id: string; title: string; fileName?: string; type?: string; onClose: () => void }> = ({ id, title, fileName, type, onClose }) => {
+export const ScanViewer: React.FC<{ id: string; fid: string; title: string; fileName?: string; type?: string; onClose: () => void }> = ({ id, fid, title, fileName, type, onClose }) => {
   const [blob, setBlob] = useState<Blob | null>(null);
   const [url, setUrl] = useState('');
   const [err, setErr] = useState('');
   const isPdf = type === 'application/pdf' || /\.pdf$/i.test(fileName || '');
   useEffect(() => {
     let dead = false; let u = '';
-    fetch(`/api/inletters/${encodeURIComponent(id)}/file`, { headers: auth() }).then(async (r) => {
+    fetch(`/api/inletters/${encodeURIComponent(id)}/file?fid=${encodeURIComponent(fid)}`, { headers: auth() }).then(async (r) => {
       if (!r.ok) throw new Error('فایل روی سرور نیست.');
       const b = await r.blob();
       if (dead) return;
@@ -108,7 +109,7 @@ export const ScanViewer: React.FC<{ id: string; title: string; fileName?: string
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', key);
     return () => { dead = true; if (u) URL.revokeObjectURL(u); window.removeEventListener('keydown', key); };
-  }, [id, isPdf, onClose]);
+  }, [id, fid, isPdf, onClose]);
   return (
     <div className="fixed inset-0 z-[90] bg-[#1a0f0c]/95 backdrop-blur-sm flex flex-col" dir="rtl" onClick={onClose} data-scan-viewer>
       <div className="flex items-center gap-2 px-4 py-3 text-white" onClick={(e) => e.stopPropagation()}>

@@ -128,7 +128,7 @@ export interface InternalLetterReferral {
 /** An internal letter («مکاتبهٔ داخلی»): climbs the organisation chart, every step is kept in the history. */
 export interface IncomingLetter {
   id: string; number: string; subject: string; senderName: string; senderLetterNo?: string; letterDate?: string; receivedDate?: string; summary?: string; category?: string;
-  registeredByName: string; createdAt: string; hasFile?: boolean; hasThumb?: boolean; fileName?: string; fileSize?: number; fileType?: string; originalSize?: number;
+  registeredByName: string; createdAt: string; hasFile?: boolean; files?: { id: string; name: string; type: string; size: number; originalSize?: number; hasThumb?: boolean }[];
   referrals: { toId: string; toName: string; note?: string; at: string; byName: string; status: 'PENDING' | 'DONE'; doneAt?: string; doneNote?: string }[];
 }
 
@@ -907,6 +907,8 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   icArchive: (id: string, on: boolean) => request<{ ok: true }>('POST', `/api/icorr/${encodeURIComponent(id)}/archive`, { on }),
   inList: () => request<{ letters: IncomingLetter[]; registrar: boolean; categories: string[]; canDelete: boolean }>('GET', '/api/inletters'),
   inCreate: (b: { number?: string; subject: string; senderName: string; senderLetterNo?: string; letterDate?: string; receivedDate?: string; summary?: string; category?: string }) => request<{ ok: true; id: string; number: string }>('POST', '/api/inletters', b),
+  inEdit: (id: string, b: { number?: string; subject: string; senderName: string; senderLetterNo?: string; letterDate?: string; receivedDate?: string; summary?: string; category?: string }) => request<{ ok: true }>('PUT', `/api/inletters/${encodeURIComponent(id)}`, b),
+  inDelFile: (id: string, fid: string) => request<{ ok: true }>('DELETE', `/api/inletters/${encodeURIComponent(id)}/file?fid=${encodeURIComponent(fid)}`),
   inCatAdd: (name: string) => request<{ ok: true; name: string }>('POST', '/api/inletters/categories', { name }),
   inCatDel: (name: string) => request<{ ok: true }>('DELETE', '/api/inletters/categories?name=' + encodeURIComponent(name)),
   inSetCat: (id: string, category: string) => request<{ ok: true }>('POST', `/api/inletters/${encodeURIComponent(id)}/category`, { category }),

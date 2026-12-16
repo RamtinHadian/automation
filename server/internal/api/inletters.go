@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -24,9 +25,6 @@ import (
 func inRegistrar(me auth.User) bool {
 	return !subOff(me, "letters.incoming") && (me.IsAdmin() || jsonx.Bool(me.M, "canSignOfficialLetters") || jsonx.Bool(me.M, "canRegisterIncoming"))
 }
-
-func inScanPath(id string) string  { return filepath.Join(filesDir(), "in-"+id+".scan") }
-func inThumbPath(id string) string { return filepath.Join(filesDir(), "in-"+id+".thumb") }
 
 func inReferredTo(doc jsonx.M, uid string) bool {
 	for _, r := range jsonx.Arr(doc, "referrals") {
@@ -51,7 +49,7 @@ func inList(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]jsonx.M, 0, len(raws))
 	for _, raw := range raws {
-		out = append(out, jsonx.Decode(raw))
+		out = append(out, inNorm(jsonx.Decode(raw)))
 	}
 	cats := []string{}
 	if rows, err := store.Pool.Query(r.Context(), `SELECT name FROM incoming_categories ORDER BY name`); err == nil {
@@ -114,7 +112,7 @@ func inLoad(r *http.Request, id string) (jsonx.M, bool) {
 	if store.Pool.QueryRow(r.Context(), `SELECT data FROM incoming_letters WHERE id = $1`, id).Scan(&d) != nil {
 		return nil, false
 	}
-	return jsonx.Decode(d), true
+	return inNorm(jsonx.Decode(d)), true
 }
 
 func inSave(r *http.Request, doc jsonx.M) error {
@@ -128,7 +126,36 @@ func inSave(r *http.Request, doc jsonx.M) error {
 	return err
 }
 
-// PUT /api/inletters/{id}/file?name=…: the scan
+// A letter can carry several scans («files»). The first scan of the older version has the id "0" and keeps its old file names.
+func inFilePath(id, fid, ext string) string {
+	if fid == "0" {
+		return filepath.Join(filesDir(), "in-"+id+"."+ext)
+	}
+	return filepath.Join(filesDir(), "in-"+id+"-"+fid+"."+ext)
+}
+
+// inNorm: turns the old single-scan fields into the list «files»
+func inNorm(doc jsonx.M) jsonx.M {
+	if _, has := doc["files"]; !has && jsonx.Bool(doc, "hasFile") {
+		doc["files"] = []any{map[string]any{"id": "0", "name": jsonx.Str(doc, "fileName"), "type": jsonx.Str(doc, "fileType"), "size": doc["fileSize"],
+			"originalSize": doc["originalSize"], "hasThumb": jsonx.Bool(doc, "hasThumb")}}
+	}
+	doc["hasFile"] = len(jsonx.Arr(doc, "files")) > 0
+	return doc
+}
+
+func inFileOf(doc jsonx.M, fid string) (map[string]any, bool) {
+	for _, x := range jsonx.Arr(doc, "files") {
+		if m, ok := x.(map[string]any); ok && jsonx.Str(m, "id") == fid {
+			return m, true
+		}
+	}
+	return nil, false
+}
+
+var inFidRe = regexp.MustCompile(`^[a-z0-9]{1,12}$`)
+
+// PUT /api/inletters/{id}/file?name=…&type=…&orig=…: adds a scan (answer: its id); ?kind=thumb&fid=… puts the small picture of a scan
 func inPutFile(w http.ResponseWriter, r *http.Request) {
 	me := auth.Current(r)
 	id := r.PathValue("id")
@@ -141,11 +168,28 @@ func inPutFile(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusServiceUnavailable, "پوشهٔ ذخیرهٔ فایل‌ها در سرور در دسترس نیست.")
 		return
 	}
-	thumb := r.URL.Query().Get("kind") == "thumb"
-	dst, limit := inScanPath(id), int64(40<<20)
+	q := r.URL.Query()
+	thumb := q.Get("kind") == "thumb"
+	fid := q.Get("fid")
+	var entry map[string]any
 	if thumb {
-		dst, limit = inThumbPath(id), 2<<20
+		var found bool
+		if entry, found = inFileOf(doc, fid); !found {
+			httpx.Error(w, http.StatusBadRequest, "این فایل در نامه نیست.")
+			return
+		}
+	} else {
+		if len(jsonx.Arr(doc, "files")) >= 20 {
+			httpx.Error(w, http.StatusBadRequest, "برای هر نامه حداکثر ۲۰ فایل می‌شود گذاشت.")
+			return
+		}
+		fid = strconv.FormatInt(time.Now().UnixNano(), 36)
 	}
+	ext, limit := "scan", int64(40<<20)
+	if thumb {
+		ext, limit = "thumb", 2<<20
+	}
+	dst := inFilePath(id, fid, ext)
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	tmp := dst + ".part"
 	f, err := os.Create(tmp)
@@ -165,19 +209,19 @@ func inPutFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if thumb {
-		doc["hasThumb"] = true
+		entry["hasThumb"] = true
 	} else {
-		doc["hasFile"], doc["fileName"], doc["fileSize"] = true, clip(r.URL.Query().Get("name"), 120), n
-		doc["fileType"], doc["originalSize"] = clip(r.URL.Query().Get("type"), 60), inAtoi(r.URL.Query().Get("orig"))
+		doc["files"] = append(jsonx.Arr(doc, "files"), map[string]any{"id": fid, "name": clip(q.Get("name"), 120), "type": clip(q.Get("type"), 60), "size": n, "originalSize": inAtoi(q.Get("orig")), "hasThumb": false})
 	}
+	inNorm(doc)
 	if inSave(r, doc) != nil {
 		internalError(w)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true})
+	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true, "fid": fid})
 }
 
-// GET /api/inletters/{id}/file
+// GET /api/inletters/{id}/file?fid=…[&kind=thumb]
 func inGetFile(w http.ResponseWriter, r *http.Request) {
 	me := auth.Current(r)
 	id := r.PathValue("id")
@@ -186,9 +230,18 @@ func inGetFile(w http.ResponseWriter, r *http.Request) {
 		httpx.Forbidden(w)
 		return
 	}
-	path, ctype := inScanPath(id), jsonx.Str(doc, "fileType")
+	fid := r.URL.Query().Get("fid")
+	if fid == "" {
+		fid = "0"
+	}
+	entry, found := inFileOf(doc, fid)
+	if !found {
+		httpx.Error(w, http.StatusNotFound, "فایل اسکن روی سرور نیست.")
+		return
+	}
+	path, ctype := inFilePath(id, fid, "scan"), jsonx.Str(entry, "type")
 	if r.URL.Query().Get("kind") == "thumb" {
-		path, ctype = inThumbPath(id), "image/webp"
+		path, ctype = inFilePath(id, fid, "thumb"), "image/webp"
 	}
 	f, err := os.Open(path)
 	if err != nil {
@@ -204,6 +257,77 @@ func inGetFile(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	http.ServeContent(w, r, "", st.ModTime(), f)
+}
+
+// DELETE /api/inletters/{id}/file?fid=…: only an administrator
+func inDelFile(w http.ResponseWriter, r *http.Request) {
+	me := auth.Current(r)
+	id := r.PathValue("id")
+	doc, ok := inLoad(r, id)
+	fid := r.URL.Query().Get("fid")
+	if !ok || !me.IsAdmin() || subOff(me, "letters.incoming") || !inFidRe.MatchString(fid) {
+		httpx.Forbidden(w)
+		return
+	}
+	keep := []any{}
+	for _, x := range jsonx.Arr(doc, "files") {
+		if m, ok := x.(map[string]any); !ok || jsonx.Str(m, "id") != fid {
+			keep = append(keep, x)
+		}
+	}
+	doc["files"] = keep
+	inNorm(doc)
+	if inSave(r, doc) != nil {
+		internalError(w)
+		return
+	}
+	_ = os.Remove(inFilePath(id, fid, "scan"))
+	_ = os.Remove(inFilePath(id, fid, "thumb"))
+	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// PUT /api/inletters/{id}: edits the details of a letter (the secretariat)
+func inEdit(w http.ResponseWriter, r *http.Request) {
+	me := auth.Current(r)
+	body, ok := httpx.ReadBody(w, r)
+	doc, found := inLoad(r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	if !inRegistrar(me) || !found {
+		httpx.Forbidden(w)
+		return
+	}
+	subject, sender := strings.TrimSpace(jsonx.Str(body, "subject")), strings.TrimSpace(jsonx.Str(body, "senderName"))
+	if subject == "" || sender == "" {
+		httpx.Error(w, http.StatusBadRequest, "فرستندهٔ نامه و موضوع آن را بنویسید.")
+		return
+	}
+	number := strings.TrimSpace(clip(jsonx.Str(body, "number"), 60))
+	if number != "" && number != jsonx.Str(doc, "number") {
+		var dup int
+		_ = store.Pool.QueryRow(r.Context(), `SELECT count(*) FROM incoming_letters WHERE data->>'number' = $1 AND id <> $2`, number, jsonx.Str(doc, "id")).Scan(&dup)
+		if dup > 0 {
+			httpx.Error(w, http.StatusConflict, "این شمارهٔ ورود قبلاً ثبت شده است.")
+			return
+		}
+		doc["number"] = number
+	}
+	doc["subject"], doc["senderName"] = clip(subject, 200), clip(sender, 120)
+	doc["senderLetterNo"], doc["letterDate"] = clip(jsonx.Str(body, "senderLetterNo"), 60), clip(jsonx.Str(body, "letterDate"), 20)
+	doc["receivedDate"], doc["summary"] = clip(jsonx.Str(body, "receivedDate"), 20), clip(jsonx.Str(body, "summary"), 20000)
+	if c := inCatName(jsonx.Str(body, "category")); c == "" {
+		delete(doc, "category")
+	} else {
+		doc["category"] = c
+		_, _ = store.Pool.Exec(r.Context(), `INSERT INTO incoming_categories (name) VALUES ($1) ON CONFLICT DO NOTHING`, c)
+	}
+	doc["editedAt"], doc["editedByName"] = icNowStr(), me.Name()
+	if inSave(r, doc) != nil {
+		internalError(w)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 // POST /api/inletters/{id}/refer {toIds, note}
@@ -277,6 +401,8 @@ func registerIncomingLetters(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/inletters", auth.Require(inCreate))
 	mux.HandleFunc("PUT /api/inletters/{id}/file", auth.Require(inPutFile))
 	mux.HandleFunc("GET /api/inletters/{id}/file", auth.Require(inGetFile))
+	mux.HandleFunc("DELETE /api/inletters/{id}/file", auth.Require(inDelFile))
+	mux.HandleFunc("PUT /api/inletters/{id}", auth.Require(inEdit))
 	mux.HandleFunc("POST /api/inletters/{id}/refer", auth.Require(inRefer))
 	mux.HandleFunc("POST /api/inletters/{id}/acted", auth.Require(inActed))
 }
@@ -350,12 +476,17 @@ func inDelete(w http.ResponseWriter, r *http.Request) {
 		httpx.Forbidden(w)
 		return
 	}
+	doc, _ := inLoad(r, id)
 	if _, err := store.Pool.Exec(r.Context(), `DELETE FROM incoming_letters WHERE id = $1`, id); err != nil {
 		internalError(w)
 		return
 	}
-	_ = os.Remove(inScanPath(id))
-	_ = os.Remove(inThumbPath(id))
+	for _, x := range jsonx.Arr(doc, "files") {
+		if m, ok := x.(map[string]any); ok && inFidRe.MatchString(jsonx.Str(m, "id")) {
+			_ = os.Remove(inFilePath(id, jsonx.Str(m, "id"), "scan"))
+			_ = os.Remove(inFilePath(id, jsonx.Str(m, "id"), "thumb"))
+		}
+	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 

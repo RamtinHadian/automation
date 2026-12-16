@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Download, FilePlus2, Paperclip, Search, Share2, X } from 'lucide-react';
+import { CheckCircle2, Download, FilePlus2, Paperclip, Pencil, Search, Share2, X } from 'lucide-react';
 import { api, getToken, IncomingLetter } from '../../lib/api';
 import { PersonPickerMulti, staffItems } from '../common/PersonPicker';
 import { JalaliDateField } from '../tasks/TasksView';
@@ -11,7 +11,7 @@ import { askConfirm } from '../../lib/confirmDialog';
 import { prepareScan, sizeText, PreparedScan } from '../../lib/scanPrep';
 import { ScanThumb, ScanViewer } from './ScanViewer';
 
-const field = 'w-full px-3.5 py-2.5 bg-[#FAF5F1] border border-[#EBDBCE] rounded-xl text-xs font-semibold text-[#3A241F] focus:ring-2 focus:ring-[#D34A32]/20 focus:border-[#D34A32] focus:outline-none';
+const field = 'w-full px-3.5 py-2.5 bg-white border border-[#E8D6C8] rounded-xl text-xs font-semibold text-[#3A241F] focus:ring-2 focus:ring-[#D34A32]/20 focus:border-[#D34A32] focus:outline-none';
 const norm = (s: string) => s.replace(/[ي]/g, 'ی').replace(/[ك]/g, 'ک').toLowerCase();
 
 /** Incoming letters («نامه‌های وارده»): the register of official letters that come from outside the company. */
@@ -112,13 +112,17 @@ export const IncomingLettersView: React.FC<{ onCount?: (pending: number) => void
         {letters.some((l) => !l.category) && allCats.length > 0 && chip(NONE, 'بدون دسته', count(NONE))}
         {registrar && <button type="button" onClick={addCat} className="px-3 py-1.5 rounded-xl border border-dashed border-[#C98B6A] text-[11px] font-black text-[#8C5A3C] cursor-pointer" data-in-cat-add>+ دستهٔ تازه</button>}
       </div>
-      <div className="flex flex-wrap items-end gap-2 text-[11px] font-black text-[#6B4F47]" data-in-filters>
-        <label className="space-y-1 block"><span>مرتب‌سازی</span><select className={`${field} !py-2`} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>{SORTS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-        <label className="space-y-1 block"><span>وضعیت ارجاع</span><select className={`${field} !py-2`} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="">همه</option><option value="none">ارجاع نشده</option><option value="pending">منتظر اقدام</option><option value="done">اقدام شده</option></select></label>
-        <div className="space-y-1"><span className="block">رسیده از</span><div className="min-w-[15rem]"><JalaliDateField value={from} onChange={setFrom} /></div></div>
-        <div className="space-y-1"><span className="block">تا</span><div className="min-w-[15rem]"><JalaliDateField value={to} onChange={setTo} /></div></div>
-        <label className="flex items-center gap-1.5 pb-2.5 cursor-pointer"><input type="checkbox" checked={scanOnly} onChange={(e) => setScanOnly(e.target.checked)} />فقط دارای اسکن</label>
-        {filtered && <button type="button" onClick={() => { setQ(''); setCat(''); setStatus(''); setScanOnly(false); setFrom(undefined); setTo(undefined); }} className="pb-2.5 text-rose-700 cursor-pointer">پاک کردن فیلترها</button>}
+      <div className="rounded-2xl border border-[#EBDBCE] bg-[#FDFAF7] p-3 sm:p-4 space-y-3" data-in-filters>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-[11px] font-black text-[#6B4F47]">
+          <label className="space-y-1 block"><span>مرتب‌سازی</span><select className={`${field} !py-2`} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>{SORTS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+          <label className="space-y-1 block"><span>وضعیت ارجاع</span><select className={`${field} !py-2`} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="">همه</option><option value="none">ارجاع نشده</option><option value="pending">منتظر اقدام</option><option value="done">اقدام شده</option></select></label>
+          <div className="space-y-1 min-w-0"><span className="block">رسیده از تاریخ</span><JalaliDateField value={from} onChange={setFrom} /></div>
+          <div className="space-y-1 min-w-0"><span className="block">تا تاریخ</span><JalaliDateField value={to} onChange={setTo} /></div>
+        </div>
+        <div className="flex flex-wrap items-center gap-4 text-[11px] font-black text-[#6B4F47]">
+          <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={scanOnly} onChange={(e) => setScanOnly(e.target.checked)} />فقط دارای فایل</label>
+          {filtered && <button type="button" onClick={() => { setQ(''); setCat(''); setStatus(''); setScanOnly(false); setFrom(undefined); setTo(undefined); }} className="text-rose-700 cursor-pointer">پاک کردن فیلترها</button>}
+        </div>
       </div>
       {err && <div className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">{err}</div>}
       {!registrar && <p className="text-[11px] font-bold text-[#8C6F66]">اینجا فقط نامه‌های واردهٔ ارجاع‌شده به شما دیده می‌شود.</p>}
@@ -129,7 +133,7 @@ export const IncomingLettersView: React.FC<{ onCount?: (pending: number) => void
           const mine = l.referrals.find((x) => x.toId === currentUser.id);
           return (
             <button key={l.id} type="button" onClick={() => setOpenId(l.id)} className="text-right bg-white border border-[#EBDBCE] rounded-2xl p-3 hover:shadow-md transition-all cursor-pointer min-w-0 flex items-start gap-3" data-in-card>
-              {l.hasFile && <ScanThumb id={l.id} has={!!l.hasThumb} />}
+              {l.files && l.files.length > 0 && <ScanThumb id={l.id} fid={l.files[0].id} has={!!l.files[0].hasThumb} />}
               <div className="flex-1 min-w-0">
               <div className="flex items-start justify-between gap-2">
                 <div className="font-black text-[13px] text-[#3A241F] [overflow-wrap:anywhere] min-w-0">{l.subject}</div>
@@ -139,7 +143,7 @@ export const IncomingLettersView: React.FC<{ onCount?: (pending: number) => void
                 <span>از: {l.senderName}</span>
                 {l.category && <span className="px-1.5 rounded-md bg-violet-50 text-violet-700 border border-violet-200">{l.category}</span>}
                 {l.receivedDate && <span>رسیده: {formatTaskDate(l.receivedDate)}</span>}
-                {l.hasFile && <span className="flex items-center gap-1"><Paperclip className="w-3 h-3" />اسکن</span>}
+                {l.files && l.files.length > 0 && <span className="flex items-center gap-1"><Paperclip className="w-3 h-3" />{l.files.length > 1 ? `${toPersianDigits(l.files.length)} فایل` : 'اسکن'}</span>}
                 {l.referrals.length > 0 && <span>ارجاع: {l.referrals.map((x) => x.toName).join('، ')}</span>}
                 {mine && <span className={mine.status === 'DONE' ? 'text-emerald-700' : 'text-violet-700'}>{mine.status === 'DONE' ? 'اقدام شد' : 'منتظر اقدام شما'}</span>}
               </div>
@@ -155,40 +159,34 @@ export const IncomingLettersView: React.FC<{ onCount?: (pending: number) => void
 };
 
 const Modal: React.FC<{ title: string; onClose: () => void; children: React.ReactNode }> = ({ title, onClose, children }) => (
-  <div className="fixed inset-0 z-[80] bg-black/40 flex items-center justify-center p-3" onClick={onClose}>
-    <div className="bg-white rounded-2xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] overflow-y-auto p-5 space-y-3" dir="rtl" onClick={(e) => e.stopPropagation()}>
-      <div className="flex items-center justify-between"><h3 className="font-black text-sm text-[#3A241F]">{title}</h3><button type="button" onClick={onClose} className="w-7 h-7 rounded-lg hover:bg-[#FAF5F1] flex items-center justify-center cursor-pointer" aria-label="بستن"><X className="w-4 h-4" /></button></div>
-      {children}
+  <div className="fixed inset-0 z-[80] bg-[#2a1511]/50 backdrop-blur-[2px] flex items-center justify-center p-3" onClick={onClose}>
+    <div className="bg-[#FFFDFB] rounded-3xl shadow-2xl w-full max-w-xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto" dir="rtl" onClick={(e) => e.stopPropagation()}>
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-5 py-3.5 bg-gradient-to-l from-[#6E1B1B] to-[#8E2A22] text-white rounded-t-3xl">
+        <h3 className="font-black text-sm truncate">{title}</h3>
+        <button type="button" onClick={onClose} className="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer shrink-0" aria-label="بستن"><X className="w-4 h-4" /></button>
+      </div>
+      <div className="p-5 space-y-4">{children}</div>
     </div>
   </div>
 );
 
+const Card: React.FC<{ title?: string; children: React.ReactNode }> = ({ title, children }) => (
+  <section className="rounded-2xl border border-[#EBDBCE] bg-[#FDFAF7] p-3.5 space-y-3">
+    {title && <div className="text-[11px] font-black text-[#8C5A3C] tracking-wide">{title}</div>}
+    {children}
+  </section>
+);
+
 const L: React.FC<{ t: string; children: React.ReactNode }> = ({ t, children }) => <label className="block space-y-1"><span className="text-[11px] font-black text-[#6B4F47]">{t}</span>{children}</label>;
 
-const AddDialog: React.FC<{ cats: string[]; defaultCat: string; onClose: () => void; onDone: () => void }> = ({ cats, defaultCat, onClose, onDone }) => {
-  const [f, setF] = useState({ number: '', senderName: '', senderLetterNo: '', subject: '', summary: '', category: defaultCat, letterDate: '', receivedDate: todayIso() });
-  const [prep, setPrep] = useState<PreparedScan | null>(null);
-  const [prepping, setPrepping] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const pick = useRef<HTMLInputElement>(null);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
-  const save = async () => {
-    setBusy(true); setErr('');
-    try {
-      const r = await api.inCreate(f);
-      if (prep) {
-        const put = (qs: string, body: Blob) => fetch(`/api/inletters/${encodeURIComponent(r.id)}/file?${qs}`, { method: 'PUT', headers: { Authorization: `Bearer ${getToken() || ''}`, 'Content-Type': 'application/octet-stream' }, body });
-        const res = await put(`name=${encodeURIComponent(prep.name)}&type=${encodeURIComponent(prep.type)}&orig=${prep.originalSize}`, prep.scan);
-        if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error('نامه ثبت شد (شمارهٔ ورود ' + r.number + ') ولی اسکن ذخیره نشد: ' + (j.error || res.status)); }
-        if (prep.thumb) await put('kind=thumb', prep.thumb).catch(() => {});
-      }
-      onDone();
-    } catch (e) { setErr((e as Error).message); setBusy(false); }
-  };
+type Fields = { number: string; senderName: string; senderLetterNo: string; subject: string; summary: string; category: string; letterDate: string; receivedDate: string };
+
+const LetterFields: React.FC<{ f: Fields; setF: React.Dispatch<React.SetStateAction<Fields>>; cats: string[]; numberLabel: string }> = ({ f, setF, cats, numberLabel }) => {
+  const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
   return (
-    <Modal title="ثبت نامهٔ وارده" onClose={onClose}>
-      <L t="شمارهٔ ورود (اگر خالی بماند خودکار «و-۱، و-۲…» می‌شود)"><input className={field} value={f.number} onChange={set('number')} /></L>
+    <>
+      <Card title="مشخصات نامه">
+      <L t={numberLabel}><input className={field} value={f.number} onChange={set('number')} /></L>
       <L t="فرستنده (شخص یا سازمان) *"><input className={field} value={f.senderName} onChange={set('senderName')} /></L>
       <L t="موضوع *"><input className={field} value={f.subject} onChange={set('subject')} /></L>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -196,19 +194,71 @@ const AddDialog: React.FC<{ cats: string[]; defaultCat: string; onClose: () => v
         <L t="تاریخ نامه"><JalaliDateField value={f.letterDate || undefined} onChange={(v) => setF((p) => ({ ...p, letterDate: v || '' }))} /></L>
       </div>
       <L t="تاریخ رسیدن به شرکت"><JalaliDateField value={f.receivedDate || undefined} onChange={(v) => setF((p) => ({ ...p, receivedDate: v || '' }))} /></L>
+      </Card>
+      <Card title="دسته و متن">
       <L t="دسته (مثلاً نام شرکت یا سازمان فرستنده؛ برای دستهٔ تازه بنویسید)"><input className={field} list="in-cats" value={f.category} onChange={set('category')} /><datalist id="in-cats">{cats.map((c) => <option key={c} value={c} />)}</datalist></L>
       <L t="متن یا خلاصهٔ نامه (در جستجو هم می‌آید)"><textarea className={field} rows={5} value={f.summary} onChange={set('summary')} /></L>
-      <div>
-        <input ref={pick} type="file" accept="image/*,application/pdf" className="hidden" onChange={async (e) => {
-          const fl = e.target.files?.[0]; e.target.value = '';
-          if (!fl) return;
-          setPrepping(true); setErr('');
-          try { setPrep(await prepareScan(fl)); } catch { setErr('این فایل خوانده نشد؛ یک PDF یا عکس دیگر بگذارید.'); setPrep(null); }
-          setPrepping(false);
-        }} />
-        <button type="button" disabled={prepping} onClick={() => pick.current?.click()} className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#EBDBCE] text-xs font-black text-[#3A241F] cursor-pointer disabled:opacity-60"><Paperclip className="w-4 h-4" />{prepping ? 'در حال آماده‌سازی و کم‌کردن حجم…' : prep ? prep.name : 'گذاشتن فایل اسکن (PDF یا عکس)'}</button>
-        {prep && <div className="mt-1.5 text-[11px] font-bold text-emerald-700">{prep.note || sizeText(prep.scan.size)}</div>}
-      </div>
+      </Card>
+    </>
+  );
+};
+
+/** Several scans at once: each is made light (WebP / lighter PDF) and gets its thumbnail, then they are sent one after the other. */
+const FilePicker: React.FC<{ preps: PreparedScan[]; setPreps: React.Dispatch<React.SetStateAction<PreparedScan[]>>; setErr: (s: string) => void; busy: boolean; setBusyPrep: (b: boolean) => void }> = ({ preps, setPreps, setErr, busy, setBusyPrep }) => {
+  const pick = useRef<HTMLInputElement>(null);
+  return (
+    <div className="space-y-2 rounded-2xl border-2 border-dashed border-[#E3CDBB] bg-[#FFFAF5] p-3">
+      <input ref={pick} type="file" multiple accept="image/*,application/pdf" className="hidden" onChange={async (e) => {
+        const list = Array.from(e.target.files || []); e.target.value = '';
+        if (!list.length) return;
+        setBusyPrep(true); setErr('');
+        for (const fl of list) {
+          try { const pr = await prepareScan(fl); setPreps((p) => [...p, pr]); } catch { setErr(`فایل «${fl.name}» خوانده نشد (فقط PDF یا عکس).`); }
+        }
+        setBusyPrep(false);
+      }} />
+      <button type="button" disabled={busy} onClick={() => pick.current?.click()} className="w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-white border border-[#EBDBCE] hover:border-[#C98B6A] text-xs font-black text-[#3A241F] cursor-pointer disabled:opacity-60"><Paperclip className="w-4 h-4" />{busy ? 'در حال آماده‌سازی و کم‌کردن حجم…' : preps.length ? 'گذاشتن فایل دیگر' : 'گذاشتن فایل اسکن (PDF یا عکس؛ چند فایل هم می‌شود)'}</button>
+      {preps.map((pr, i) => (
+        <div key={i} className="flex items-start gap-2 text-[11px] font-bold text-emerald-700">
+          <span className="flex-1 min-w-0 [overflow-wrap:anywhere]"><span dir="ltr" className="text-[#3A241F]">{pr.name}</span> — {pr.note || sizeText(pr.scan.size)}</span>
+          <button type="button" onClick={() => setPreps((p) => p.filter((_, j) => j !== i))} className="shrink-0 text-rose-600 cursor-pointer" aria-label="برداشتن"><X className="w-3.5 h-3.5" /></button>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/** sends the prepared scans of a letter; throws with a readable text on the first failure */
+async function sendScans(id: string, preps: PreparedScan[]) {
+  const put = (qs: string, body: Blob) => fetch(`/api/inletters/${encodeURIComponent(id)}/file?${qs}`, { method: 'PUT', headers: { Authorization: `Bearer ${getToken() || ''}`, 'Content-Type': 'application/octet-stream' }, body });
+  for (const pr of preps) {
+    const res = await put(`name=${encodeURIComponent(pr.name)}&type=${encodeURIComponent(pr.type)}&orig=${pr.originalSize}`, pr.scan);
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(`فایل «${pr.name}» ذخیره نشد: ${j.error || res.status}`);
+    if (pr.thumb && j.fid) await put(`kind=thumb&fid=${encodeURIComponent(j.fid)}`, pr.thumb).catch(() => {});
+  }
+}
+
+const emptyFields = (cat: string): Fields => ({ number: '', senderName: '', senderLetterNo: '', subject: '', summary: '', category: cat, letterDate: '', receivedDate: todayIso() });
+
+const AddDialog: React.FC<{ cats: string[]; defaultCat: string; onClose: () => void; onDone: () => void }> = ({ cats, defaultCat, onClose, onDone }) => {
+  const [f, setF] = useState<Fields>(emptyFields(defaultCat));
+  const [preps, setPreps] = useState<PreparedScan[]>([]);
+  const [prepping, setPrepping] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const save = async () => {
+    setBusy(true); setErr('');
+    try {
+      const r = await api.inCreate(f);
+      try { await sendScans(r.id, preps); } catch (e) { throw new Error(`نامه ثبت شد (شمارهٔ ورود ${r.number}) ولی ${(e as Error).message} — از پنجرهٔ نامه دوباره بگذارید.`); }
+      onDone();
+    } catch (e) { setErr((e as Error).message); setBusy(false); }
+  };
+  return (
+    <Modal title="ثبت نامهٔ وارده" onClose={onClose}>
+      <LetterFields f={f} setF={setF} cats={cats} numberLabel="شمارهٔ ورود (اگر خالی بماند خودکار «و-۱، و-۲…» می‌شود)" />
+      <FilePicker preps={preps} setPreps={setPreps} setErr={setErr} busy={prepping} setBusyPrep={setPrepping} />
       {err && <div className="text-xs font-bold text-rose-700">{err}</div>}
       <button type="button" disabled={busy || prepping || !f.senderName.trim() || !f.subject.trim()} onClick={save} className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black disabled:opacity-50 cursor-pointer">{busy ? 'در حال ثبت…' : 'ثبت نامه'}</button>
     </Modal>
@@ -220,20 +270,44 @@ const Detail: React.FC<{ l: IncomingLetter; registrar: boolean; canDelete: boole
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [view, setView] = useState(false);
+  const [view, setView] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [ed, setEd] = useState<Fields>(emptyFields(''));
+  const [preps, setPreps] = useState<PreparedScan[]>([]);
+  const [prepping, setPrepping] = useState(false);
+  const files = l.files || [];
   const mine = l.referrals.find((x) => x.toId === meId);
   const run = async (fn: () => Promise<unknown>) => { setBusy(true); setErr(''); try { await fn(); setTo([]); setNote(''); onChanged(); } catch (e) { setErr((e as Error).message); } setBusy(false); };
-  const download = async () => {
+  const startEdit = () => { setEd({ number: l.number, senderName: l.senderName, senderLetterNo: l.senderLetterNo || '', subject: l.subject, summary: l.summary || '', category: l.category || '', letterDate: l.letterDate || '', receivedDate: l.receivedDate || '' }); setEditing(true); };
+  const download = async (fid: string, name?: string) => {
     try {
-      const res = await fetch(`/api/inletters/${encodeURIComponent(l.id)}/file`, { headers: { Authorization: `Bearer ${getToken() || ''}` } });
+      const res = await fetch(`/api/inletters/${encodeURIComponent(l.id)}/file?fid=${encodeURIComponent(fid)}`, { headers: { Authorization: `Bearer ${getToken() || ''}` } });
       if (!res.ok) throw new Error('فایل روی سرور نیست.');
-      await saveFile(await res.blob(), l.fileName || `${l.number}.pdf`, false);
+      await saveFile(await res.blob(), name || `${l.number}`, false);
     } catch (e) { setErr((e as Error).message); }
   };
   const row = (t: string, v?: string) => v ? <div className="flex gap-2 text-xs"><span className="font-black text-[#6B4F47] shrink-0">{t}:</span><span className="font-bold text-[#3A241F] [overflow-wrap:anywhere]">{v}</span></div> : null;
+  const vf = view ? files.find((x) => x.id === view) : null;
+
+  if (editing) {
+    return (
+      <Modal title={`ویرایش نامهٔ وارده ${toPersianDigits(l.number)}`} onClose={() => setEditing(false)}>
+        <LetterFields f={ed} setF={setEd} cats={cats} numberLabel="شمارهٔ ورود" />
+        {err && <div className="text-xs font-bold text-rose-700">{err}</div>}
+        <div className="flex gap-2">
+          <button type="button" disabled={busy || !ed.senderName.trim() || !ed.subject.trim()} onClick={() => run(async () => { await api.inEdit(l.id, ed); setEditing(false); })} className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black disabled:opacity-50 cursor-pointer">ذخیرهٔ تغییرها</button>
+          <button type="button" onClick={() => setEditing(false)} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">انصراف</button>
+        </div>
+      </Modal>
+    );
+  }
   return (
     <Modal title={`نامهٔ وارده ${toPersianDigits(l.number)}`} onClose={onClose}>
-      <div className="font-black text-sm text-[#3A241F] [overflow-wrap:anywhere]">{l.subject}</div>
+      <div className="flex items-start justify-between gap-2">
+        <div className="font-black text-sm text-[#3A241F] [overflow-wrap:anywhere]">{l.subject}</div>
+        {registrar && <button type="button" onClick={startEdit} className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#EBDBCE] text-[11px] font-black text-[#3A241F] cursor-pointer" data-in-edit><Pencil className="w-3.5 h-3.5" />ویرایش</button>}
+      </div>
+      <Card>
       {row('فرستنده', l.senderName)}{row('شمارهٔ نامه نزد فرستنده', l.senderLetterNo && toPersianDigits(l.senderLetterNo))}
       {row('تاریخ نامه', l.letterDate && formatTaskDate(l.letterDate))}{row('رسیده در', l.receivedDate && formatTaskDate(l.receivedDate))}
       {row('ثبت‌کننده', l.registeredByName)}
@@ -242,22 +316,33 @@ const Detail: React.FC<{ l: IncomingLetter; registrar: boolean; canDelete: boole
           <select className={`${field} !py-1.5`} value={l.category || ''} disabled={busy} onChange={(e) => run(() => api.inSetCat(l.id, e.target.value))}><option value="">بدون دسته</option>{cats.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         </label>
       ) : row('دسته', l.category)}
+      </Card>
       {l.summary && <p className="text-xs font-semibold leading-6 text-[#5A3D35] bg-[#FAF5F1] rounded-xl p-3 whitespace-pre-wrap">{l.summary}</p>}
-      {l.hasFile && (
-        <div className="flex items-center gap-3 rounded-2xl border border-[#EBDBCE] p-2.5" data-in-scan>
-          <button type="button" onClick={() => setView(true)} className="cursor-pointer" aria-label="دیدن اسکن"><ScanThumb id={l.id} has={!!l.hasThumb} /></button>
-          <div className="flex-1 min-w-0 space-y-1.5">
-            <div className="text-[11px] font-bold text-[#6B4F47] truncate" dir="ltr">{l.fileName}{l.fileSize ? ` · ${sizeText(l.fileSize)}` : ''}</div>
-            <div className="flex flex-wrap gap-1.5">
-              <button type="button" onClick={() => setView(true)} className="px-3 py-1.5 rounded-lg bg-[#6E1B1B] text-white text-[11px] font-black cursor-pointer">دیدن اسکن</button>
-              <button type="button" onClick={download} className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#EBDBCE] text-[11px] font-black text-[#3A241F] cursor-pointer"><Download className="w-3.5 h-3.5" />دریافت</button>
+      <Card title={`فایل‌ها${files.length ? " (" + toPersianDigits(files.length) + ")" : ""}`}><div className="space-y-2" data-in-files>
+        {files.length === 0 && <div className="text-[11px] font-bold text-[#8C6F66]">فایلی گذاشته نشده است.</div>}
+        {files.map((x) => (
+          <div key={x.id} className="flex items-center gap-3 rounded-2xl border border-[#EBDBCE] p-2.5" data-in-scan>
+            <button type="button" onClick={() => setView(x.id)} className="cursor-pointer" aria-label="دیدن اسکن"><ScanThumb id={l.id} fid={x.id} has={!!x.hasThumb} /></button>
+            <div className="flex-1 min-w-0 space-y-1.5">
+              <div className="text-[11px] font-bold text-[#6B4F47] truncate" dir="ltr">{x.name}{x.size ? ` · ${sizeText(x.size)}` : ''}</div>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => setView(x.id)} className="px-3 py-1.5 rounded-lg bg-[#6E1B1B] text-white text-[11px] font-black cursor-pointer">دیدن</button>
+                <button type="button" onClick={() => download(x.id, x.name)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#EBDBCE] text-[11px] font-black text-[#3A241F] cursor-pointer"><Download className="w-3.5 h-3.5" />دریافت</button>
+                {canDelete && <button type="button" disabled={busy} onClick={async () => { if (await askConfirm('این فایل پاک شود؟')) run(() => api.inDelFile(l.id, x.id)); }} className="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-700 text-[11px] font-black cursor-pointer disabled:opacity-50">پاک کردن</button>}
+              </div>
             </div>
           </div>
-        </div>
-      )}
-      {view && <ScanViewer id={l.id} title={`${l.number} · ${l.subject}`} fileName={l.fileName} type={l.fileType} onClose={() => setView(false)} />}
+        ))}
+        {registrar && (
+          <div className="space-y-2" data-in-addfiles>
+            <FilePicker preps={preps} setPreps={setPreps} setErr={setErr} busy={prepping} setBusyPrep={setPrepping} />
+            {preps.length > 0 && <button type="button" disabled={busy || prepping} onClick={() => run(async () => { await sendScans(l.id, preps); setPreps([]); })} className="w-full py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black disabled:opacity-50 cursor-pointer">{busy ? 'در حال ارسال…' : `افزودن ${toPersianDigits(preps.length)} فایل به نامه`}</button>}
+          </div>
+        )}
+      </div></Card>
+      {view && vf && <ScanViewer id={l.id} fid={vf.id} title={`${l.number} · ${l.subject}`} fileName={vf.name} type={vf.type} onClose={() => setView(null)} />}
+      <Card title="ارجاع‌ها">
       <div className="space-y-1.5">
-        <div className="text-[11px] font-black text-[#6B4F47]">ارجاع‌ها</div>
         {l.referrals.length === 0 && <div className="text-[11px] font-bold text-[#8C6F66]">هنوز به کسی ارجاع نشده است.</div>}
         {l.referrals.map((x) => (
           <div key={x.toId} className="text-[11px] font-bold rounded-xl border border-[#EBDBCE] p-2.5 space-y-0.5">
@@ -267,6 +352,7 @@ const Detail: React.FC<{ l: IncomingLetter; registrar: boolean; canDelete: boole
           </div>
         ))}
       </div>
+      </Card>
       {mine && mine.status === 'PENDING' && (
         <div className="space-y-2 border-t border-[#EBDBCE] pt-3">
           <input className={field} value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیح اقدام (اختیاری)" />
@@ -281,7 +367,7 @@ const Detail: React.FC<{ l: IncomingLetter; registrar: boolean; canDelete: boole
         </div>
       )}
       {canDelete && (
-        <button type="button" disabled={busy} onClick={async () => { if (await askConfirm(`نامهٔ وارده ${l.number} برای همیشه پاک شود؟ (اسکن آن هم پاک می‌شود)`)) { await run(() => api.inDelete(l.id)); onClose(); } }} className="w-full py-2 rounded-xl border border-rose-200 text-rose-700 text-xs font-black cursor-pointer disabled:opacity-50" data-in-delete>پاک کردن نامه (فقط مدیر ارشد)</button>
+        <button type="button" disabled={busy} onClick={async () => { if (await askConfirm(`نامهٔ وارده ${l.number} برای همیشه پاک شود؟ (فایل‌های آن هم پاک می‌شوند)`)) { await run(() => api.inDelete(l.id)); onClose(); } }} className="w-full py-2 rounded-xl border border-rose-200 text-rose-700 text-xs font-black cursor-pointer disabled:opacity-50" data-in-delete>پاک کردن نامه (فقط مدیر ارشد)</button>
       )}
       {err && <div className="text-xs font-bold text-rose-700">{err}</div>}
     </Modal>
