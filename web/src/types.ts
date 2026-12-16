@@ -71,6 +71,8 @@ export interface User {
   /** may work with contracts (write, circulate, comment); without it only the CEO and administrators see the contracts menu */
   canUseContracts?: boolean;
   canRegisterContracts?: boolean;
+  /** keeps the register of incoming letters («نامه‌های وارده»): registers them and refers them to colleagues */
+  canRegisterIncoming?: boolean;
   /** sees every contract of the company (without it: only the own contracts and those he is responsible for) */
   canSeeAllContracts?: boolean;
   /** what the person may ask of the accounting program (Sepidar): view, customer, quotation, invoice, receipt */
