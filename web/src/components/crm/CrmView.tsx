@@ -649,7 +649,7 @@ export const CrmView: React.FC = () => {
     const open = openValueOf(c.id);
     const last = lastActivity.get(c.id);
     return (
-      <div key={c.id} onClick={() => setOpenCustomer(c.id)} className="bg-white border border-[#EBDBCE] rounded-2xl p-3.5 grid row-span-8 [grid-template-rows:subgrid] gap-y-1.5 hover:shadow-md transition-all cursor-pointer text-right" data-customer-card>
+      <div key={c.id} onClick={() => setOpenCustomer(c.id)} className="bg-white border border-[#EBDBCE] rounded-2xl p-3.5 grid row-span-9 [grid-template-rows:subgrid] gap-y-1.5 hover:shadow-md transition-all cursor-pointer text-right" data-customer-card>
         <div className="contents">
           <div className="contents">
             <div className="flex items-start justify-between gap-2 min-w-0">
@@ -677,6 +677,7 @@ export const CrmView: React.FC = () => {
                 </span>
               </div>
             )}
+            {!((c.kind === 'COMPANY' || c.kind === 'SHOP' || !!c.company) && c.repName && !c.hiddenContact) && <div aria-hidden />}
           </div>
         </div>
         <div className="flex items-center justify-between gap-2 text-[11px] text-[#8C6F66] min-h-[28px]" data-customer-phone>
