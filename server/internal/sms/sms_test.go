@@ -238,3 +238,13 @@ func TestSendTemplateRefusalExplainsWhatWasSent(t *testing.T) {
 		t.Fatalf("bad message: %v", err)
 	}
 }
+
+func TestCodeStaysEnglishDigits(t *testing.T) {
+	got := RenderText("کد: {code} و شماره {number}", map[string]string{"code": "482916", "number": "12"})
+	if !strings.Contains(got, "482916") || !strings.Contains(got, "۱۲") {
+		t.Fatalf("the code must keep English digits and other numbers go Persian: %q", got)
+	}
+	if tokenValueAs("token", "482916", "", false) != "482916" {
+		t.Fatal("token value changed")
+	}
+}

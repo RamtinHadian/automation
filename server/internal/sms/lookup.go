@@ -46,7 +46,11 @@ func RenderKV(t KVTemplate, vars map[string]string) string { return RenderText(t
 func RenderText(text string, vars map[string]string) string {
 	out := text
 	for k := range slot {
-		out = strings.ReplaceAll(out, "{"+k+"}", ToFa(strings.TrimSpace(vars[k])))
+		val := strings.TrimSpace(vars[k])
+		if k != "code" {
+			val = ToFa(val)
+		}
+		out = strings.ReplaceAll(out, "{"+k+"}", val)
 	}
 	return strings.TrimSpace(out)
 }
@@ -57,7 +61,15 @@ var joiners = []string{string(rune(0x200c)), "_", ""}
 
 // tokenValue makes a value fit its parameter: no line breaks; the three short parameters take no spaces (joiner takes their place).
 func tokenValue(name, v, joiner string) string {
-	v = ToFa(strings.TrimSpace(v))
+	return tokenValueAs(name, v, joiner, true)
+}
+
+// tokenValueAs: persian false keeps the digits as they are (the sign-in code goes in English digits, so phones offer it for auto-fill)
+func tokenValueAs(name, v, joiner string, persian bool) string {
+	v = strings.TrimSpace(v)
+	if persian {
+		v = ToFa(v)
+	}
 	v = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ").Replace(v)
 	if name == "token" || name == "token2" || name == "token3" {
 		v = strings.Join(strings.Fields(v), joiner)
@@ -105,7 +117,7 @@ func SendTemplate(ctx context.Context, c Config, mobile, key string, vars map[st
 			if !strings.Contains(body, "{"+k+"}") {
 				continue
 			}
-			v := tokenValue(p, vars[k], joiner)
+			v := tokenValueAs(p, vars[k], joiner, k != "code")
 			if v == "" {
 				return "", fmt.Errorf("مقدار «%s» برای قالب پیامک خالی است.", k)
 			}
