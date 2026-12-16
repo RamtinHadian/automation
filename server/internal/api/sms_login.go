@@ -177,15 +177,62 @@ func adminForgot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := newSmsCode("reset:"+id, 10*time.Minute)
-	if _, err := sms.SendTemplateAndLog(r.Context(), "بازیابی رمز مدیر", mob, "admin_reset_code", map[string]string{"number": c, "name": jsonx.Str(m, "fullName"), "company": sms.Company(r.Context())}); err != nil {
-		httpx.Error(w, http.StatusBadGateway, "ارسال کد پیامکی انجام نشد: "+err.Error()+" (قالب «hmresetcode» باید در پنل کاوه‌نگار ثبت و تأیید شده باشد.)")
+	if _, err := sms.SendTemplateAndLog(r.Context(), "بازیابی رمز مدیر", mob, "login_code", map[string]string{"number": c, "name": jsonx.Str(m, "fullName"), "company": sms.Company(r.Context())}); err != nil {
+		httpx.Error(w, http.StatusBadGateway, "ارسال کد پیامکی انجام نشد: "+err.Error()+" (قالب «hmlogincode» باید در پنل کاوه‌نگار ثبت و تأیید شده باشد.)")
 		return
 	}
 	adminAudit(r, jsonx.Str(m, "email"), "درخواست کد پیامکی برای فراموشی رمز مدیر")
 	same()
 }
 
-// POST /api/auth/admin-reset {identifier, code, newPassword}
+// POST /api/auth/admin-verify {identifier, code}: the SMS code was right → a one-time token for the «new password» page (10 minutes)
+func adminVerify(w http.ResponseWriter, r *http.Request) {
+	if DemoMode {
+		httpx.Error(w, http.StatusForbidden, "در نسخهٔ نمایشی رمز مدیر عوض نمی‌شود.")
+		return
+	}
+	body, ok := httpx.ReadBody(w, r)
+	if !ok {
+		return
+	}
+	if !allow("av-ip:"+httpx.ClientIP(r), 12, 10*time.Minute) {
+		httpx.Error(w, http.StatusTooManyRequests, "درخواست زیاد بود؛ چند دقیقه بعد دوباره امتحان کنید.")
+		return
+	}
+	id, _, found := adminByName(r.Context(), jsonx.Str(body, "identifier"))
+	if !found || !checkSmsCode("reset:"+id, jsonx.Str(body, "code")) {
+		httpx.Error(w, http.StatusUnauthorized, "کد پیامکی نادرست است یا منقضی شده. دوباره «فراموشی رمز» را بزنید.")
+		return
+	}
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	token := fmt.Sprintf("%x", b)
+	smsMu.Lock()
+	smsCodes["rt:"+id] = &smsCode{hash: auth.PortalHash("rt:"+id, token), until: time.Now().Add(10 * time.Minute)}
+	smsMu.Unlock()
+	httpx.JSON(w, http.StatusOK, map[string]any{"token": token})
+}
+
+// the rule for the new password of an administrator: at least 8 characters with a digit, a small and a capital letter
+func adminPasswordRule(pw string) string {
+	var digit, lower, upper bool
+	for _, c := range pw {
+		switch {
+		case c >= '0' && c <= '9':
+			digit = true
+		case c >= 'a' && c <= 'z':
+			lower = true
+		case c >= 'A' && c <= 'Z':
+			upper = true
+		}
+	}
+	if len([]rune(pw)) < 8 || !digit || !lower || !upper {
+		return "رمز باید دست‌کم ۸ نویسه باشد و هم عدد، هم حرف انگلیسی کوچک و هم حرف انگلیسی بزرگ داشته باشد."
+	}
+	return ""
+}
+
+// POST /api/auth/admin-reset {identifier, token, newPassword, newPassword2}
 func adminReset(w http.ResponseWriter, r *http.Request) {
 	if DemoMode {
 		httpx.Error(w, http.StatusForbidden, "در نسخهٔ نمایشی رمز مدیر عوض نمی‌شود.")
@@ -195,24 +242,31 @@ func adminReset(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ip := httpx.ClientIP(r)
-	if !allow("ar-ip:"+ip, 12, 10*time.Minute) {
+	if !allow("ar-ip:"+httpx.ClientIP(r), 12, 10*time.Minute) {
 		httpx.Error(w, http.StatusTooManyRequests, "درخواست زیاد بود؛ چند دقیقه بعد دوباره امتحان کنید.")
 		return
 	}
-	bad := func() { httpx.Error(w, http.StatusUnauthorized, "کد پیامکی نادرست است یا منقضی شده. دوباره «فراموشی رمز» را بزنید.") }
 	id, m, found := adminByName(r.Context(), jsonx.Str(body, "identifier"))
-	if !found || !checkSmsCode("reset:"+id, jsonx.Str(body, "code")) {
-		bad()
+	if !found {
+		httpx.Error(w, http.StatusUnauthorized, "زمان تغییر رمز تمام شده است؛ دوباره «فراموشی رمز» را بزنید.")
 		return
 	}
 	pw := jsonx.Str(body, "newPassword")
-	if why := auth.CheckPassword(pw, jsonx.Str(m, "fullName"), jsonx.Str(m, "email")); why != "" {
-		// the code was spent by the check above; keep it usable for a better password
-		smsMu.Lock()
-		smsCodes["reset:"+id] = &smsCode{hash: auth.PortalHash("reset:"+id, strings.TrimSpace(faDigits.Replace(jsonx.Str(body, "code")))), until: time.Now().Add(10 * time.Minute), tries: 4}
-		smsMu.Unlock()
+	if pw != jsonx.Str(body, "newPassword2") {
+		httpx.Error(w, http.StatusBadRequest, "دو رمز یکسان نیستند.")
+		return
+	}
+	if why := adminPasswordRule(pw); why != "" {
 		httpx.Error(w, http.StatusBadRequest, why)
+		return
+	}
+	if why := auth.CheckPassword(pw, jsonx.Str(m, "fullName"), jsonx.Str(m, "email")); why != "" {
+		httpx.Error(w, http.StatusBadRequest, why)
+		return
+	}
+	// the token is spent only now, when the password itself is fine
+	if !checkSmsCode("rt:"+id, jsonx.Str(body, "token")) {
+		httpx.Error(w, http.StatusUnauthorized, "زمان تغییر رمز تمام شده است؛ دوباره «فراموشی رمز» را بزنید.")
 		return
 	}
 	h, err := auth.HashPassword(pw)
@@ -244,5 +298,6 @@ func adminAudit(r *http.Request, email, text string) {
 func registerSmsLogin(mux *http.ServeMux) {
 	auth.SmsStep = smsLoginStep
 	mux.HandleFunc("POST /api/auth/admin-forgot", adminForgot)
+	mux.HandleFunc("POST /api/auth/admin-verify", adminVerify)
 	mux.HandleFunc("POST /api/auth/admin-reset", adminReset)
 }

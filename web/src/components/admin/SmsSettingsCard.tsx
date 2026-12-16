@@ -328,7 +328,7 @@ export const SmsSettingsCard: React.FC = () => {
       </div>
 
       <div data-sms-staff>
-        <div className="font-bold text-[#3A241F] mb-1.5">پیامک به همکاران (اعلان‌هایی که برای کارکنان پیامک هم می‌شوند):</div>
+        <div className="font-bold text-[#3A241F] mb-1.5">پیامک به همکاران (اعلان‌هایی که پیامک هم می‌شوند، و «کد تأیید» ورود با پیامک و فراموشی رمز مدیر؛ متن هرکدام را با «ویرایش» عوض کنید):</div>
         <div className="space-y-1.5">
           {kv.filter((x) => x.staff).map((t) => (
             <div key={t.key} className="rounded-xl bg-[#FAF5F1] border border-[#EBDBCE]">

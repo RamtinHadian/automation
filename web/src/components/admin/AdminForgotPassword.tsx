@@ -8,7 +8,8 @@ import { api } from '../../lib/api';
  */
 export const AdminForgotPassword: React.FC<{ initialName?: string }> = ({ initialName = '' }) => {
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [token, setToken] = useState('');
   const [name, setName] = useState(initialName);
   const [code, setCode] = useState('');
   const [pw, setPw] = useState('');
@@ -33,13 +34,33 @@ export const AdminForgotPassword: React.FC<{ initialName?: string }> = ({ initia
       setBusy(false);
     }
   };
-  const reset = async () => {
+  const verify = async () => {
     setErr('');
     if (!code.trim()) return setErr('کد پیامکی را بنویسید.');
-    if (pw !== pw2) return setErr('دو رمز یکسان نیستند.');
     setBusy(true);
     try {
-      await api.adminReset(name.trim(), code.trim(), pw);
+      const r = await api.adminVerify(name.trim(), code.trim());
+      setToken(r.token);
+      setStep(3);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'کد تأیید نشد.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const rules = [
+    ['دست‌کم ۸ نویسه', pw.length >= 8],
+    ['یک عدد', /[0-9]/.test(pw)],
+    ['یک حرف انگلیسی کوچک', /[a-z]/.test(pw)],
+    ['یک حرف انگلیسی بزرگ', /[A-Z]/.test(pw)],
+    ['دو رمز یکسان است', pw !== '' && pw === pw2],
+  ] as const;
+  const reset = async () => {
+    setErr('');
+    if (rules.some((r) => !r[1])) return setErr('رمز تازه همهٔ شرط‌های بالا را ندارد.');
+    setBusy(true);
+    try {
+      await api.adminReset(name.trim(), token, pw, pw2);
       setDone(true);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'رمز عوض نشد.');
@@ -74,16 +95,29 @@ export const AdminForgotPassword: React.FC<{ initialName?: string }> = ({ initia
             {busy ? 'در حال ارسال…' : 'ارسال کد پیامکی'}
           </button>
         </>
-      ) : (
+      ) : step === 2 ? (
         <>
           <p className="text-[#8C6F66] leading-6" data-admin-forgot-msg>{msg}</p>
-          <input className={`${box} text-center tracking-widest font-mono`} dir="ltr" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="کد پیامکی ۶ رقمی" data-admin-forgot-code />
-          <input className={box} dir="ltr" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="رمز تازه (دست‌کم ۸ نویسه)" data-admin-forgot-pw />
-          <input className={box} dir="ltr" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="تکرار رمز تازه" />
+          <input className={`${box} text-center tracking-widest font-mono`} dir="ltr" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && verify()} placeholder="کد پیامکی ۶ رقمی" data-admin-forgot-code />
+          <button type="button" disabled={busy} onClick={verify} className="w-full py-2.5 rounded-2xl bg-[#6E1B1B] text-white font-black cursor-pointer disabled:opacity-60" data-admin-forgot-verify>
+            {busy ? 'در حال بررسی…' : 'تأیید کد'}
+          </button>
+          <button type="button" onClick={() => { setStep(1); setCode(''); setErr(''); }} className="w-full text-[#8C6F66] font-bold cursor-pointer">کد نرسید؟ دوباره بفرست</button>
+        </>
+      ) : (
+        <>
+          <div className="font-black text-[#3A241F]" data-admin-forgot-newpw-title>تغییر رمز عبور</div>
+          <p className="text-[#8C6F66] leading-6">کد درست بود. رمز تازه را دو بار بنویسید.</p>
+          <input className={box} dir="ltr" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="رمز تازه" data-admin-forgot-pw />
+          <input className={box} dir="ltr" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="تکرار رمز تازه" data-admin-forgot-pw2 />
+          <ul className="space-y-1 font-bold" data-admin-forgot-rules>
+            {rules.map(([t, okk]) => (
+              <li key={t} className={okk ? 'text-emerald-700' : 'text-[#8C6F66]'}>{okk ? '✓' : '○'} {t}</li>
+            ))}
+          </ul>
           <button type="button" disabled={busy} onClick={reset} className="w-full py-2.5 rounded-2xl bg-[#6E1B1B] text-white font-black cursor-pointer disabled:opacity-60" data-admin-forgot-save>
             {busy ? 'در حال ثبت…' : 'ثبت رمز تازه'}
           </button>
-          <button type="button" onClick={() => { setStep(1); setCode(''); setErr(''); }} className="w-full text-[#8C6F66] font-bold cursor-pointer">کد نرسید؟ دوباره بفرست</button>
         </>
       )}
       {err && <div className="rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-black px-3 py-2 leading-6" role="alert" data-admin-forgot-error>{err}</div>}

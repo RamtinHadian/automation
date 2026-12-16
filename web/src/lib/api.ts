@@ -544,7 +544,8 @@ async function tagged<T>(url: string): Promise<T> {
 
 export const api = {
   adminForgot: (identifier: string) => request<{ ok: boolean; message: string }>('POST', '/api/auth/admin-forgot', { identifier }),
-  adminReset: (identifier: string, code: string, newPassword: string) => request<unknown>('POST', '/api/auth/admin-reset', { identifier, code, newPassword }),
+  adminVerify: (identifier: string, code: string) => request<{ token: string }>('POST', '/api/auth/admin-verify', { identifier, code }),
+  adminReset: (identifier: string, token: string, newPassword: string, newPassword2: string) => request<unknown>('POST', '/api/auth/admin-reset', { identifier, token, newPassword, newPassword2 }),
   login: (identifier: string, password: string, adminOnly = false, code = '') =>
     request<{ token: string; user: User }>('POST', '/api/auth/login', { identifier, password, adminOnly, code }),
   twoFactorStatus: () => request<{ enabled: boolean; recoveryLeft: number }>('GET', '/api/auth/2fa'),

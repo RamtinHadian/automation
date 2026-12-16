@@ -36,3 +36,14 @@ func TestUserMobile(t *testing.T) {
 		t.Fatal("a landline is no mobile")
 	}
 }
+
+func TestAdminPasswordRule(t *testing.T) {
+	for _, bad := range []string{"Ab1", "abcdefgh1", "ABCDEFGH1", "Abcdefgh", "12345678"} {
+		if adminPasswordRule(bad) == "" {
+			t.Fatalf("%q should be refused", bad)
+		}
+	}
+	if adminPasswordRule("Abcdefg1") != "" {
+		t.Fatal("good password refused")
+	}
+}
