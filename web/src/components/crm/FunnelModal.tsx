@@ -6,6 +6,7 @@ import { formatMoney, toDisplay, unitName } from '../../lib/money';
 import { formatTaskDate, isoToJalaliParts, JALALI_MONTHS, todayIso } from '../../lib/taskDates';
 import { shortDay } from '../../lib/adminStats';
 import { FunnelDark, FunnelRow } from './FunnelDark';
+import { FunnelProducts, productKeyOf } from './FunnelProducts';
 import { FunnelAiButton, FunnelAiOrbit, FunnelAiResults, useFunnelAi } from './FunnelAi';
 import { JalaliDateField } from '../tasks/TasksView';
 import { C, ChartCard, Columns, compact, Donut, fa, HBars, SERIES, TrendChart } from '../admin/charts';
@@ -119,8 +120,11 @@ const Pick: React.FC<{ value: string; options: { id: string; label: string }[]; 
   </div>
 );
 
-export const FunnelModal: React.FC<{ customers: Customer[]; deals: Deal[]; activities: CrmActivity[]; onClose: () => void; canMoney?: boolean; canAi?: boolean; onOpenCustomer?: (id: string) => void }> = ({ customers, deals, activities, onClose, canMoney = true, canAi = false, onOpenCustomer }) => {
+export const FunnelModal: React.FC<{ customers: Customer[]; deals: Deal[]; activities: CrmActivity[]; onClose: () => void; canMoney?: boolean; canAi?: boolean; onOpenCustomer?: (id: string) => void }> = ({ customers, deals: allDeals, activities, onClose, canMoney = true, canAi = false, onOpenCustomer }) => {
   const ai = useFunnelAi(canAi);
+  // the selective view by product: nothing picked = every product; everything below (funnel, figures, charts) is drawn from the picked ones only
+  const [picked, setPicked] = useState<string[]>([]);
+  const deals = useMemo(() => (picked.length ? allDeals.filter((d) => picked.includes(productKeyOf(d))) : allDeals), [allDeals, picked]);
   // the stretch magnifier: the funnel is made smaller or bigger by dragging a bar to the left or to the right (remembered)
   const [zoom, setZoomState] = useState<number>(() => {
     try { const v = Number(localStorage.getItem('crm_funnel_zoom')); return v >= 0.4 && v <= 1.3 ? v : 1; } catch { return 1; }
@@ -331,6 +335,8 @@ export const FunnelModal: React.FC<{ customers: Customer[]; deals: Deal[]; activ
             )}
             {period.explicit && <span className="text-[10.5px] font-bold text-[#8C6F66] pb-1.5">فرصت‌ها بر اساس روز ساخته‌شدن، فروش و از دست رفته بر اساس روز بسته‌شدن شمرده می‌شوند.</span>}
           </div>
+          <FunnelProducts deals={period.explicit ? allDeals.filter((d) => inPeriod(d.createdAt)) : allDeals} picked={picked} onPick={setPicked} canMoney={canMoney} />
+
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
             {kpi(<UserPlus className="w-4 h-4" />, `مشتری تازه (${period.label})`, toPersianDigits(summary.newCustomers))}
             {kpi(<Filter className="w-4 h-4" />, `فرصت تازه (${period.label})`, toPersianDigits(summary.newDeals))}
