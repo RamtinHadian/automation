@@ -315,7 +315,7 @@ const LetterFields: React.FC<{ f: Fields; setF: React.Dispatch<React.SetStateAct
       </Card>
       <Card title="دسته و متن">
       <CategoryField value={f.category} cats={cats} counts={counts} onChange={(c) => setF((p) => ({ ...p, category: c }))} />
-      <L t="متن یا خلاصهٔ نامه (در جستجو هم می‌آید)"><textarea className={field} rows={5} value={f.summary} onChange={set('summary')} /></L>
+      <L t="متن یا خلاصهٔ نامه (در جستجو هم می‌آید)"><textarea className={field} rows={5} style={{ textAlign: "justify" }} value={f.summary} onChange={set('summary')} /></L>
       </Card>
     </>
   );
@@ -404,12 +404,12 @@ const AddDialog: React.FC<{ cats: string[]; counts: Record<string, number>; defa
       {canAi && (
         <div className="rounded-2xl border border-violet-200 bg-violet-50/60 p-3 space-y-2" data-in-ai>
           <div className="text-[11px] font-black text-violet-800">هوش مصنوعی</div>
-          <p className="text-[11px] font-bold text-[#6B4F47] leading-6">اسکن نامه را بگذارید؛ هوش مصنوعی آن را می‌خواند و فرستنده، موضوع، شمارهٔ و تاریخ نامه، خلاصه و دسته را خودش پر می‌کند. اگر نامه فایل ندارد، متنش را در کادر «متن» بچسبانید و دکمه را بزنید.</p>
+          <p className="text-[11px] font-bold text-[#6B4F47] leading-6 text-justify">اسکن نامه را بگذارید و دکمه را بزنید؛ هوش مصنوعی فقط با زدن این دکمه آن را می‌خواند و فرستنده، موضوع، شمارهٔ و تاریخ نامه، خلاصه و دسته را خودش پر می‌کند. اگر نامه فایل ندارد، متنش را در کادر «متن» بچسبانید و دکمه را بزنید.</p>
           <button type="button" disabled={aiBusy || prepping} onClick={() => aiRead()} className="w-full py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black disabled:opacity-50 cursor-pointer">{aiBusy ? 'در حال خواندن…' : 'با هوش مصنوعی بخوان و فیلدها را پر کن'}</button>
           {aiNote && <div className="text-[11px] font-bold text-violet-900 [overflow-wrap:anywhere]">{aiNote}</div>}
         </div>
       )}
-      <FilePicker preps={preps} setPreps={setPreps} setErr={setErr} busy={prepping} setBusyPrep={setPrepping} onFirst={canAi && !f.subject.trim() && !f.senderName.trim() ? (pr) => { void aiRead(pr); } : undefined} />
+      <FilePicker preps={preps} setPreps={setPreps} setErr={setErr} busy={prepping} setBusyPrep={setPrepping} />
       <LetterFields f={f} setF={setF} cats={cats} counts={counts} numberLabel="شمارهٔ ورود (اگر خالی بماند خودکار «و-۱، و-۲…» می‌شود)" />
       {err && <div className="text-xs font-bold text-rose-700">{err}</div>}
       <button type="button" disabled={busy || prepping || !f.senderName.trim() || !f.subject.trim()} onClick={save} className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black disabled:opacity-50 cursor-pointer">{busy ? 'در حال ثبت…' : 'ثبت نامه'}</button>
@@ -469,7 +469,7 @@ const Detail: React.FC<{ l: IncomingLetter; onCirculate?: () => void; registrar:
         </label>
       ) : row('دسته', l.category)}
       </Card>
-      {l.summary && <p className="text-xs font-semibold leading-6 text-[#5A3D35] bg-[#FAF5F1] rounded-xl p-3 whitespace-pre-wrap">{l.summary}</p>}
+      {l.summary && <p className="text-xs font-semibold leading-6 text-justify text-[#5A3D35] bg-[#FAF5F1] rounded-xl p-3 whitespace-pre-wrap">{l.summary}</p>}
       <Card title={`فایل‌ها${files.length ? " (" + toPersianDigits(files.length) + ")" : ""}`}><div className="space-y-2" data-in-files>
         {files.length === 0 && <div className="text-[11px] font-bold text-[#8C6F66]">فایلی گذاشته نشده است.</div>}
         {files.map((x) => (
