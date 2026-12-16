@@ -919,6 +919,7 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   arItemAdd: (b: { kind: string; refId: string; folderId: string; note?: string }) => request<{ ok: true }>('POST', '/api/archive/items', b),
   arItemMove: (id: string, folderId: string) => request<{ ok: true }>('POST', `/api/archive/items/${encodeURIComponent(id)}/move`, { folderId }),
   arItemDel: (id: string) => request<{ ok: true }>('DELETE', `/api/archive/items/${encodeURIComponent(id)}`),
+  inAiFill: (b: { text?: string; image?: string; categories: string[] }) => request<{ senderName: string; subject: string; senderLetterNo: string; letterDate: string; summary: string; category: string; urgent: boolean }>('POST', '/api/inletters/ai-fill', b),
   inEdit: (id: string, b: { number?: string; subject: string; senderName: string; senderLetterNo?: string; letterDate?: string; receivedDate?: string; summary?: string; category?: string }) => request<{ ok: true }>('PUT', `/api/inletters/${encodeURIComponent(id)}`, b),
   inDelFile: (id: string, fid: string) => request<{ ok: true }>('DELETE', `/api/inletters/${encodeURIComponent(id)}/file?fid=${encodeURIComponent(fid)}`),
   inCatAdd: (name: string) => request<{ ok: true; name: string }>('POST', '/api/inletters/categories', { name }),

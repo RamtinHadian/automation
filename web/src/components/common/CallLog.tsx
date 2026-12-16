@@ -169,11 +169,11 @@ export const CallList: React.FC<{ calls: VoipCall[]; showUser?: boolean; onCall?
             <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${missed ? 'bg-rose-100 text-rose-600' : c.status === 'answered' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
               <Icon className="w-4 h-4" />
             </span>
-            <span className="flex-1 min-w-0">
-              <span className="block text-xs font-black text-[#3A241F] break-words" dir="auto">{who}</span>
+            <span className="flex-1 min-w-[11rem]">
+              <span className={`block text-xs font-black text-[#3A241F] ${who === shownNumber ? 'whitespace-nowrap' : '[overflow-wrap:anywhere]'}`} dir="auto">{who === shownNumber ? toPersianDigits(who) : who}</span>
               <span className="block text-[10px] text-[#8C6F66] leading-5">
                 {c.customerName && c.name ? `${c.name} · ` : ''}
-                <span dir="ltr" className="inline-block whitespace-nowrap">{toPersianDigits(shownNumber)}</span> · {c.direction === 'in' ? 'ورودی' : c.direction === 'out' ? 'خروجی' : 'داخلی'} · {STATUS_TEXT[c.status] || c.status}
+                <span dir="ltr" className="inline-block whitespace-nowrap">{toPersianDigits(shownNumber)}</span> · {c.direction === 'in' ? 'ورودی' : c.direction === 'out' ? 'خروجی' : 'داخلی'} · <span className="whitespace-nowrap">{STATUS_TEXT[c.status] || c.status}</span>
                 {c.duration > 0 ? ` · ${dur(c.duration)}` : ''}
                 {showUser && c.userName ? ` · ${c.userName}` : ''}
               </span>
@@ -324,7 +324,7 @@ export const CallLogModal: React.FC<{ onClose: () => void; isAdmin: boolean }> =
 
   return createPortal(
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 backdrop-blur-xs p-3" onMouseDown={onClose}>
-      <div dir="rtl" onMouseDown={(e) => e.stopPropagation()} className="bg-white rounded-3xl shadow-2xl w-full max-w-xl h-[86vh] max-h-[720px] flex flex-col border border-[#EBDBCE] text-right">
+      <div dir="rtl" onMouseDown={(e) => e.stopPropagation()} className="bg-white rounded-3xl shadow-2xl w-full max-w-3xl h-[86vh] max-h-[720px] flex flex-col border border-[#EBDBCE] text-right">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#EBDBCE]">
           <h3 className="font-black text-sm text-[#3A241F] flex items-center gap-2">
             <Phone className="w-4 h-4 text-emerald-700" />

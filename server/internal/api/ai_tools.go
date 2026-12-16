@@ -15,7 +15,7 @@ import (
 const aiSep = "\x1f"
 
 // aiPlaces are the ids of the places; the console shows them in this order (see AiSettingsCard.tsx)
-var aiPlaces = []string{"paraph", "letters", "minutes", "contracts", "calls", "customer", "product", "funnel", "reports", "daily", "support"}
+var aiPlaces = []string{"paraph", "letters", "minutes", "contracts", "calls", "customer", "product", "funnel", "reports", "daily", "support", "incoming"}
 
 func aiSplitKey(k string) (key, base string) {
 	if i := strings.Index(k, aiSep); i >= 0 {

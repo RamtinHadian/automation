@@ -2,7 +2,7 @@
  * Prepares a scanned letter before it is sent to the server: a picture becomes a WebP (much smaller), a big PDF is rebuilt from lighter page pictures
  * when that saves at least 30 %, and the first page / the picture becomes a small WebP thumbnail. Everything happens in the browser.
  */
-export interface PreparedScan { scan: Blob; name: string; type: string; thumb: Blob | null; originalSize: number; note: string }
+export interface PreparedScan { scan: Blob; name: string; type: string; thumb: Blob | null; originalSize: number; note: string; aiImage?: string; text?: string }
 
 const toBlob = (c: HTMLCanvasElement, type: string, q: number) => new Promise<Blob | null>((res) => c.toBlob(res, type, q));
 const kb = (n: number) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' مگابایت' : Math.max(1, Math.round(n / 1024)) + ' کیلوبایت');
@@ -33,14 +33,15 @@ async function fromImage(file: File): Promise<PreparedScan> {
     g.drawImage(bmp, 0, 0, c.width, c.height);
     return c;
   };
+  const aiImage = draw(1400).toDataURL('image/jpeg', 0.72);
   const big = await toBlob(draw(2400), 'image/webp', 0.8);
   const thumb = await toBlob(draw(360), 'image/webp', 0.7);
   bmp.close?.();
   const base = file.name.replace(/\.[^.]+$/, '') || 'scan';
   if (big && big.type === 'image/webp' && big.size < file.size) {
-    return { scan: big, name: base + '.webp', type: 'image/webp', thumb, originalSize: file.size, note: `به WebP تبدیل شد: ${kb(file.size)} ← ${kb(big.size)}` };
+    return { scan: big, aiImage, name: base + '.webp', type: 'image/webp', thumb, originalSize: file.size, note: `به WebP تبدیل شد: ${kb(file.size)} ← ${kb(big.size)}` };
   }
-  return { scan: file, name: file.name, type: ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ? file.type : 'application/octet-stream', thumb, originalSize: file.size, note: 'حجم عکس از قبل کم بود و همان ماند' };
+  return { scan: file, aiImage, name: file.name, type: ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ? file.type : 'application/octet-stream', thumb, originalSize: file.size, note: 'حجم عکس از قبل کم بود و همان ماند' };
 }
 
 async function fromPdf(file: File): Promise<PreparedScan> {
@@ -60,7 +61,13 @@ async function fromPdf(file: File): Promise<PreparedScan> {
   };
   const first = await render(1, 360);
   const thumb = await toBlob(first.c, 'image/webp', 0.7);
-  let out: PreparedScan = { scan: file, name: file.name, type: 'application/pdf', thumb, originalSize: file.size, note: '' };
+  // what the AI reads: the text layer of the first pages (if the PDF has one) and the first page as a picture
+  let text = '';
+  try {
+    for (let i = 1; i <= Math.min(doc.numPages, 5); i++) { const tc = await (await doc.getPage(i)).getTextContent(); text += tc.items.map((x) => ('str' in x ? x.str : '')).join(' ') + '\n'; }
+  } catch { /* no text layer */ }
+  const aiPage = await render(1, 1400);
+  let out: PreparedScan = { scan: file, name: file.name, type: 'application/pdf', thumb, originalSize: file.size, note: '', aiImage: aiPage.c.toDataURL('image/jpeg', 0.72), text: text.trim().length > 40 ? text.trim() : undefined };
   if (file.size > 1.2 * 1048576 && doc.numPages <= 60) {
     try {
       const { jsPDF } = await import('jspdf');

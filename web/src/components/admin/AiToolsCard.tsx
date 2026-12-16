@@ -20,6 +20,7 @@ export const AI_ROUTE_PLACES: [string, string][] = [
   ['reports', 'گزارشات آماری مدیریتی (گزارش هوشمند فروش)'],
   ['daily', 'گزارش روزانه (تحلیل)'],
   ['support', 'پشتیبانی (پاسخ هوشمند اولیه)'],
+  ['incoming', 'نامه‌های وارده (خواندن نامه و پر کردن فیلدها)'],
 ];
 
 const PRESETS: [string, string, string][] = [

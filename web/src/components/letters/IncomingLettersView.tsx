@@ -4,7 +4,8 @@ import { api, getToken, IncomingLetter } from '../../lib/api';
 import { PersonPickerMulti, staffItems } from '../common/PersonPicker';
 import { JalaliDateField } from '../tasks/TasksView';
 import { useAppContext } from '../../context/AppContext';
-import { formatTaskDate, todayIso } from '../../lib/taskDates';
+import { formatTaskDate, todayIso, jalaliPartsToIso } from '../../lib/taskDates';
+import { canSub } from '../../lib/permissions';
 import { toPersianDigits } from '../../lib/jalali';
 import { saveFile } from '../../lib/letterExport';
 import { Trash2 } from 'lucide-react';
@@ -49,6 +50,7 @@ export const IncomingLettersView: React.FC<{ onCount?: (pending: number) => void
   useEffect(load, [load]);
 
   const allCats = useMemo(() => Array.from(new Set([...cats, ...letters.map((l) => l.category || '').filter(Boolean)])).sort((a, b) => a.localeCompare(b, 'fa')), [cats, letters]);
+  const countMap = useMemo(() => { const m: Record<string, number> = {}; letters.forEach((l) => { if (l.category) m[l.category] = (m[l.category] || 0) + 1; }); return m; }, [letters]);
   const count = (c: string) => letters.filter((l) => (c === NONE ? !l.category : l.category === c)).length;
 
   const shown = useMemo(() => {
@@ -154,8 +156,8 @@ export const IncomingLettersView: React.FC<{ onCount?: (pending: number) => void
       </div>
       {catDlg?.kind === 'rename' && <RenameCat name={catDlg.name} onClose={() => setCatDlg(null)} onDone={(n) => { if (cat === catDlg.name) setCat(n); setCatDlg(null); load(); }} />}
       {catDlg?.kind === 'delete' && <DeleteCat name={catDlg.name} count={count(catDlg.name)} others={allCats.filter((c) => c !== catDlg.name)} onClose={() => setCatDlg(null)} onDone={() => { if (cat === catDlg.name) setCat(''); setCatDlg(null); load(); }} />}
-      {adding && <AddDialog cats={allCats} defaultCat={cat && cat !== NONE ? cat : ''} onClose={() => setAdding(false)} onDone={() => { setAdding(false); load(); }} />}
-      {open && <Detail l={open} onCirculate={onCirculate} registrar={registrar} canDelete={canDelete} cats={allCats} meId={currentUser.id} staff={staffList.filter((u) => u.isActive !== false)} onClose={() => setOpenId(null)} onChanged={load} />}
+      {adding && <AddDialog cats={allCats} counts={countMap} defaultCat={cat && cat !== NONE ? cat : ''} onClose={() => setAdding(false)} onDone={() => { setAdding(false); load(); }} />}
+      {open && <Detail l={open} onCirculate={onCirculate} registrar={registrar} canDelete={canDelete} cats={allCats} counts={countMap} meId={currentUser.id} staff={staffList.filter((u) => u.isActive !== false)} onClose={() => setOpenId(null)} onChanged={load} />}
     </div>
   );
 };
@@ -240,9 +242,64 @@ const DeleteCat: React.FC<{ name: string; count: number; others: string[]; onClo
   );
 };
 
+/** The category of a letter: a box that shows the chosen one; pressing it opens a table of all categories where exactly one can be chosen (or a new one made). */
+const CategoryField: React.FC<{ value: string; cats: string[]; counts: Record<string, number>; onChange: (c: string) => void }> = ({ value, cats, counts, onChange }) => {
+  const [open, setOpen] = useState(false);
+  const [pick, setPick] = useState(value);
+  const [fresh, setFresh] = useState('');
+  const [q, setQ] = useState('');
+  const list = useMemo(() => cats.filter((c) => norm(c).includes(norm(q.trim()))), [cats, q]);
+  const openIt = () => { setPick(value); setFresh(''); setQ(''); setOpen(true); };
+  const chosen = fresh.trim() || pick;
+  return (
+    <div className="space-y-1" data-in-catpick>
+      <span className="text-[11px] font-black text-[#6B4F47]">دسته (مثلاً نام شرکت یا سازمان فرستنده)</span>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={openIt} className={`${field} flex-1 text-right cursor-pointer flex items-center justify-between gap-2`}>
+          <span className={value ? 'text-[#3A241F]' : 'text-[#B9A59C]'}>{value || 'بدون دسته؛ برای انتخاب بزنید'}</span><span className="text-[10px] font-black text-[#8C5A3C] shrink-0">انتخاب ‹</span>
+        </button>
+        {value && <button type="button" onClick={() => onChange('')} className="text-[11px] font-black text-rose-700 cursor-pointer shrink-0">برداشتن</button>}
+      </div>
+      {open && (
+        <div className="fixed inset-0 z-[130] bg-[#FFFDFB] flex flex-col" dir="rtl" data-in-catpage>
+          <div className="flex items-center justify-between gap-2 px-5 py-3.5 bg-gradient-to-l from-[#6E1B1B] to-[#8E2A22] text-white shrink-0">
+            <h3 className="font-black text-sm">انتخاب دسته (فقط یکی)</h3>
+            <button type="button" onClick={() => setOpen(false)} className="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer" aria-label="بستن"><X className="w-4 h-4" /></button>
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 max-w-3xl w-full mx-auto space-y-3">
+            <div className="relative"><Search className="w-4 h-4 text-[#8C6F66] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" /><input className={`${field} pr-10`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجو در دسته‌ها…" /></div>
+            <div className="rounded-2xl border border-[#EBDBCE] overflow-hidden bg-white">
+              <table className="w-full text-xs">
+                <thead><tr className="bg-[#FAF5F1] text-[#6B4F47] font-black"><th className="w-12 py-2.5">انتخاب</th><th className="text-right py-2.5 px-3">نام دسته</th><th className="w-24 py-2.5">تعداد نامه</th></tr></thead>
+                <tbody>
+                  <tr onClick={() => { setPick(''); setFresh(''); }} className={`cursor-pointer border-t border-[#F1E6DC] ${!chosen ? 'bg-amber-50' : 'hover:bg-[#FDFAF7]'}`}><td className="text-center py-2.5"><input type="radio" readOnly checked={!chosen} /></td><td className="py-2.5 px-3 font-black text-[#8C6F66]">بدون دسته</td><td className="text-center">—</td></tr>
+                  {list.map((c) => (
+                    <tr key={c} onClick={() => { setPick(c); setFresh(''); }} className={`cursor-pointer border-t border-[#F1E6DC] ${!fresh.trim() && pick === c ? 'bg-amber-50' : 'hover:bg-[#FDFAF7]'}`} data-in-catrow>
+                      <td className="text-center py-2.5"><input type="radio" readOnly checked={!fresh.trim() && pick === c} /></td><td className="py-2.5 px-3 font-black text-[#3A241F]">{c}</td><td className="text-center font-bold text-[#6B4F47]">{toPersianDigits(counts[c] || 0)}</td>
+                    </tr>
+                  ))}
+                  {list.length === 0 && <tr><td colSpan={3} className="text-center py-6 font-bold text-[#8C6F66]">دسته‌ای پیدا نشد.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <div className="rounded-2xl border border-dashed border-[#E3CDBB] bg-[#FFFAF5] p-3 space-y-1.5">
+              <div className="text-[11px] font-black text-[#8C5A3C]">یا دستهٔ تازه بسازید (با نوشتن آن، انتخاب بالا کنار می‌رود)</div>
+              <input className={field} value={fresh} onChange={(e) => setFresh(e.target.value)} placeholder="نام دستهٔ تازه" />
+            </div>
+          </div>
+          <div className="shrink-0 border-t border-[#EBDBCE] p-3 sm:p-4 flex gap-2 max-w-3xl w-full mx-auto">
+            <button type="button" onClick={() => { onChange(chosen); setOpen(false); }} className="flex-1 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer">تأیید: {chosen || 'بدون دسته'}</button>
+            <button type="button" onClick={() => setOpen(false)} className="px-5 py-3 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">انصراف</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 type Fields = { number: string; senderName: string; senderLetterNo: string; subject: string; summary: string; category: string; letterDate: string; receivedDate: string };
 
-const LetterFields: React.FC<{ f: Fields; setF: React.Dispatch<React.SetStateAction<Fields>>; cats: string[]; numberLabel: string }> = ({ f, setF, cats, numberLabel }) => {
+const LetterFields: React.FC<{ f: Fields; setF: React.Dispatch<React.SetStateAction<Fields>>; cats: string[]; counts: Record<string, number>; numberLabel: string }> = ({ f, setF, cats, counts, numberLabel }) => {
   const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
   return (
     <>
@@ -257,15 +314,7 @@ const LetterFields: React.FC<{ f: Fields; setF: React.Dispatch<React.SetStateAct
       <L t="تاریخ رسیدن به شرکت"><JalaliDateField value={f.receivedDate || undefined} onChange={(v) => setF((p) => ({ ...p, receivedDate: v || '' }))} /></L>
       </Card>
       <Card title="دسته و متن">
-      <div className="space-y-1.5" data-in-catpick>
-        <span className="text-[11px] font-black text-[#6B4F47]">دسته (مثلاً نام شرکت یا سازمان فرستنده)</span>
-        <div className="flex flex-wrap gap-1.5">
-          <button type="button" onClick={() => setF((p) => ({ ...p, category: '' }))} className={`px-3 py-1.5 rounded-xl border text-[11px] font-black cursor-pointer ${!f.category ? 'bg-[#6E1B1B] text-white border-[#6E1B1B]' : 'bg-white border-[#EBDBCE] text-[#3A241F]'}`}>بدون دسته</button>
-          {cats.map((c) => <button key={c} type="button" onClick={() => setF((p) => ({ ...p, category: c }))} className={`px-3 py-1.5 rounded-xl border text-[11px] font-black cursor-pointer ${f.category === c ? 'bg-[#6E1B1B] text-white border-[#6E1B1B]' : 'bg-white border-[#EBDBCE] text-[#3A241F]'}`}>{c}</button>)}
-          {f.category && !cats.includes(f.category) && <span className="px-3 py-1.5 rounded-xl border text-[11px] font-black bg-[#6E1B1B] text-white border-[#6E1B1B]">{f.category} (تازه)</span>}
-        </div>
-        <input className={field} value={cats.includes(f.category) ? '' : f.category} onChange={set('category')} placeholder="یا نام یک دستهٔ تازه را بنویسید…" />
-      </div>
+      <CategoryField value={f.category} cats={cats} counts={counts} onChange={(c) => setF((p) => ({ ...p, category: c }))} />
       <L t="متن یا خلاصهٔ نامه (در جستجو هم می‌آید)"><textarea className={field} rows={5} value={f.summary} onChange={set('summary')} /></L>
       </Card>
     </>
@@ -273,7 +322,7 @@ const LetterFields: React.FC<{ f: Fields; setF: React.Dispatch<React.SetStateAct
 };
 
 /** Several scans at once: each is made light (WebP / lighter PDF) and gets its thumbnail, then they are sent one after the other. */
-const FilePicker: React.FC<{ preps: PreparedScan[]; setPreps: React.Dispatch<React.SetStateAction<PreparedScan[]>>; setErr: (s: string) => void; busy: boolean; setBusyPrep: (b: boolean) => void }> = ({ preps, setPreps, setErr, busy, setBusyPrep }) => {
+const FilePicker: React.FC<{ preps: PreparedScan[]; setPreps: React.Dispatch<React.SetStateAction<PreparedScan[]>>; setErr: (s: string) => void; busy: boolean; setBusyPrep: (b: boolean) => void; onFirst?: (pr: PreparedScan) => void }> = ({ preps, setPreps, setErr, busy, setBusyPrep, onFirst }) => {
   const pick = useRef<HTMLInputElement>(null);
   return (
     <div className="space-y-2 rounded-2xl border-2 border-dashed border-[#E3CDBB] bg-[#FFFAF5] p-3">
@@ -282,7 +331,7 @@ const FilePicker: React.FC<{ preps: PreparedScan[]; setPreps: React.Dispatch<Rea
         if (!list.length) return;
         setBusyPrep(true); setErr('');
         for (const fl of list) {
-          try { const pr = await prepareScan(fl); setPreps((p) => [...p, pr]); } catch { setErr(`فایل «${fl.name}» خوانده نشد (فقط PDF یا عکس).`); }
+          try { const pr = await prepareScan(fl); setPreps((p) => [...p, pr]); if (preps.length === 0 && list[0] === fl) onFirst?.(pr); } catch { setErr(`فایل «${fl.name}» خوانده نشد (فقط PDF یا عکس).`); }
         }
         setBusyPrep(false);
       }} />
@@ -310,12 +359,38 @@ async function sendScans(id: string, preps: PreparedScan[]) {
 
 const emptyFields = (cat: string): Fields => ({ number: '', senderName: '', senderLetterNo: '', subject: '', summary: '', category: cat, letterDate: '', receivedDate: todayIso() });
 
-const AddDialog: React.FC<{ cats: string[]; defaultCat: string; onClose: () => void; onDone: () => void }> = ({ cats, defaultCat, onClose, onDone }) => {
+const AddDialog: React.FC<{ cats: string[]; counts: Record<string, number>; defaultCat: string; onClose: () => void; onDone: () => void }> = ({ cats, counts, defaultCat, onClose, onDone }) => {
   const [f, setF] = useState<Fields>(emptyFields(defaultCat));
   const [preps, setPreps] = useState<PreparedScan[]>([]);
   const [prepping, setPrepping] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const { currentUser } = useAppContext() as { currentUser: { role: string; hiddenSub?: string[] } };
+  const canAi = canSub(currentUser as never, 'ai.incoming');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiNote, setAiNote] = useState('');
+  // the AI reads the letter (the picture or text layer of the first scan, or the text typed in the box) and fills the fields
+  const aiRead = async (pr?: PreparedScan) => {
+    const src = pr || preps[0];
+    const text = (src?.text || f.summary || '').trim();
+    if (!src?.aiImage && !text) { setAiNote('اول اسکن نامه را بگذارید یا متن آن را در کادر متن بچسبانید.'); return; }
+    setAiBusy(true); setAiNote('هوش مصنوعی در حال خواندن نامه…');
+    try {
+      const r = await api.inAiFill({ text: text || undefined, image: src?.aiImage, categories: cats });
+      const m = /(\d{4})\D+(\d{1,2})\D+(\d{1,2})/.exec(r.letterDate || '');
+      setF((p) => ({
+        ...p,
+        senderName: r.senderName || p.senderName,
+        subject: r.subject || p.subject,
+        senderLetterNo: r.senderLetterNo ? toPersianDigits(r.senderLetterNo) : p.senderLetterNo,
+        letterDate: m ? jalaliPartsToIso(+m[1], +m[2], +m[3]) : p.letterDate,
+        summary: r.summary ? toPersianDigits(r.summary) : p.summary,
+        category: r.category || p.category,
+      }));
+      setAiNote(r.urgent ? 'فیلدها پر شد. ⚠ نامه مهلت یا درخواست فوری دارد؛ پیش از ثبت بخوانید.' : 'فیلدها پر شد؛ پیش از ثبت یک بار بخوانید و اصلاح کنید.');
+    } catch (e) { setAiNote((e as Error).message); }
+    setAiBusy(false);
+  };
   const save = async () => {
     setBusy(true); setErr('');
     try {
@@ -326,15 +401,23 @@ const AddDialog: React.FC<{ cats: string[]; defaultCat: string; onClose: () => v
   };
   return (
     <Modal title="ثبت نامهٔ وارده" onClose={onClose}>
-      <LetterFields f={f} setF={setF} cats={cats} numberLabel="شمارهٔ ورود (اگر خالی بماند خودکار «و-۱، و-۲…» می‌شود)" />
-      <FilePicker preps={preps} setPreps={setPreps} setErr={setErr} busy={prepping} setBusyPrep={setPrepping} />
+      {canAi && (
+        <div className="rounded-2xl border border-violet-200 bg-violet-50/60 p-3 space-y-2" data-in-ai>
+          <div className="text-[11px] font-black text-violet-800">هوش مصنوعی</div>
+          <p className="text-[11px] font-bold text-[#6B4F47] leading-6">اسکن نامه را بگذارید؛ هوش مصنوعی آن را می‌خواند و فرستنده، موضوع، شمارهٔ و تاریخ نامه، خلاصه و دسته را خودش پر می‌کند. اگر نامه فایل ندارد، متنش را در کادر «متن» بچسبانید و دکمه را بزنید.</p>
+          <button type="button" disabled={aiBusy || prepping} onClick={() => aiRead()} className="w-full py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black disabled:opacity-50 cursor-pointer">{aiBusy ? 'در حال خواندن…' : 'با هوش مصنوعی بخوان و فیلدها را پر کن'}</button>
+          {aiNote && <div className="text-[11px] font-bold text-violet-900 [overflow-wrap:anywhere]">{aiNote}</div>}
+        </div>
+      )}
+      <FilePicker preps={preps} setPreps={setPreps} setErr={setErr} busy={prepping} setBusyPrep={setPrepping} onFirst={canAi && !f.subject.trim() && !f.senderName.trim() ? (pr) => { void aiRead(pr); } : undefined} />
+      <LetterFields f={f} setF={setF} cats={cats} counts={counts} numberLabel="شمارهٔ ورود (اگر خالی بماند خودکار «و-۱، و-۲…» می‌شود)" />
       {err && <div className="text-xs font-bold text-rose-700">{err}</div>}
       <button type="button" disabled={busy || prepping || !f.senderName.trim() || !f.subject.trim()} onClick={save} className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black disabled:opacity-50 cursor-pointer">{busy ? 'در حال ثبت…' : 'ثبت نامه'}</button>
     </Modal>
   );
 };
 
-const Detail: React.FC<{ l: IncomingLetter; onCirculate?: () => void; registrar: boolean; canDelete: boolean; cats: string[]; meId: string; staff: { id: string; fullName: string; departmentName?: string }[]; onClose: () => void; onChanged: () => void }> = ({ l, onCirculate, registrar, canDelete, cats, meId, staff, onClose, onChanged }) => {
+const Detail: React.FC<{ l: IncomingLetter; onCirculate?: () => void; registrar: boolean; canDelete: boolean; cats: string[]; counts: Record<string, number>; meId: string; staff: { id: string; fullName: string; departmentName?: string }[]; onClose: () => void; onChanged: () => void }> = ({ l, onCirculate, registrar, canDelete, cats, counts, meId, staff, onClose, onChanged }) => {
   const [to, setTo] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -361,7 +444,7 @@ const Detail: React.FC<{ l: IncomingLetter; onCirculate?: () => void; registrar:
   if (editing) {
     return (
       <Modal title={`ویرایش نامهٔ وارده ${toPersianDigits(l.number)}`} onClose={() => setEditing(false)}>
-        <LetterFields f={ed} setF={setEd} cats={cats} numberLabel="شمارهٔ ورود" />
+        <LetterFields f={ed} setF={setEd} cats={cats} counts={counts} numberLabel="شمارهٔ ورود" />
         {err && <div className="text-xs font-bold text-rose-700">{err}</div>}
         <div className="flex gap-2">
           <button type="button" disabled={busy || !ed.senderName.trim() || !ed.subject.trim()} onClick={() => run(async () => { await api.inEdit(l.id, ed); setEditing(false); })} className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black disabled:opacity-50 cursor-pointer">ذخیرهٔ تغییرها</button>

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"os"
@@ -394,6 +395,7 @@ func inActed(w http.ResponseWriter, r *http.Request) {
 
 func registerIncomingLetters(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/inletters", auth.Require(inList))
+	mux.HandleFunc("POST /api/inletters/ai-fill", auth.Require(inAiFill))
 	mux.HandleFunc("POST /api/inletters/categories", auth.Require(inCatAdd))
 	mux.HandleFunc("DELETE /api/inletters/categories", auth.Require(inCatDel))
 	mux.HandleFunc("POST /api/inletters/categories/rename", auth.Require(inCatRename))
@@ -538,3 +540,71 @@ func inDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func inAtoi(s string) int64 { n, _ := strconv.ParseInt(s, 10, 64); return n }
+
+const inAiPrompt = `تو دبیرخانهٔ یک شرکت ایرانی هستی. یک نامهٔ رسمیِ رسیده از بیرون شرکت را می‌خوانی و اطلاعات ثبت آن را درمی‌آوری.
+فقط از چیزی که در نامه هست استفاده کن؛ اگر چیزی در نامه نبود، رشتهٔ خالی بگذار و حدس نزن.
+خروجی فقط یک JSON معتبر باشد، بدون هیچ متن اضافه، با این کلیدها:
+{"senderName":"نام شرکت یا سازمان یا شخص فرستنده","subject":"موضوع نامه در یک جملهٔ کوتاه","senderLetterNo":"شمارهٔ نامه نزد فرستنده","letterDate":"تاریخ نامه به شمسی به شکل 1405/09/20","summary":"خلاصهٔ روان و دقیق نامه در ۳ تا ۶ جمله: چه می‌خواهند، چه مبلغ و مهلت و درخواستی هست","category":"یکی از دسته‌های موجود که با فرستنده می‌خواند، وگرنه نام فرستنده به‌عنوان دستهٔ پیشنهادی","urgent":false}
+اگر نامه مهلت یا درخواست فوری دارد urgent را true بگذار.`
+
+// POST /api/inletters/ai-fill {text, image, categories}: the AI reads the text (or the picture) of a letter and gives the fields of the register back; only text is returned
+func inAiFill(w http.ResponseWriter, r *http.Request) {
+	me := auth.Current(r)
+	if !inRegistrar(me) {
+		httpx.Forbidden(w)
+		return
+	}
+	if aiDenied(w, me, "ai.incoming") {
+		return
+	}
+	body, ok := httpx.ReadBody(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	key, model := aiPick(supportSettings(ctx), "incoming")
+	if key == "" || model == "" {
+		httpx.Error(w, http.StatusBadRequest, "هوش مصنوعی هنوز راه‌اندازی نشده است. مدیر سیستم کلید API و نام مدل را در تنظیمات (برگهٔ هوش مصنوعی) وارد کند.")
+		return
+	}
+	text, image := strings.TrimSpace(jsonx.Str(body, "text")), jsonx.Str(body, "image")
+	if text == "" && !strings.HasPrefix(image, "data:image/") {
+		httpx.Error(w, http.StatusBadRequest, "متن یا تصویر نامه را بدهید.")
+		return
+	}
+	if len(image) > 3<<20 {
+		httpx.Error(w, http.StatusBadRequest, "تصویر برای خواندن خیلی بزرگ است.")
+		return
+	}
+	cats := strings.Join(jsonx.Strings(body, "categories"), "، ")
+	head := "دسته‌های موجود: " + clip(cats, 600) + "\n\n"
+	var user any = head + "متن نامه:\n" + clip(text, 9000)
+	if strings.HasPrefix(image, "data:image/") {
+		parts := []any{map[string]any{"type": "text", "text": head + "نامه به‌صورت تصویر است؛ آن را بخوان." + func() string {
+			if text != "" {
+				return "\nمتن استخراج‌شده:\n" + clip(text, 6000)
+			}
+			return ""
+		}()}, map[string]any{"type": "image_url", "image_url": map[string]any{"url": image}}}
+		user = parts
+	}
+	cctx, cancel := context.WithTimeout(ctx, 100*time.Second)
+	defer cancel()
+	out, err := aiChatOpts(cctx, key, model, []aiMsg{{Role: "system", Content: inAiPrompt}, {Role: "user", Content: user}}, 900, 90*time.Second)
+	if err != nil {
+		msg := err.Error()
+		if strings.HasPrefix(image, "data:image/") {
+			msg += " (اگر مدل انتخاب‌شده تصویر را نمی‌خواند، متن نامه را بچسبانید یا مدلی با قابلیت دیدن تصویر انتخاب کنید.)"
+		}
+		httpx.Error(w, http.StatusBadGateway, "خواندن نامه انجام نشد: "+msg)
+		return
+	}
+	d := parseLooseJSON(out)
+	if d == nil || (jsonx.Str(d, "subject") == "" && jsonx.Str(d, "summary") == "") {
+		httpx.Error(w, http.StatusBadGateway, "پاسخ هوش مصنوعی قابل خواندن نبود؛ دوباره امتحان کنید.")
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"senderName": clip(jsonx.Str(d, "senderName"), 120), "subject": clip(jsonx.Str(d, "subject"), 200),
+		"senderLetterNo": clip(jsonx.Str(d, "senderLetterNo"), 60), "letterDate": clip(jsonx.Str(d, "letterDate"), 20),
+		"summary": clip(jsonx.Str(d, "summary"), 4000), "category": inCatName(jsonx.Str(d, "category")), "urgent": jsonx.Bool(d, "urgent")})
+}

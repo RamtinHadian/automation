@@ -253,7 +253,7 @@ func supportSaveSettings(w http.ResponseWriter, r *http.Request) {
 
 type aiMsg struct {
 	Role    string `json:"role"`
-	Content string `json:"content"`
+	Content any    `json:"content"` // a text, or (for a model that can see pictures) a list of text and image parts
 }
 
 func aiChat(ctx context.Context, key, model string, msgs []aiMsg) (string, error) {

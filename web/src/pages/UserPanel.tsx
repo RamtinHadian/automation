@@ -984,7 +984,7 @@ export default function UserPanel() {
                   </span>
                 )}
               </div>
-              {headerCompany && <div className="mt-1 text-xs sm:text-sm font-black text-[#6E1B1B] truncate" data-company-name>{headerCompany}</div>}
+              {headerCompany && <div className="mt-1 text-xs sm:text-sm font-medium text-[#6E1B1B]/55 truncate" data-company-name>{headerCompany}</div>}
               <p className="hidden sm:block text-[10px] sm:text-[11px] text-[#8C6F66] font-medium truncate sm:whitespace-normal">
                 سامانه هوشمند تبادل فایل، نگارش اسناد Word، گردش ارجاعات و امضای اسکن‌شده مدیرعامل
               </p>

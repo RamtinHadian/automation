@@ -459,7 +459,7 @@ export default function AdminPanel() {
                 <span className="bg-[#6E1B1B] text-white text-[10px] font-black px-2.5 py-0.5 rounded-full shadow-2xs shrink-0">کنسول مدیریت</span>
                 <VersionBadge withDate className="text-[10px] font-bold text-[#8C6F66]" />
               </div>
-              {headerCompany && <div className="mt-1 text-xs sm:text-sm font-black text-[#6E1B1B] truncate" data-company-name>{headerCompany}</div>}
+              {headerCompany && <div className="mt-1 text-xs sm:text-sm font-medium text-[#6E1B1B]/55 truncate" data-company-name>{headerCompany}</div>}
               <p className="text-[10px] sm:text-[11px] text-[#8C6F66] font-medium truncate sm:whitespace-normal">
                 پایش نقل و انتقالات، امنیت دسترسی، سهمیه‌ها و پیکربندی سازمان
               </p>
