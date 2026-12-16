@@ -257,7 +257,15 @@ const LetterFields: React.FC<{ f: Fields; setF: React.Dispatch<React.SetStateAct
       <L t="تاریخ رسیدن به شرکت"><JalaliDateField value={f.receivedDate || undefined} onChange={(v) => setF((p) => ({ ...p, receivedDate: v || '' }))} /></L>
       </Card>
       <Card title="دسته و متن">
-      <L t="دسته (مثلاً نام شرکت یا سازمان فرستنده؛ برای دستهٔ تازه بنویسید)"><input className={field} list="in-cats" value={f.category} onChange={set('category')} /><datalist id="in-cats">{cats.map((c) => <option key={c} value={c} />)}</datalist></L>
+      <div className="space-y-1.5" data-in-catpick>
+        <span className="text-[11px] font-black text-[#6B4F47]">دسته (مثلاً نام شرکت یا سازمان فرستنده)</span>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" onClick={() => setF((p) => ({ ...p, category: '' }))} className={`px-3 py-1.5 rounded-xl border text-[11px] font-black cursor-pointer ${!f.category ? 'bg-[#6E1B1B] text-white border-[#6E1B1B]' : 'bg-white border-[#EBDBCE] text-[#3A241F]'}`}>بدون دسته</button>
+          {cats.map((c) => <button key={c} type="button" onClick={() => setF((p) => ({ ...p, category: c }))} className={`px-3 py-1.5 rounded-xl border text-[11px] font-black cursor-pointer ${f.category === c ? 'bg-[#6E1B1B] text-white border-[#6E1B1B]' : 'bg-white border-[#EBDBCE] text-[#3A241F]'}`}>{c}</button>)}
+          {f.category && !cats.includes(f.category) && <span className="px-3 py-1.5 rounded-xl border text-[11px] font-black bg-[#6E1B1B] text-white border-[#6E1B1B]">{f.category} (تازه)</span>}
+        </div>
+        <input className={field} value={cats.includes(f.category) ? '' : f.category} onChange={set('category')} placeholder="یا نام یک دستهٔ تازه را بنویسید…" />
+      </div>
       <L t="متن یا خلاصهٔ نامه (در جستجو هم می‌آید)"><textarea className={field} rows={5} value={f.summary} onChange={set('summary')} /></L>
       </Card>
     </>
