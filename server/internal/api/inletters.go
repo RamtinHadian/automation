@@ -396,6 +396,7 @@ func registerIncomingLetters(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/inletters", auth.Require(inList))
 	mux.HandleFunc("POST /api/inletters/categories", auth.Require(inCatAdd))
 	mux.HandleFunc("DELETE /api/inletters/categories", auth.Require(inCatDel))
+	mux.HandleFunc("POST /api/inletters/categories/rename", auth.Require(inCatRename))
 	mux.HandleFunc("POST /api/inletters/{id}/category", auth.Require(inSetCat))
 	mux.HandleFunc("DELETE /api/inletters/{id}", auth.Require(inDelete))
 	mux.HandleFunc("POST /api/inletters", auth.Require(inCreate))
@@ -428,17 +429,63 @@ func inCatAdd(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true, "name": name})
 }
 
-// DELETE /api/inletters/categories?name=…: only an administrator; its letters stay, without a category
+// DELETE /api/inletters/categories?name=…&moveTo=…|none=1: only an administrator. A category that still holds letters is deleted only when it is said where
+// the letters go (another category, a new one, or «none»); they are moved first, then the category is removed.
 func inCatDel(w http.ResponseWriter, r *http.Request) {
 	me := auth.Current(r)
-	name := inCatName(r.URL.Query().Get("name"))
+	q := r.URL.Query()
+	name := inCatName(q.Get("name"))
 	if !me.IsAdmin() || subOff(me, "letters.incoming") || name == "" {
 		httpx.Forbidden(w)
 		return
 	}
 	ctx := r.Context()
-	_, _ = store.Pool.Exec(ctx, `UPDATE incoming_letters SET data = data - 'category' WHERE data->>'category' = $1`, name)
+	var n int
+	_ = store.Pool.QueryRow(ctx, `SELECT count(*) FROM incoming_letters WHERE data->>'category' = $1`, name).Scan(&n)
+	to := inCatName(q.Get("moveTo"))
+	if n > 0 && to == "" && q.Get("none") != "1" {
+		httpx.Error(w, http.StatusBadRequest, "این دسته نامه دارد؛ بگویید نامه‌هایش به کدام دسته بروند.")
+		return
+	}
+	if to == name {
+		httpx.Error(w, http.StatusBadRequest, "نامه‌ها را باید به دستهٔ دیگری ببرید.")
+		return
+	}
+	if to != "" {
+		_, _ = store.Pool.Exec(ctx, `INSERT INTO incoming_categories (name) VALUES ($1) ON CONFLICT DO NOTHING`, to)
+		if _, err := store.Pool.Exec(ctx, `UPDATE incoming_letters SET data = jsonb_set(data, '{category}', to_jsonb($2::text)) WHERE data->>'category' = $1`, name, to); err != nil {
+			internalError(w)
+			return
+		}
+	} else if _, err := store.Pool.Exec(ctx, `UPDATE incoming_letters SET data = data - 'category' WHERE data->>'category' = $1`, name); err != nil {
+		internalError(w)
+		return
+	}
 	_, _ = store.Pool.Exec(ctx, `DELETE FROM incoming_categories WHERE name = $1`, name)
+	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true, "moved": n})
+}
+
+// POST /api/inletters/categories/rename {name, to}: renames a category (the secretariat); an existing name merges the two
+func inCatRename(w http.ResponseWriter, r *http.Request) {
+	me := auth.Current(r)
+	body, ok := httpx.ReadBody(w, r)
+	if !ok {
+		return
+	}
+	from, to := inCatName(jsonx.Str(body, "name")), inCatName(jsonx.Str(body, "to"))
+	if !inRegistrar(me) || from == "" || to == "" {
+		httpx.Forbidden(w)
+		return
+	}
+	ctx := r.Context()
+	if from != to {
+		_, _ = store.Pool.Exec(ctx, `INSERT INTO incoming_categories (name) VALUES ($1) ON CONFLICT DO NOTHING`, to)
+		if _, err := store.Pool.Exec(ctx, `UPDATE incoming_letters SET data = jsonb_set(data, '{category}', to_jsonb($2::text)) WHERE data->>'category' = $1`, from, to); err != nil {
+			internalError(w)
+			return
+		}
+		_, _ = store.Pool.Exec(ctx, `DELETE FROM incoming_categories WHERE name = $1`, from)
+	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 

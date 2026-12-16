@@ -7,9 +7,11 @@ import { useAppContext } from '../../context/AppContext';
 import { formatTaskDate, todayIso } from '../../lib/taskDates';
 import { toPersianDigits } from '../../lib/jalali';
 import { saveFile } from '../../lib/letterExport';
+import { Trash2 } from 'lucide-react';
 import { askConfirm } from '../../lib/confirmDialog';
 import { prepareScan, sizeText, PreparedScan } from '../../lib/scanPrep';
 import { ScanThumb, ScanViewer } from './ScanViewer';
+import { ArchiveButton } from './ArchiveView';
 
 const field = 'w-full px-3.5 py-2.5 bg-white border border-[#E8D6C8] rounded-xl text-xs font-semibold text-[#3A241F] focus:ring-2 focus:ring-[#D34A32]/20 focus:border-[#D34A32] focus:outline-none';
 const norm = (s: string) => s.replace(/[ي]/g, 'ی').replace(/[ك]/g, 'ک').toLowerCase();
@@ -19,7 +21,7 @@ type Sort = 'recv-desc' | 'recv-asc' | 'num' | 'sender' | 'subject';
 const SORTS: [Sort, string][] = [['recv-desc', 'جدیدترین (تاریخ رسیدن)'], ['recv-asc', 'قدیمی‌ترین'], ['num', 'شمارهٔ ورود'], ['sender', 'نام فرستنده'], ['subject', 'موضوع']];
 const NONE = '\u0000none';
 
-export const IncomingLettersView: React.FC<{ onCount?: (pending: number) => void }> = ({ onCount }) => {
+export const IncomingLettersView: React.FC<{ onCount?: (pending: number) => void; onCirculate?: () => void }> = ({ onCount, onCirculate }) => {
   const { currentUser, staffList } = useAppContext() as { currentUser: { id: string }; staffList: { id: string; fullName: string; departmentName?: string; isActive?: boolean }[] };
   const [letters, setLetters] = useState<IncomingLetter[]>([]);
   const [cats, setCats] = useState<string[]>([]);
@@ -82,14 +84,12 @@ export const IncomingLettersView: React.FC<{ onCount?: (pending: number) => void
     if (!n) return;
     try { await api.inCatAdd(n); load(); setCat(n); } catch (e) { setErr((e as Error).message); }
   };
-  const delCat = async (c: string) => {
-    if (!(await askConfirm(`دستهٔ «${c}» پاک شود؟ نامه‌های آن پاک نمی‌شوند و «بدون دسته» می‌شوند.`))) return;
-    try { await api.inCatDel(c); if (cat === c) setCat(''); load(); } catch (e) { setErr((e as Error).message); }
-  };
+  const [catDlg, setCatDlg] = useState<{ kind: 'rename' | 'delete'; name: string } | null>(null);
   const chip = (id: string, label: string, n: number) => (
     <span key={id} className={`inline-flex items-center rounded-xl border text-[11px] font-black ${cat === id ? 'bg-[#6E1B1B] text-white border-[#6E1B1B]' : 'bg-white text-[#3A241F] border-[#EBDBCE]'}`}>
       <button type="button" onClick={() => setCat(id)} className="px-3 py-1.5 cursor-pointer" data-in-cat={id}>{label} <span className="opacity-70">({toPersianDigits(n)})</span></button>
-      {canDelete && id && id !== NONE && <button type="button" onClick={() => delCat(id)} className="pl-2 pr-0.5 py-1.5 opacity-70 hover:opacity-100 cursor-pointer" title="پاک کردن دسته (فقط مدیر ارشد)" aria-label="پاک کردن دسته"><X className="w-3 h-3" /></button>}
+      {registrar && id && id !== NONE && <button type="button" onClick={() => setCatDlg({ kind: 'rename', name: id })} className="px-1 py-1.5 opacity-70 hover:opacity-100 cursor-pointer" title="ویرایش نام دسته" aria-label="ویرایش نام دسته"><Pencil className="w-3 h-3" /></button>}
+      {canDelete && id && id !== NONE && <button type="button" onClick={() => setCatDlg({ kind: 'delete', name: id })} className="pl-2 pr-0.5 py-1.5 opacity-70 hover:opacity-100 cursor-pointer" title="پاک کردن دسته (فقط مدیر ارشد)" aria-label="پاک کردن دسته"><X className="w-3 h-3" /></button>}
     </span>
   );
 
@@ -152,8 +152,10 @@ export const IncomingLettersView: React.FC<{ onCount?: (pending: number) => void
           );
         })}
       </div>
+      {catDlg?.kind === 'rename' && <RenameCat name={catDlg.name} onClose={() => setCatDlg(null)} onDone={(n) => { if (cat === catDlg.name) setCat(n); setCatDlg(null); load(); }} />}
+      {catDlg?.kind === 'delete' && <DeleteCat name={catDlg.name} count={count(catDlg.name)} others={allCats.filter((c) => c !== catDlg.name)} onClose={() => setCatDlg(null)} onDone={() => { if (cat === catDlg.name) setCat(''); setCatDlg(null); load(); }} />}
       {adding && <AddDialog cats={allCats} defaultCat={cat && cat !== NONE ? cat : ''} onClose={() => setAdding(false)} onDone={() => { setAdding(false); load(); }} />}
-      {open && <Detail l={open} registrar={registrar} canDelete={canDelete} cats={allCats} meId={currentUser.id} staff={staffList.filter((u) => u.isActive !== false)} onClose={() => setOpenId(null)} onChanged={load} />}
+      {open && <Detail l={open} onCirculate={onCirculate} registrar={registrar} canDelete={canDelete} cats={allCats} meId={currentUser.id} staff={staffList.filter((u) => u.isActive !== false)} onClose={() => setOpenId(null)} onChanged={load} />}
     </div>
   );
 };
@@ -178,6 +180,65 @@ const Card: React.FC<{ title?: string; children: React.ReactNode }> = ({ title, 
 );
 
 const L: React.FC<{ t: string; children: React.ReactNode }> = ({ t, children }) => <label className="block space-y-1"><span className="text-[11px] font-black text-[#6B4F47]">{t}</span>{children}</label>;
+
+const RenameCat: React.FC<{ name: string; onClose: () => void; onDone: (n: string) => void }> = ({ name, onClose, onDone }) => {
+  const [v, setV] = useState(name);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const go = async () => { setBusy(true); setErr(''); try { await api.inCatRename(name, v.trim()); onDone(v.trim()); } catch (e) { setErr((e as Error).message); setBusy(false); } };
+  return (
+    <Modal title="ویرایش نام دسته" onClose={onClose}>
+      <Card>
+        <L t={`نام تازه برای «${name}»`}><input autoFocus className={field} value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && v.trim() && v.trim() !== name) go(); }} /></L>
+        <p className="text-[11px] font-bold text-[#8C6F66] leading-5">نامهٔ همهٔ نامه‌های این دسته هم عوض می‌شود. اگر نامی را بنویسید که از قبل هست، دو دسته یکی می‌شوند.</p>
+      </Card>
+      {err && <div className="text-xs font-bold text-rose-700">{err}</div>}
+      <button type="button" disabled={busy || !v.trim() || v.trim() === name} onClick={go} className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black disabled:opacity-50 cursor-pointer">ذخیرهٔ نام</button>
+    </Modal>
+  );
+};
+
+/** Deleting a category: first it is decided where its letters go (another category, a new one, or none); only then the letters are moved and the category removed. */
+const DeleteCat: React.FC<{ name: string; count: number; others: string[]; onClose: () => void; onDone: () => void }> = ({ name, count, others, onClose, onDone }) => {
+  const [mode, setMode] = useState<'' | 'exist' | 'new' | 'none'>('');
+  const [exist, setExist] = useState('');
+  const [fresh, setFresh] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const dest = mode === 'exist' ? exist : mode === 'new' ? fresh.trim() : '';
+  const ready = count === 0 || mode === 'none' || (mode !== '' && !!dest && dest !== name);
+  const go = async () => {
+    const where = count === 0 ? 'پاک شود.' : mode === 'none' ? `پاک شود و ${toPersianDigits(count)} نامهٔ آن «بدون دسته» شوند.` : `پاک شود و ${toPersianDigits(count)} نامهٔ آن به «${dest}» بروند.`;
+    if (!(await askConfirm(`دستهٔ «${name}» ${where}`))) return;
+    setBusy(true); setErr('');
+    try { await api.inCatDel(name, count === 0 ? { none: true } : mode === 'none' ? { none: true } : { moveTo: dest }); onDone(); } catch (e) { setErr((e as Error).message); setBusy(false); }
+  };
+  const opt = (m: typeof mode, t: string, body?: React.ReactNode) => (
+    <label className={`block rounded-xl border p-3 cursor-pointer ${mode === m ? 'border-[#6E1B1B] bg-white' : 'border-[#EBDBCE] bg-white/60'}`}>
+      <span className="flex items-center gap-2 text-xs font-black text-[#3A241F]"><input type="radio" name="in-del-dest" checked={mode === m} onChange={() => setMode(m)} />{t}</span>
+      {mode === m && body && <span className="block mt-2">{body}</span>}
+    </label>
+  );
+  return (
+    <Modal title="پاک کردن دسته" onClose={onClose}>
+      <Card>
+        <div className="text-xs font-black text-[#3A241F] leading-6">{count > 0 ? <>دستهٔ «{name}» <b>{toPersianDigits(count)} نامه</b> دارد. قبل از پاک شدن، تکلیف این نامه‌ها را مشخص کنید؛ نامه‌ها اول منتقل می‌شوند و بعد دسته پاک می‌شود.</> : <>دستهٔ «{name}» نامه‌ای ندارد و می‌تواند پاک شود.</>}</div>
+      </Card>
+      {count > 0 && (
+        <div className="space-y-2" data-in-del-opts>
+          {others.length > 0 && opt('exist', 'بردن به یک دستهٔ دیگر', <select className={`${field} !py-2`} value={exist} onChange={(e) => setExist(e.target.value)}><option value="">یک دسته را انتخاب کنید…</option>{others.map((c) => <option key={c} value={c}>{c}</option>)}</select>)}
+          {opt('new', 'ساختن دستهٔ تازه و بردن نامه‌ها به آن', <input autoFocus className={field} value={fresh} onChange={(e) => setFresh(e.target.value)} placeholder="نام دستهٔ تازه" />)}
+          {opt('none', 'دسته‌بندی نمی‌خواهم (نامه‌ها «بدون دسته» شوند)')}
+        </div>
+      )}
+      {err && <div className="text-xs font-bold text-rose-700">{err}</div>}
+      <div className="flex gap-2">
+        <button type="button" disabled={busy || !ready} onClick={go} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black disabled:opacity-50 cursor-pointer"><Trash2 className="w-4 h-4" />{count > 0 ? 'منتقل کن و دسته را پاک کن' : 'پاک کردن دسته'}</button>
+        <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">انصراف</button>
+      </div>
+    </Modal>
+  );
+};
 
 type Fields = { number: string; senderName: string; senderLetterNo: string; subject: string; summary: string; category: string; letterDate: string; receivedDate: string };
 
@@ -265,7 +326,7 @@ const AddDialog: React.FC<{ cats: string[]; defaultCat: string; onClose: () => v
   );
 };
 
-const Detail: React.FC<{ l: IncomingLetter; registrar: boolean; canDelete: boolean; cats: string[]; meId: string; staff: { id: string; fullName: string; departmentName?: string }[]; onClose: () => void; onChanged: () => void }> = ({ l, registrar, canDelete, cats, meId, staff, onClose, onChanged }) => {
+const Detail: React.FC<{ l: IncomingLetter; onCirculate?: () => void; registrar: boolean; canDelete: boolean; cats: string[]; meId: string; staff: { id: string; fullName: string; departmentName?: string }[]; onClose: () => void; onChanged: () => void }> = ({ l, onCirculate, registrar, canDelete, cats, meId, staff, onClose, onChanged }) => {
   const [to, setTo] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -341,6 +402,13 @@ const Detail: React.FC<{ l: IncomingLetter; registrar: boolean; canDelete: boole
         )}
       </div></Card>
       {view && vf && <ScanViewer id={l.id} fid={vf.id} title={`${l.number} · ${l.subject}`} fileName={vf.name} type={vf.type} onClose={() => setView(null)} />}
+      {onCirculate && (registrar || !!mine) && (
+        <Card title="گردش در مکاتبات داخلی">
+          <p className="text-[11px] font-bold text-[#6B4F47] leading-6">این نامه را در قالب نامهٔ داخلی سازمان و طبق چارت (مدیر واحد، مدیران بالاتر، مدیرعامل) به گردش بیندازید؛ هر ارجاع با پاراف، تاریخ ارسال و تاریخ مشاهده ثبت می‌شود.</p>
+          <button type="button" onClick={() => { try { sessionStorage.setItem('hm_ic_prefill', JSON.stringify({ incomingId: l.id, subject: l.subject, body: `ارجاع نامهٔ وارده ${l.number}\nاز: ${l.senderName}${l.senderLetterNo ? `\nشمارهٔ نامه: ${l.senderLetterNo}` : ''}\n\n${l.summary || ''}`.trim() })); } catch { /* ignore */ } onClose(); onCirculate(); }} className="w-full py-2.5 rounded-xl bg-[#6E1B1B] hover:bg-[#8E2A22] text-white text-xs font-black cursor-pointer" data-in-circulate>به گردش درآوردن در مکاتبات داخلی</button>
+          {(l.circulation || []).map((c) => <div key={c.icId} className="text-[11px] font-bold text-[#6B4F47] rounded-xl bg-white border border-[#EBDBCE] px-3 py-1.5">نامهٔ داخلی {toPersianDigits(c.number)} برای {c.toName} · {c.byName} · {new Date(c.at).toLocaleDateString('fa-IR')}</div>)}
+        </Card>
+      )}
       <Card title="ارجاع‌ها">
       <div className="space-y-1.5">
         {l.referrals.length === 0 && <div className="text-[11px] font-bold text-[#8C6F66]">هنوز به کسی ارجاع نشده است.</div>}
@@ -366,6 +434,7 @@ const Detail: React.FC<{ l: IncomingLetter; registrar: boolean; canDelete: boole
           <button type="button" disabled={busy || to.length === 0} onClick={() => run(() => api.inRefer(l.id, { toIds: to, note }))} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black disabled:opacity-50 cursor-pointer"><Share2 className="w-4 h-4" />ارجاع به {toPersianDigits(to.length)} نفر</button>
         </div>
       )}
+      {(registrar || !!mine) && <ArchiveButton kind="incoming" refId={l.id} className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-[#EBDBCE] bg-white hover:border-[#C98B6A] text-xs font-black text-[#3A241F] cursor-pointer" />}
       {canDelete && (
         <button type="button" disabled={busy} onClick={async () => { if (await askConfirm(`نامهٔ وارده ${l.number} برای همیشه پاک شود؟ (فایل‌های آن هم پاک می‌شوند)`)) { await run(() => api.inDelete(l.id)); onClose(); } }} className="w-full py-2 rounded-xl border border-rose-200 text-rose-700 text-xs font-black cursor-pointer disabled:opacity-50" data-in-delete>پاک کردن نامه (فقط مدیر ارشد)</button>
       )}

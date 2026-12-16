@@ -255,6 +255,7 @@ func Router(cfg config.Config) http.Handler {
 	registerOrders(mux)
 	registerInternalLetters(mux)
 	registerIncomingLetters(mux)
+	registerArchive(mux)
 	registerOneshot(mux)
 
 	mux.HandleFunc("GET /api/config", auth.Require(iceConfig(cfg)))

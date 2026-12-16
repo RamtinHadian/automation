@@ -60,6 +60,7 @@ import { formatLetterNumber, nextFreeLetterNumber } from '../../lib/letterNumber
 import { countPages } from '../../lib/pageCount';
 import { PersonPicker, staffItems } from '../common/PersonPicker';
 import { RichExtras, TableTools, useLetterBodyEditing } from './tableEditor';
+import { IncomingRefPicker } from './IncomingRefPicker';
 
 interface LetterEditorModalProps {
   /** Edit mode: the author's own unsigned letter to change. */
@@ -1035,6 +1036,14 @@ const editing = useLetterBodyEditing(editorRef); // Persian digits while typing,
                 + مدیریت قالب‌ها
               </button>
             )}
+            <IncomingRefPicker onPick={(line) => {
+              const ed = editorRef.current;
+              if (!ed) return;
+              const p = document.createElement('p');
+              p.textContent = line;
+              ed.insertBefore(p, ed.firstChild);
+              ed.dispatchEvent(new Event('input', { bubbles: true }));
+            }} />
             {canSub(currentUser, 'ai.letters') && <button type="button" onClick={() => setAiOpen(true)} className="px-2.5 py-1.5 rounded-xl border border-violet-300 bg-violet-50 hover:bg-violet-100 text-[11px] font-black text-violet-800 cursor-pointer shrink-0 flex items-center gap-1" title="با هوش مصنوعی نامه را بنویس یا متن نیمه‌تمام را کامل کن" data-letter-ai-open>
               <Sparkles className="w-3.5 h-3.5" />
               <span className="max-sm:sr-only">با هوش مصنوعی</span>

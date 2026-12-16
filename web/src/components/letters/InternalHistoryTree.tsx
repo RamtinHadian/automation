@@ -57,28 +57,44 @@ const LINE = '#D9C3B5';
 
 const Branch: React.FC<{ n: TreeNode }> = ({ n }) => {
   const w = WAY[n.via] || WAY.CREATED;
+  const seen = n.marks.find((m) => m.action === 'READ');
+  const others = n.marks.filter((m) => m.action !== 'READ');
   return (
     <li className="relative">
-      <div className="rounded-2xl border bg-white p-2.5 shadow-sm" style={{ borderColor: w.c + '66' }}>
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] font-black rounded-full px-2 py-0.5 text-white" style={{ background: w.c }}>{w.t}</span>
-          <span className="text-[12px] font-black text-[#3A241F]">{n.name}</span>
-          {n.via === 'DELIVERED' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
+      <div className="rounded-2xl border bg-white shadow-sm overflow-hidden" style={{ borderColor: w.c + '66' }}>
+        <div className="flex items-center gap-2 flex-wrap px-3 py-2" style={{ background: w.c + '12' }}>
+          <span className="text-[10px] font-black rounded-full px-2.5 py-0.5 text-white" style={{ background: w.c }}>{w.t}</span>
+          <span className="text-[12.5px] font-black text-[#3A241F]">{n.name}</span>
+          {n.via === 'DELIVERED' && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
         </div>
-        {n.note && <div className="mt-1 text-[11px] leading-6 text-[#6B4F47] bg-[#FAF5F1] rounded-xl px-2 py-1 whitespace-pre-wrap">{n.note}</div>}
-        {n.paraph && <img src={n.paraph} alt="پاراف" className="mt-1 max-h-16 max-w-full object-contain mix-blend-multiply" />}
-        <div className="text-[10px] font-bold text-[#A8928B] mt-0.5">{formatCurrentJalaliDateTime(new Date(n.at))}</div>
-        {n.marks.length > 0 && (
-          <ul className="mt-1.5 space-y-1 border-t border-dashed border-[#EBDBCE] pt-1.5">
-            {n.marks.map((m, i) => (
-              <li key={i} className="text-[10.5px] font-bold text-[#6B4F47] leading-5">
-                {m.action === 'READ' && <Eye className="inline w-3 h-3 ml-1 text-[#8C6F66]" />}
-                {MARK[m.action] || m.action} <span className="text-[#A8928B]">· {formatCurrentJalaliDateTime(new Date(m.at))}</span>
-                {m.note && <div className="mt-0.5 bg-[#FAF5F1] rounded-lg px-2 py-1 whitespace-pre-wrap font-medium">{m.note}</div>}
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="px-3 py-2 space-y-2">
+          <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
+            <div className="rounded-xl bg-[#FAF5F1] px-2 py-1.5"><div className="text-[#A8928B]">{n.via === 'CREATED' ? 'نوشته شد' : 'ارسال شد'}</div><div className="text-[#3A241F] mt-0.5">{formatCurrentJalaliDateTime(new Date(n.at))}</div></div>
+            {n.via !== 'CREATED' && (
+              <div className={`rounded-xl px-2 py-1.5 ${seen ? 'bg-emerald-50' : 'bg-amber-50'}`}>
+                <div className={seen ? 'text-emerald-700' : 'text-amber-700'}><Eye className="inline w-3 h-3 ml-1" />{seen ? 'مشاهده شد' : 'هنوز مشاهده نشده'}</div>
+                {seen && <div className="text-[#3A241F] mt-0.5">{formatCurrentJalaliDateTime(new Date(seen.at))}</div>}
+              </div>
+            )}
+          </div>
+          {n.note && <div className="text-[11px] leading-6 text-[#6B4F47] bg-[#FAF5F1] rounded-xl px-2.5 py-1.5 whitespace-pre-wrap"><span className="font-black text-[#8C5A3C]">دستور: </span>{n.note}</div>}
+          {n.paraph && (
+            <div className="rounded-xl border border-dashed border-violet-300 bg-violet-50/40 p-2">
+              <div className="text-[10px] font-black text-violet-700 mb-1">پاراف {n.name}</div>
+              <img src={n.paraph} alt="پاراف" className="max-h-20 max-w-full object-contain mix-blend-multiply" />
+            </div>
+          )}
+          {others.length > 0 && (
+            <ul className="space-y-1 border-t border-dashed border-[#EBDBCE] pt-1.5">
+              {others.map((m, i) => (
+                <li key={i} className="text-[10.5px] font-bold text-[#6B4F47] leading-5">
+                  {MARK[m.action] || m.action} <span className="text-[#A8928B]">· {formatCurrentJalaliDateTime(new Date(m.at))}</span>
+                  {m.note && <div className="mt-0.5 bg-[#FAF5F1] rounded-lg px-2 py-1 whitespace-pre-wrap font-medium">{m.note}</div>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
       {n.kids.length > 0 && (
         <ul className="mt-2 mr-3 space-y-2 border-r-2 pr-3" style={{ borderColor: LINE }}>

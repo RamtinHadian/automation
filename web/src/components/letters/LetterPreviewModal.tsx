@@ -78,6 +78,7 @@ import { DEFAULT_FONTS } from '../../lib/fonts';
 import { MoveBox } from './MoveBox';
 import { openAndDownloadPdfLetter, generateOfficialLetterHtml } from '../../lib/pdfLetterGenerator';
 import { LetterDownloadMenu } from './LetterExportButtons';
+import { ArchiveButton } from './ArchiveView';
 import { PersonPicker, staffItems } from '../common/PersonPicker';
 import { PageGuides } from './PageGuides';
 import { usePrintBreaks } from './usePrintBreaks';
@@ -1133,6 +1134,7 @@ export const LetterPreviewModal: React.FC<LetterPreviewModalProps> = ({
 
           <div className="flex items-center gap-2 shrink-0">
             {isSigned && <LetterDownloadMenu transfer={letter} overrides={printOverrides} compact />}
+            <ArchiveButton kind="official" refId={letter.id} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-black bg-white border border-[#EBDBCE] text-[#3A241F] cursor-pointer" />
             <button
               type="button"
               onClick={handleDownloadCustomPdf}

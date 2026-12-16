@@ -223,6 +223,9 @@ var schema = []string{
 	  data JSONB NOT NULL
 	)`,
 	// incoming letters («نامه‌های وارده»): the register of official letters that arrive from outside; referred = the colleagues it was referred to
+	// the letter archive («بایگانی» in correspondence): folders (up to three levels) and the letters filed in them
+	`CREATE TABLE IF NOT EXISTS archive_folders (id TEXT PRIMARY KEY, parent_id TEXT NOT NULL DEFAULT '', name TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+	`CREATE TABLE IF NOT EXISTS archive_items (id TEXT PRIMARY KEY, folder_id TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL, ref_id TEXT NOT NULL, archived_by TEXT NOT NULL DEFAULT '', data JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (kind, ref_id))`,
 	`CREATE SEQUENCE IF NOT EXISTS incoming_letters_seq`,
 	`CREATE TABLE IF NOT EXISTS incoming_categories (name TEXT PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
 	`CREATE TABLE IF NOT EXISTS incoming_letters (

@@ -25,6 +25,7 @@ import { ExamsView } from '../components/exams/ExamsView';
 import { RecruitView } from '../components/recruit/RecruitView';
 import { InternalLettersView } from '../components/letters/InternalLettersView';
 import { IncomingLettersView } from '../components/letters/IncomingLettersView';
+import { ArchiveView } from '../components/letters/ArchiveView';
 import { SideMenu, TopMenu } from '../components/common/SideMenu';
 import { MENU_TONES, MENU_TONE_KEY, MENU_SOUND_KEY, loadMenuTone, menuToneVars } from '../lib/menuTone';
 import { menuSoundOn, playMenuPop } from '../lib/menuSound';
@@ -207,7 +208,7 @@ export default function UserPanel() {
       /* storage unavailable */
     }
   }, [menuTone]);
-  const [letterSub, setLetterSub] = useState<'official' | 'internal' | 'incoming'>('official');
+  const [letterSub, setLetterSub] = useState<'official' | 'internal' | 'incoming' | 'archive'>('official');
   const [icUnread, setIcUnread] = useState(0);
   const [chatPeer, setChatPeer] = useState('');
   const [mainMenuTab, setMainMenuTab] = useState<'files' | 'letters' | 'tasks' | 'crm' | 'stats' | 'warranty' | 'support' | 'warehouse' | 'sepidar' | 'calls'>('files');
@@ -314,8 +315,9 @@ export default function UserPanel() {
     api.inList().then((r) => setInInfo((p) => ({ ...p, registrar: r.registrar, count: r.letters.length }))).catch(() => {});
   }, [currentUser.id, isAgent]); // eslint-disable-line react-hooks/exhaustive-deps
   const canIncoming = !isAgent && canSub(currentUser, 'letters.incoming') && !hid('letters') && (inInfo.registrar || inInfo.count > 0);
-  const letterTabs = [showOfficialLetters && 'official', canInternalLetters && 'internal', canIncoming && 'incoming'].filter(Boolean) as ('official' | 'internal' | 'incoming')[];
-  const letterTab: 'official' | 'internal' | 'incoming' = letterTabs.includes(letterSub) ? letterSub : letterTabs[0] || 'official';
+  const canArchive = !isAgent && canSub(currentUser, 'letters.archive') && !hid('letters') && (showOfficialLetters || canInternalLetters);
+  const letterTabs = [showOfficialLetters && 'official', canInternalLetters && 'internal', canIncoming && 'incoming', canArchive && 'archive'].filter(Boolean) as ('official' | 'internal' | 'incoming' | 'archive')[];
+  const letterTab: 'official' | 'internal' | 'incoming' | 'archive' = letterTabs.includes(letterSub) ? letterSub : letterTabs[0] || 'official';
   const canAccessTasksMenu = Boolean(
     (currentUser.canUseTasks === true || currentUser.role === 'SUPER_ADMIN') && !hid('tasks')
   );
@@ -1789,11 +1791,12 @@ export default function UserPanel() {
             className="mx-4 sm:mx-6 mt-3 mb-1"
             value={letterTab}
             onChange={(k) => setLetterSub(k as typeof letterSub)}
-            tabs={[{ id: 'official', label: 'نامهٔ رسمی', Icon: Stamp, badge: 0 }, { id: 'internal', label: 'مکاتبات داخلی', Icon: Network, badge: icUnread }, { id: 'incoming', label: 'نامه‌های وارده', Icon: Inbox, badge: inInfo.pending }].filter((t) => letterTabs.includes(t.id as typeof letterSub))}
+            tabs={[{ id: 'official', label: 'نامهٔ رسمی', Icon: Stamp, badge: 0 }, { id: 'internal', label: 'مکاتبات داخلی', Icon: Network, badge: icUnread }, { id: 'incoming', label: 'نامه‌های وارده', Icon: Inbox, badge: inInfo.pending }, { id: 'archive', label: 'بایگانی', Icon: Archive, badge: 0 }].filter((t) => letterTabs.includes(t.id as typeof letterSub))}
           />
         )}
         {mainMenuTab === 'letters' && !isAgent && letterTab === 'internal' && <InternalLettersView onUnread={setIcUnread} />}
-        {mainMenuTab === 'letters' && !isAgent && letterTab === 'incoming' && <IncomingLettersView onCount={(n) => setInInfo((p) => (p.pending === n ? p : { ...p, pending: n }))} />}
+        {mainMenuTab === 'letters' && !isAgent && letterTab === 'archive' && <ArchiveView />}
+        {mainMenuTab === 'letters' && !isAgent && letterTab === 'incoming' && <IncomingLettersView onCirculate={() => setLetterSub('internal')} onCount={(n) => setInInfo((p) => (p.pending === n ? p : { ...p, pending: n }))} />}
         {mainMenuTab === 'letters' && !isAgent && letterTab === 'official' && showOfficialLetters && (
           <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x lg:divide-x-reverse divide-[#EBDBCE]/60">
 

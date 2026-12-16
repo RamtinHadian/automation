@@ -128,12 +128,17 @@ export interface InternalLetterReferral {
 /** An internal letter («مکاتبهٔ داخلی»): climbs the organisation chart, every step is kept in the history. */
 export interface IncomingLetter {
   id: string; number: string; subject: string; senderName: string; senderLetterNo?: string; letterDate?: string; receivedDate?: string; summary?: string; category?: string;
-  registeredByName: string; createdAt: string; hasFile?: boolean; files?: { id: string; name: string; type: string; size: number; originalSize?: number; hasThumb?: boolean }[];
+  registeredByName: string; createdAt: string; circulation?: { icId: string; number: string; at: string; byName: string; toName: string }[]; hasFile?: boolean; files?: { id: string; name: string; type: string; size: number; originalSize?: number; hasThumb?: boolean }[];
   referrals: { toId: string; toName: string; note?: string; at: string; byName: string; status: 'PENDING' | 'DONE'; doneAt?: string; doneNote?: string }[];
 }
 
+export interface ArchiveFolder { id: string; parentId: string; name: string }
+export interface ArchiveItem { id: string; folderId: string; kind: 'incoming' | 'internal' | 'official'; refId: string; number?: string; subject?: string; party?: string; date?: string; note?: string; byName?: string; byId: string; at: string; mine: boolean }
+
 export interface InternalLetter {
   id: string;
+  /** set when the letter was put into circulation from the register of incoming letters */
+  incomingRef?: { id: string; number: string; subject: string };
   number: string;
   subject: string;
   body: string;
@@ -896,7 +901,7 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   orderList: (box: 'inbox' | 'sent') => request<{ orders: AdminOrder[] }>('GET', '/api/orders?box=' + box),
   icList: (box: 'mine' | 'inbox' | 'sent' | 'referred' | 'archive' | 'involved' | 'all') => request<{ letters: InternalLetter[] }>('GET', '/api/icorr?box=' + box),
   icOptions: (id?: string) => request<{ targets?: ChainPerson[]; firstHop?: string[]; isCeo?: boolean; forward?: ChainPerson[]; refer?: ChainPerson[]; numbers?: string[] }>('GET', '/api/icorr/options' + (id ? '?id=' + encodeURIComponent(id) : '')),
-  icCreate: (b: { subject: string; body?: string; html?: string; layout?: Record<string, unknown>; toId: string; number?: string; counter?: number }) => request<{ ok: true; id: string }>('POST', '/api/icorr', b),
+  icCreate: (b: { incomingId?: string; subject: string; body?: string; html?: string; layout?: Record<string, unknown>; toId: string; number?: string; counter?: number }) => request<{ ok: true; id: string }>('POST', '/api/icorr', b),
   icForward: (id: string, b: { toId: string; note?: string }) => request<{ ok: true }>('POST', `/api/icorr/${encodeURIComponent(id)}/forward`, b),
   icReturn: (id: string, b: { note: string }) => request<{ ok: true }>('POST', `/api/icorr/${encodeURIComponent(id)}/return`, b),
   icResend: (id: string, b: { subject: string; body?: string; html?: string; layout?: Record<string, unknown>; toId?: string }) => request<{ ok: true }>('POST', `/api/icorr/${encodeURIComponent(id)}/resend`, b),
@@ -907,10 +912,18 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   icArchive: (id: string, on: boolean) => request<{ ok: true }>('POST', `/api/icorr/${encodeURIComponent(id)}/archive`, { on }),
   inList: () => request<{ letters: IncomingLetter[]; registrar: boolean; categories: string[]; canDelete: boolean }>('GET', '/api/inletters'),
   inCreate: (b: { number?: string; subject: string; senderName: string; senderLetterNo?: string; letterDate?: string; receivedDate?: string; summary?: string; category?: string }) => request<{ ok: true; id: string; number: string }>('POST', '/api/inletters', b),
+  arList: () => request<{ folders: ArchiveFolder[]; items: ArchiveItem[]; keeper: boolean; canDelete: boolean }>('GET', '/api/archive'),
+  arFolderAdd: (name: string, parentId = '') => request<{ ok: true; id: string }>('POST', '/api/archive/folders', { name, parentId }),
+  arFolderRename: (id: string, name: string) => request<{ ok: true }>('POST', `/api/archive/folders/${encodeURIComponent(id)}/rename`, { name }),
+  arFolderDel: (id: string, dest: { moveTo?: string; none?: boolean }) => request<{ ok: true; moved: number }>('DELETE', `/api/archive/folders/${encodeURIComponent(id)}?` + (dest.moveTo ? 'moveTo=' + encodeURIComponent(dest.moveTo) : '') + (dest.none ? 'none=1' : '')),
+  arItemAdd: (b: { kind: string; refId: string; folderId: string; note?: string }) => request<{ ok: true }>('POST', '/api/archive/items', b),
+  arItemMove: (id: string, folderId: string) => request<{ ok: true }>('POST', `/api/archive/items/${encodeURIComponent(id)}/move`, { folderId }),
+  arItemDel: (id: string) => request<{ ok: true }>('DELETE', `/api/archive/items/${encodeURIComponent(id)}`),
   inEdit: (id: string, b: { number?: string; subject: string; senderName: string; senderLetterNo?: string; letterDate?: string; receivedDate?: string; summary?: string; category?: string }) => request<{ ok: true }>('PUT', `/api/inletters/${encodeURIComponent(id)}`, b),
   inDelFile: (id: string, fid: string) => request<{ ok: true }>('DELETE', `/api/inletters/${encodeURIComponent(id)}/file?fid=${encodeURIComponent(fid)}`),
   inCatAdd: (name: string) => request<{ ok: true; name: string }>('POST', '/api/inletters/categories', { name }),
-  inCatDel: (name: string) => request<{ ok: true }>('DELETE', '/api/inletters/categories?name=' + encodeURIComponent(name)),
+  inCatDel: (name: string, dest: { moveTo?: string; none?: boolean }) => request<{ ok: true; moved: number }>('DELETE', '/api/inletters/categories?name=' + encodeURIComponent(name) + (dest.moveTo ? '&moveTo=' + encodeURIComponent(dest.moveTo) : '') + (dest.none ? '&none=1' : '')),
+  inCatRename: (name: string, to: string) => request<{ ok: true }>('POST', '/api/inletters/categories/rename', { name, to }),
   inSetCat: (id: string, category: string) => request<{ ok: true }>('POST', `/api/inletters/${encodeURIComponent(id)}/category`, { category }),
   inDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/inletters/${encodeURIComponent(id)}`),
   inRefer: (id: string, b: { toIds: string[]; note?: string }) => request<{ ok: true }>('POST', `/api/inletters/${encodeURIComponent(id)}/refer`, b),

@@ -418,6 +418,14 @@ func icCreate(w http.ResponseWriter, r *http.Request) {
 	if sig := icSignature(ctx, p); sig != "" {
 		doc["senderSignature"] = sig
 	}
+	// a letter put into circulation from the register of incoming letters carries a reference to it
+	var inDoc jsonx.M
+	if inID := jsonx.Str(body, "incomingId"); inID != "" {
+		if d, ok := inLoad(r, inID); ok && (inRegistrar(me) || inReferredTo(d, me.ID())) {
+			inDoc = d
+			doc["incomingRef"] = map[string]any{"id": inID, "number": jsonx.Str(d, "number"), "subject": jsonx.Str(d, "subject")}
+		}
+	}
 	icAddPerson(doc, me.ID())
 	icAddPerson(doc, to)
 	icAppend(doc, icEvent(me, "CREATED", "", "", ""))
@@ -426,6 +434,10 @@ func icCreate(w http.ResponseWriter, r *http.Request) {
 		id, me.ID(), jsonx.Str(doc, "holderId"), jsonx.Str(doc, "status"), jsonx.Strings(doc, "people"), jsonx.Encode(doc)); err != nil {
 		internalError(w)
 		return
+	}
+	if inDoc != nil {
+		inDoc["circulation"] = append(jsonx.Arr(inDoc, "circulation"), map[string]any{"icId": id, "number": number, "at": icNowStr(), "byName": me.Name(), "toName": toP.name})
+		_ = inSave(r, inDoc)
 	}
 	// the counter of the console's numbering moves on past the number just used
 	if c, ok := body["counter"].(float64); ok && c >= 1 && c < 1e9 && jsonx.Str(body, "number") != "" {

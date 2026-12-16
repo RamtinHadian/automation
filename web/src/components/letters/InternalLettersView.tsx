@@ -17,6 +17,8 @@ import { sanitizeHtml } from '../../lib/sanitizeHtml';
 import { useAppContext } from '../../context/AppContext';
 import { formatCurrentJalaliDateTime, toPersianDigits } from '../../lib/jalali';
 import { PersonPicker } from '../common/PersonPicker';
+import { IncomingRefPicker } from './IncomingRefPicker';
+import { ArchiveButton } from './ArchiveView';
 
 const field = 'w-full px-3.5 py-2.5 bg-[#FAF5F1] border border-[#EBDBCE] rounded-xl text-xs font-semibold text-[#3A241F] focus:ring-2 focus:ring-[#D34A32]/20 focus:border-[#D34A32] focus:outline-none';
 
@@ -109,6 +111,16 @@ export const InternalLettersView: React.FC<{ onUnread?: (n: number) => void }> =
   const [list, setList] = useState<InternalLetter[]>([]);
   const [open, setOpen] = useState<InternalLetter | null>(null);
   const [compose, setCompose] = useState<InternalLetter | 'new' | null>(null);
+  // a letter of the incoming register that is being put into circulation: the writing window opens with its subject and text
+  const [prefill, setPrefill] = useState<{ subject: string; body: string; incomingId: string } | null>(null);
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('hm_ic_prefill');
+      if (!raw) return;
+      sessionStorage.removeItem('hm_ic_prefill');
+      setPrefill(JSON.parse(raw)); setCompose('new');
+    } catch { /* ignore */ }
+  }, []);
   const [route, setRoute] = useState<string[]>([]);
 
   const load = useCallback(() => {
@@ -228,7 +240,7 @@ export const InternalLettersView: React.FC<{ onUnread?: (n: number) => void }> =
       )}
 
       {open && <Detail letter={open} onClose={() => setOpen(null)} onChanged={load} onEdit={() => { setCompose(open); }} onLeave={leave} />}
-      {compose && <Compose resend={compose === 'new' ? undefined : compose} onClose={() => setCompose(null)} onDone={() => { setCompose(null); setOpen(null); setBox(compose === 'new' ? 'sent' : box); load(); }} />}
+      {compose && <Compose resend={compose === 'new' ? undefined : compose} prefill={compose === 'new' ? prefill || undefined : undefined} onClose={() => { setCompose(null); setPrefill(null); }} onDone={() => { setCompose(null); setPrefill(null); setOpen(null); setBox(compose === 'new' ? 'sent' : box); load(); }} />}
     </div>
   );
 };
@@ -345,6 +357,7 @@ const Detail: React.FC<{ letter: InternalLetter; onClose: () => void; onChanged:
                 با سربرگ
               </label>
             )}
+            <ArchiveButton kind="internal" refId={letter.id} className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-white border border-[#EBDBCE] text-[#3A241F] cursor-pointer ${head || involved ? '' : 'mr-auto'}`} />
             {involved && (
               <button type="button" disabled={busy} onClick={toggleArchive} className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black border cursor-pointer ${head ? '' : 'mr-auto'} ${letter.archived ? 'bg-slate-700 text-white border-slate-700' : 'bg-white text-slate-700 border-slate-300'}`} data-ic-archive>
                 {letter.archived ? <ArchiveRestore className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
@@ -352,6 +365,7 @@ const Detail: React.FC<{ letter: InternalLetter; onClose: () => void; onChanged:
               </button>
             )}
           </div>
+          {letter.incomingRef && <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-[11px] font-black text-amber-900" data-ic-from-incoming><Inbox className="w-4 h-4" />این نامه از «نامهٔ وارده {toPersianDigits(letter.incomingRef.number)}» به گردش درآمده است: {letter.incomingRef.subject}</div>}
           <div className="bg-white rounded-3xl border border-[#EBDBCE] shadow-sm overflow-hidden" data-ic-sheet>
             <iframe
               title={`نامه ${letter.number}`}
@@ -478,14 +492,14 @@ const Detail: React.FC<{ letter: InternalLetter; onClose: () => void; onChanged:
 };
 
 /** The window for writing an internal letter (or correcting a returned one): recipient, subject and a body box with the editing tools of the letter editor (templates, fonts, tables…). */
-const Compose: React.FC<{ resend?: InternalLetter; onClose: () => void; onDone: () => void }> = ({ resend, onClose, onDone }) => {
+const Compose: React.FC<{ resend?: InternalLetter; prefill?: { subject: string; body: string; incomingId: string }; onClose: () => void; onDone: () => void }> = ({ resend, prefill, onClose, onDone }) => {
   const { settings, fonts } = useAppContext();
   const [targets, setTargets] = useState<ChainPerson[]>([]);
   const [first, setFirst] = useState<string[]>([]);
   const [toId, setToId] = useState(resend?.toId || '');
-  const [subject, setSubject] = useState(resend?.subject || '');
-  const plain = (resend?.body || '').split(/\r?\n/).map((x) => `<p>${x.trim() ? x.replace(/&/g, '&amp;').replace(/</g, '&lt;') : '<br>'}</p>`).join('');
-  const [initialHtml, setInitialHtml] = useState(() => (resend ? (resend.bodyHtml ? sanitizeHtml(resend.bodyHtml) : plain) : ''));
+  const [subject, setSubject] = useState(resend?.subject || prefill?.subject || '');
+  const plain = (resend?.body || prefill?.body || '').split(/\r?\n/).map((x) => `<p>${x.trim() ? x.replace(/&/g, '&amp;').replace(/</g, '&lt;') : '<br>'}</p>`).join('');
+  const [initialHtml, setInitialHtml] = useState(() => (resend ? (resend.bodyHtml ? sanitizeHtml(resend.bodyHtml) : plain) : prefill ? plain : ''));
   const defaultFont = fonts.find((f) => f.id === settings.defaultLetterFontId) || fonts[0];
   const [fontFamily, setFontFamily] = useState(defaultFont?.fontFamily || 'Vazirmatn');
   const [fontSize, setFontSize] = useState('14px');
@@ -493,6 +507,7 @@ const Compose: React.FC<{ resend?: InternalLetter; onClose: () => void; onDone: 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [num, setNum] = useState<{ number: string; n: number } | null>(null);
+  const [refId, setRefId] = useState(prefill?.incomingId || '');
   useEffect(() => {
     api.icOptions().then((r) => {
       setTargets(r.targets || []);
@@ -511,7 +526,7 @@ const Compose: React.FC<{ resend?: InternalLetter; onClose: () => void; onDone: 
     setBusy(true);
     try {
       if (resend) await api.icResend(resend.id, { subject, html: wrapped, toId });
-      else await api.icCreate({ subject, html: wrapped, toId, ...(num ? { number: num.number, counter: num.n } : {}) });
+      else await api.icCreate({ subject, html: wrapped, toId, ...(refId ? { incomingId: refId } : {}), ...(num ? { number: num.number, counter: num.n } : {}) });
       onDone();
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'ارسال نشد.');
@@ -539,7 +554,14 @@ const Compose: React.FC<{ resend?: InternalLetter; onClose: () => void; onDone: 
             <input className={field} value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} />
           </div>
           <div>
-            <div className="text-[11px] font-black text-[#3A241F] mb-1.5">متن نامه</div>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="text-[11px] font-black text-[#3A241F]">متن نامه</div>
+              {!resend && <IncomingRefPicker onPick={(line, l) => {
+                const ed = editorRef.current;
+                if (ed) { const pp = document.createElement('p'); pp.textContent = line; ed.insertBefore(pp, ed.firstChild); ed.dispatchEvent(new Event('input', { bubbles: true })); }
+                setRefId(l.id);
+              }} />}
+            </div>
             <InternalRichBody
               editorRef={editorRef}
               initialHtml={initialHtml}

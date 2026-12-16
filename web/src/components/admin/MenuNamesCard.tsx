@@ -9,7 +9,7 @@ const MAIN: [string, string][] = [['files', 'امور اداری'], ['letters', 
 const GROUPS: [string, [string, string][]][] = [
   ['امور اداری', [['files.files', 'ارسال و دریافت فایل‌ها'], ['files.chat', 'گفتگو'], ['files.leave', 'مرخصی و مساعده'], ['files.board', 'تابلو اعلانات'], ['files.reminders', 'یادآور'], ['files.minutes', 'صورتجلسه'], ['files.contracts', 'قراردادها'], ['files.orders', 'دستورهای اداری'], ['files.workflow', 'گردشکارها'], ['files.exams', 'آزمون پرسنل'], ['files.recruit', 'استخدام']]],
   ['قراردادها', [['contracts.list', 'قراردادها'], ['contracts.templates', 'نمونه‌ها'], ['contracts.register', 'دبیرخانه']]],
-  ['نامه', [['letters.official', 'نامهٔ رسمی'], ['letters.internal', 'مکاتبات داخلی'], ['letters.incoming', 'نامه‌های وارده']]],
+  ['نامه', [['letters.official', 'نامهٔ رسمی'], ['letters.internal', 'مکاتبات داخلی'], ['letters.incoming', 'نامه‌های وارده'], ['letters.archive', 'بایگانی']]],
   ['وظایف', [['tasks.tasks', 'وظایف'], ['tasks.reports', 'گزارش روزانه']]],
   ['مشتریان', [['crm.today', 'امروز من'], ['crm.overview', 'خلاصه'], ['crm.customers', 'مشتریان'], ['crm.pipeline', 'فرصت‌های فروش'], ['crm.proformalist', 'پیش‌فاکتورها'], ['crm.invoices', 'فاکتورها'], ['crm.followups', 'پیگیری‌ها'], ['crm.reports', 'گزارش‌ها'], ['crm.commission', 'پورسانت'], ['crm.marketing', 'بازاریابی'], ['crm.inventory', 'موجودی'], ['crm.club', 'باشگاه مشتریان'], ['crm.calendar', 'تقویم'], ['crm.board', 'تیم'], ['crm.sms', 'پیامک گروهی'], ['crm.proformas', 'پیش‌فاکتورهای ارسالی']]],
   ['سپیدار', [['sepidar.deals', 'پیش‌فاکتور'], ['sepidar.customers', 'مشتریان'], ['sepidar.invoices', 'فاکتورهای فروش'], ['sepidar.prices', 'قیمت‌ها'], ['sepidar.jobs', 'درخواست‌ها']]],
