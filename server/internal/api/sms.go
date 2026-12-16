@@ -115,11 +115,26 @@ func smsTest(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if _, err := sms.SendTemplateAndLog(r.Context(), me.ID(), jsonx.Str(body, "to"), "customer_new", map[string]string{"name": "آزمایش", "company": companyName(r.Context())}); err != nil {
+	// any template can be tried from the settings: the sample values stand in for the customer, the real company name and a sample code
+	key := jsonx.Str(body, "key")
+	if key == "" {
+		key = "customer_new"
+	}
+	if _, found := sms.KVFind(key); !found {
+		httpx.Error(w, http.StatusBadRequest, "این قالب پیامک وجود ندارد.")
+		return
+	}
+	if !allow("smstest:"+me.ID(), 20, time.Minute) {
+		httpx.Error(w, http.StatusTooManyRequests, "آزمایش زیاد بود؛ یک دقیقه صبر کنید.")
+		return
+	}
+	vars := map[string]string{"name": "آزمایش", "company": companyName(r.Context()), "number": "123456", "end": "1405/12/29", "product": "کالای آزمایشی", "subject": "موضوع آزمایشی"}
+	text, err := sms.SendTemplateAndLog(r.Context(), me.ID(), jsonx.Str(body, "to"), key, vars)
+	if err != nil {
 		httpx.Error(w, http.StatusBadGateway, err.Error())
 		return
 	}
-	httpx.OK(w)
+	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true, "text": text})
 }
 
 // allowedTemplate says whether staff may send this ready-made text: it exists, is not an automatic message and is among the

@@ -723,7 +723,7 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   apiKeys: () => request<{ keys: ApiKeyRow[]; scopes: Record<string, string> }>('GET', '/api/apikeys'),
   apiKeyCreate: (b: { name: string; scopes: string[]; actAs: string; expiresDays: number }) => request<{ key: string; id: string }>('POST', '/api/apikeys', b),
   apiKeyDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/apikeys/${encodeURIComponent(id)}`),
-  smsTest: (to: string) => request<{ ok: true }>('POST', '/api/sms/test', { to }),
+  smsTest: (to: string, key = '') => request<{ ok: true; text?: string }>('POST', '/api/sms/test', { to, key }),
   smsSend: (b: { to: string; templateKey: string; customerId: string }) => request<{ ok: true }>('POST', '/api/sms/send', b),
   /** The whole company's numbers for the reports; asked again with the tag of the last answer, so an unchanged answer costs nothing (the last answer stays in memory: see statsDataLast). */
   statsData: (): Promise<StatsData> => tagged<StatsData>('/api/stats-data'),

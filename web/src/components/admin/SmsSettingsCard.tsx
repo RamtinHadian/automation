@@ -48,6 +48,8 @@ const KvEditor: React.FC<{ t: SmsKV; onChange: (list: SmsKV[]) => void; showToas
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(false);
   const ref = React.useRef<HTMLTextAreaElement>(null);
+  // always show what is saved on the server (the list is refreshed after every save)
+  useEffect(() => { setText(t.override || t.text); setVia(!!t.viaTemplate); }, [t.override, t.text, t.viaTemplate]);
   const save = async (value: string, viaTemplate: boolean) => {
     setBusy(true);
     try {
@@ -176,11 +178,12 @@ export const SmsSettingsCard: React.FC = () => {
     }
   };
 
-  const sendTest = async () => {
+  const sendTest = async (key = '') => {
+    if (!testTo.trim()) { showToast('اول شمارهٔ موبایل خودتان را در کادر «شمارهٔ آزمایش» بنویسید.'); return; }
     setBusy(true);
     try {
-      await api.smsTest(testTo);
-      showToast('پیامک آزمایشی ارسال شد.');
+      await api.smsTest(testTo, key);
+      showToast('پیامک آزمایشی ارسال شد؛ در «تاریخچه» پایین همین صفحه نتیجه‌اش دیده می‌شود.');
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'ارسال نشد.');
     } finally {
@@ -255,6 +258,12 @@ export const SmsSettingsCard: React.FC = () => {
         <p className="text-[10px] text-[#8C6F66] leading-5">پیامک همکاران هم مثل پیامک مشتریان با «الگوی کاوه‌نگار» می‌رود (۸ الگوی جدید با نام‌هایی که با hmstaff شروع می‌شود)؛ آن‌ها را هم یک‌بار با ابزار ثبت خودکار یا از فایل آمادهٔ الگوها در پنل کاوه‌نگار بسازید و تأیید کنید، وگرنه پیامک «قالب ساخته یا تأیید نشده است» می‌دهد.</p>
       </div>
 
+      <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2.5 flex flex-wrap items-center gap-2" data-sms-test-number>
+        <span className="font-black text-sky-900">شمارهٔ آزمایش:</span>
+        <input className={`${box} flex-1 min-w-40 !w-auto`} dir="ltr" inputMode="tel" value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="09123456789" />
+        <span className="text-[10px] font-bold text-sky-900 leading-5">کنار هر پیامک دکمهٔ «تست» هست؛ با نام و عدد نمونه برای همین شماره می‌رود. نتیجه در «تاریخچه» می‌آید.</span>
+      </div>
+
       <div data-sms-library>
         <div className="font-bold text-[#3A241F] mb-1">قالب‌های آمادهٔ پیامک (برای پنجرهٔ «ارسال پیامک» در پروندهٔ مشتری):</div>
         <p className="text-[10px] text-[#8C6F66] mb-2 leading-5">هر قالبی را که تیک بزنید، به‌صورت یک دکمه در پنجرهٔ ارسال پیامک و در «پیامک گروهی» می‌آید. همکار فقط نوع پیامک را انتخاب می‌کند و متن را نمی‌تواند تغییر دهد. نام مشتری و نام شرکت خودکار در متن می‌نشیند. نیازی به ذخیرهٔ جدا نیست؛ همان دکمهٔ «ذخیرهٔ تنظیمات پیامک» بالای کارت.</p>
@@ -280,6 +289,7 @@ export const SmsSettingsCard: React.FC = () => {
                         </span>
                       </label>
                       <button type="button" onClick={() => setPreview(preview === 'lib-' + t.key ? null : 'lib-' + t.key)} className="shrink-0 px-2.5 py-1 min-h-[30px] rounded-lg bg-white border border-[#EBDBCE] text-[10px] font-black text-[#6E1B1B] cursor-pointer">{preview === 'lib-' + t.key ? 'بستن' : 'مشاهده'}</button>
+                      <button type="button" disabled={busy || !s.hasKey} onClick={() => void sendTest(t.key)} className="shrink-0 px-2.5 py-1 min-h-[30px] rounded-lg bg-sky-600 text-white text-[11px] font-black cursor-pointer disabled:opacity-50" data-sms-test-one>تست</button>
                       <button type="button" onClick={() => setEditing(editing === 'lib-' + t.key ? null : 'lib-' + t.key)} className="shrink-0 px-2.5 py-1 min-h-[30px] rounded-lg bg-white border border-[#EBDBCE] text-[10px] font-black text-[#3A241F] cursor-pointer flex items-center gap-1"><Pencil className="w-3 h-3" />{kvOf(t.key)?.override ? 'ویرایش‌شده' : 'ویرایش'}</button>
                     </div>
                     {preview === 'lib-' + t.key && <div className="mx-3 mb-2.5 rounded-lg border border-dashed border-[#C98B6A] bg-white px-3 py-2 text-[11.5px] font-bold text-[#3A241F] leading-6 whitespace-pre-line">{kvOf(t.key)?.override ? fillSample(kvOf(t.key)!.override) : smsFinalText(t.key, 'علی رضایی', 'شرکت نمونه')}</div>}
@@ -311,6 +321,7 @@ export const SmsSettingsCard: React.FC = () => {
                   <button type="button" onClick={() => setPreview(preview === t.key ? null : t.key)} className="shrink-0 px-3 py-1.5 min-h-[36px] rounded-lg bg-white border border-[#EBDBCE] text-[11px] font-black text-[#6E1B1B] cursor-pointer">
                     {preview === t.key ? 'بستن' : 'مشاهده'}
                   </button>
+                  <button type="button" disabled={busy || !s.hasKey} onClick={() => void sendTest(t.key)} className="shrink-0 px-2.5 py-1 min-h-[30px] rounded-lg bg-sky-600 text-white text-[11px] font-black cursor-pointer disabled:opacity-50" data-sms-test-one>تست</button>
                   <button type="button" onClick={() => setEditing(editing === t.key ? null : t.key)} className="shrink-0 px-3 py-1.5 min-h-[36px] rounded-lg bg-white border border-[#EBDBCE] text-[11px] font-black text-[#3A241F] cursor-pointer flex items-center gap-1"><Pencil className="w-3 h-3" />{kvOf(t.key)?.override ? 'ویرایش‌شده' : 'ویرایش'}</button>
                 </div>
                 {preview === t.key && (
@@ -337,6 +348,7 @@ export const SmsSettingsCard: React.FC = () => {
                   <span className="block font-bold text-[#3A241F] truncate">{fillSample(t.override || t.text).split('\n')[0]}</span>
                   <span className="block text-[10px] font-mono text-sky-800" dir="ltr">{t.name}</span>
                 </span>
+                <button type="button" disabled={busy || !s.hasKey} onClick={() => void sendTest(t.key)} className="shrink-0 px-2.5 py-1 min-h-[30px] rounded-lg bg-sky-600 text-white text-[11px] font-black cursor-pointer disabled:opacity-50" data-sms-test-one>تست</button>
                 <button type="button" onClick={() => setEditing(editing === 'staff-' + t.key ? null : 'staff-' + t.key)} className="shrink-0 px-3 py-1.5 min-h-[36px] rounded-lg bg-white border border-[#EBDBCE] text-[11px] font-black text-[#3A241F] cursor-pointer flex items-center gap-1"><Pencil className="w-3 h-3" />{t.override ? 'ویرایش‌شده' : 'ویرایش'}</button>
               </div>
               {editing === 'staff-' + t.key && <KvEditor key={t.key + (t.override || '')} t={t} onChange={setKv} showToast={showToast} />}
@@ -355,7 +367,7 @@ export const SmsSettingsCard: React.FC = () => {
         </div>
         <div className="flex flex-wrap gap-2">
           <input className={`${box} flex-1 min-w-40`} dir="ltr" inputMode="tel" value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="شمارهٔ موبایل برای پیامک آزمایشی" />
-          <button type="button" disabled={busy || !testTo.trim() || !s.hasKey} onClick={sendTest} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[11px] font-black text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-40 cursor-pointer">
+          <button type="button" disabled={busy || !testTo.trim() || !s.hasKey} onClick={() => void sendTest()} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[11px] font-black text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-40 cursor-pointer">
             <Send className="w-3.5 h-3.5" />
             ارسال پیامک آزمایشی
           </button>

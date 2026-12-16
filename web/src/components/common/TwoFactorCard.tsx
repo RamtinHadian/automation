@@ -7,9 +7,13 @@ import { askConfirm } from '../../lib/confirmDialog';
  * Two-step sign-in for the signed-in person: after the password, the 6-digit code of an authenticator app is asked.
  * Setup shows the key (type it into the app) and the link; the first code confirms it and ten recovery codes are shown once.
  */
+// the last answer is kept, and asked for early (when the panel opens), so the security window shows at once instead of after a round trip
+let cache: { enabled: boolean; recoveryLeft: number } | null = null;
+export const prefetchTwoFactor = () => api.twoFactorStatus().then((s) => { cache = s; }).catch(() => {});
+
 export const TwoFactorCard: React.FC<{ showToast?: (m: string) => void }> = ({ showToast }) => {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [left, setLeft] = useState(0);
+  const [enabled, setEnabled] = useState<boolean | null>(cache ? cache.enabled : null);
+  const [left, setLeft] = useState(cache ? cache.recoveryLeft : 0);
   const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -22,6 +26,7 @@ export const TwoFactorCard: React.FC<{ showToast?: (m: string) => void }> = ({ s
     api
       .twoFactorStatus()
       .then((s) => {
+        cache = s;
         setEnabled(s.enabled);
         setLeft(s.recoveryLeft);
       })

@@ -3,13 +3,18 @@ import { MessageSquareText } from 'lucide-react';
 import { api } from '../../lib/api';
 
 /** In the person's own panel: «ورود با کد پیامکی» tick. Switching it on needs the code sent to the number in the user card (so a wrong number never locks anybody out). */
+type State = Awaited<ReturnType<typeof api.smsLoginState>>;
+// kept and asked for early (when the panel opens), so the security window shows at once
+let cache: State | null = null;
+export const prefetchSmsLogin = () => api.smsLoginState().then((s) => { cache = s; }).catch(() => {});
+
 export const SmsLoginCard: React.FC<{ showToast?: (m: string) => void }> = ({ showToast }) => {
-  const [st, setSt] = useState<Awaited<ReturnType<typeof api.smsLoginState>> | null>(null);
+  const [st, setSt] = useState<State | null>(cache);
   const [asking, setAsking] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const load = () => api.smsLoginState().then(setSt).catch(() => setSt(null));
+  const load = () => api.smsLoginState().then((s) => { cache = s; setSt(s); }).catch(() => setSt(null));
   useEffect(() => { void load(); }, []);
   if (!st) return null;
 

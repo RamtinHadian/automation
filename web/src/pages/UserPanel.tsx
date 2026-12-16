@@ -1,8 +1,8 @@
 import { toWebpIfImage } from '../lib/imageWebp';
 import { CompanyFooter } from '../components/common/CompanyFooter';
 import { SepidarStatusChip } from '../components/sepidar/SepidarStatusChip';
-import { TwoFactorCard } from '../components/common/TwoFactorCard';
-import { SmsLoginCard } from '../components/common/SmsLoginCard';
+import { TwoFactorCard, prefetchTwoFactor } from '../components/common/TwoFactorCard';
+import { SmsLoginCard, prefetchSmsLogin } from '../components/common/SmsLoginCard';
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { DayNightToggle } from '../components/common/DayNightToggle';
 import { askConfirm } from '../lib/confirmDialog';
@@ -215,6 +215,8 @@ export default function UserPanel() {
   const [funnelPref] = useFunnelPref();
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
+  // the security window opens at once: its two cards already have their answers
+  useEffect(() => { void prefetchTwoFactor(); void prefetchSmsLogin(); }, []);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -2689,7 +2691,7 @@ export default function UserPanel() {
             className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in"
             onClick={() => setShowPasswordModal(false)}
           />
-          <div className="relative bg-white rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl border border-[#EBDBCE] space-y-4 animate-in zoom-in-95 duration-200 z-10">
+          <div className="relative bg-white rounded-3xl p-6 sm:p-7 max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain shadow-2xl border border-[#EBDBCE] space-y-4 animate-in zoom-in-95 duration-200 z-10">
             <div className="flex items-center justify-between border-b border-[#EBDBCE] pb-3">
               <div className="flex items-center gap-2.5 text-[#3A241F]">
                 <div className="w-9 h-9 rounded-2xl bg-[#F6D9CD] text-[#6E1B1B] flex items-center justify-center shadow-xs">
