@@ -224,6 +224,7 @@ var schema = []string{
 	)`,
 	// incoming letters («نامه‌های وارده»): the register of official letters that arrive from outside; referred = the colleagues it was referred to
 	`CREATE SEQUENCE IF NOT EXISTS incoming_letters_seq`,
+	`CREATE TABLE IF NOT EXISTS incoming_categories (name TEXT PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
 	`CREATE TABLE IF NOT EXISTS incoming_letters (
 	  id TEXT PRIMARY KEY,
 	  referred TEXT[] NOT NULL DEFAULT '{}',
