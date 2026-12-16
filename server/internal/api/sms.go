@@ -128,7 +128,7 @@ func smsTest(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusTooManyRequests, "آزمایش زیاد بود؛ یک دقیقه صبر کنید.")
 		return
 	}
-	vars := map[string]string{"name": "آزمایش", "company": companyName(r.Context()), "number": "123456", "end": "1405/12/29", "product": "کالای آزمایشی", "subject": "موضوع آزمایشی"}
+	vars := map[string]string{"name": "آزمایش", "company": companyName(r.Context()), "number": "123456", "code": "123456", "end": "1405/12/29", "product": "کالای آزمایشی", "subject": "موضوع آزمایشی"}
 	text, err := sms.SendTemplateAndLog(r.Context(), me.ID(), jsonx.Str(body, "to"), key, vars)
 	if err != nil {
 		httpx.Error(w, http.StatusBadGateway, err.Error())

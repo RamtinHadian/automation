@@ -188,6 +188,12 @@ func TestEveryTemplateIsConsistent(t *testing.T) {
 			t.Errorf("duplicate template %s/%s", k.Key, k.Name)
 		}
 		seen[k.Name], seen[k.Key] = true, true
+		if strings.Contains(k.Text, "{code}") { // the sign-in code message: only the code (Kavenegar's own verification style)
+			if !strings.HasSuffix(k.Text, "اتوماسیون هورمند") {
+				t.Errorf("%s must end with the fixed line", k.Key)
+			}
+			continue
+		}
 		if !strings.Contains(k.Text, "{name}") || !strings.Contains(k.Text, "{company}") || !strings.HasSuffix(k.Text, "اتوماسیون هورمند") {
 			t.Errorf("%s must carry the customer, the company and end with the fixed line: %q", k.Key, k.Text)
 		}

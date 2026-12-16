@@ -34,13 +34,13 @@ const EVENTS: { label: string; title: string }[] = [
 const box = 'w-full p-2.5 bg-[#FAF5F1] border border-[#EBDBCE] rounded-xl text-xs font-bold text-[#3A241F] focus:border-[#6E1B1B] focus:outline-none';
 const lab = 'block font-bold text-[#3A241F] mb-1.5';
 
-const SAMPLE_VARS: Record<string, string> = { name: 'علی رضایی', company: 'شرکت نمونه', number: '۱۲۳۴', end: '۱۴۰۵/۰۹/۰۱', product: 'میل لنگ', subject: 'موضوع نمونه' };
+const SAMPLE_VARS: Record<string, string> = { name: 'علی رضایی', company: 'شرکت نمونه', number: '۱۲۳۴', code: '۴۸۲۹۱۶', end: '۱۴۰۵/۰۹/۰۱', product: 'میل لنگ', subject: 'موضوع نمونه' };
 const fillSample = (text: string) => text.replace(/\{([A-Za-z]+)\}/g, (m, k: string) => SAMPLE_VARS[k] ?? m);
-const PLACEHOLDERS: [string, string][] = [['{name}', 'نام'], ['{company}', 'شرکت'], ['{number}', 'شماره'], ['{end}', 'تاریخ پایان'], ['{product}', 'کالا'], ['{subject}', 'موضوع']];
+const PLACEHOLDERS: [string, string][] = [['{name}', 'نام'], ['{company}', 'شرکت'], ['{number}', 'شماره'], ['{code}', 'کد ورود'], ['{end}', 'تاریخ پایان'], ['{product}', 'کالا'], ['{subject}', 'موضوع']];
 
 /** The editor of one text: the administrator writes his own wording; an edited text is sent as a free text (no template in the panel is needed). */
 /** The text as the Kavenegar panel wants it written: the parameters are %token, %token2 … */
-const panelText = (text: string) => text.replace(/\{([A-Za-z]+)\}/g, (m, k: string) => ({ name: '%token', number: '%token2', end: '%token3', company: '%token20', product: '%token10', subject: '%token10' } as Record<string, string>)[k] ?? m);
+const panelText = (text: string) => text.replace(/\{([A-Za-z]+)\}/g, (m, k: string) => ({ name: '%token', code: '%token', number: '%token2', end: '%token3', company: '%token20', product: '%token10', subject: '%token10' } as Record<string, string>)[k] ?? m);
 
 const KvEditor: React.FC<{ t: SmsKV; onChange: (list: SmsKV[]) => void; showToast: (m: string) => void }> = ({ t, onChange, showToast }) => {
   const [text, setText] = useState(t.override || t.text);
@@ -87,6 +87,17 @@ const KvEditor: React.FC<{ t: SmsKV; onChange: (list: SmsKV[]) => void; showToas
         {PLACEHOLDERS.map(([p, l]) => <button key={p} type="button" onClick={() => insert(p)} className="px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-[10px] font-black text-sky-800 cursor-pointer" dir="ltr">{p} <span dir="rtl" className="text-sky-600">{l}</span></button>)}
       </div>
       <div className="rounded-lg bg-[#FAF5F1] border border-dashed border-[#C98B6A] px-3 py-2 text-[11.5px] font-bold leading-6 whitespace-pre-line">{fillSample(text)}<span className="block text-[10px] font-medium text-[#8C6F66]">نمونه با مشخصات فرضی</span></div>
+      {t.key === 'login_code' && (
+        <div className="rounded-lg bg-sky-50 border border-sky-300 px-3 py-2 text-[11px] font-bold text-sky-950 leading-6" data-sms-code-guide>
+          <b>راهنمای ساختن این قالب در کاوه‌نگار (مثل قالب «احراز هویت» خودشان):</b>
+          <ol className="list-decimal pr-5 mt-1 space-y-0.5">
+            <li>در پنل کاوه‌نگار «الگو ← ایجاد الگوی جدید» را بزنید و نام الگو را دقیقاً <span className="font-mono" dir="ltr">hmlogincode</span> بگذارید.</li>
+            <li>در متن الگو، <b>به‌جای خود کد (مثلاً ۴۸۲۹۱۶) متغیر <span className="font-mono" dir="ltr">%token</span> بنویسید</b>؛ هیچ عدد واقعی در متن نگذارید. هنگام ارسال، هورمند کد را در جای <span className="font-mono" dir="ltr">%token</span> می‌گذارد.</li>
+            <li>وجود <span className="font-mono" dir="ltr">%token</span> در متن الزامی است و مقدارش نباید فاصله داشته باشد؛ کد ۶ رقمی هم فاصله ندارد، پس خطای ۴۳۱ نمی‌آید.</li>
+            <li>متن را از کادر «متن برای کاوه‌نگار» پایین همین پنجره کپی کنید و بعد از تأیید الگو، «تست» را بزنید.</li>
+          </ol>
+        </div>
+      )}
       {(notice || edited) && (
         <div className="rounded-lg bg-amber-50 border border-amber-300 px-3 py-2 text-[11px] font-bold text-amber-950 leading-6" data-sms-panel-note>
           <b>توجه:</b> این متن در هورمند ذخیره شد، ولی برای اینکه با «قالب» پنل پیامک شما هم یکی باشد، باید خودتان در پنل کاوه‌نگار قالب <span className="font-mono" dir="ltr">{t.name}</span> را به همین متن ویرایش یا دوباره ثبت کنید. تأیید قالب ممکن است کمی زمان ببرد و دست مدیریت پنل پیامک شماست، نه هورمند. تا آن موقع پیامک همین متن را به‌صورت پیامک آزاد می‌فرستد.

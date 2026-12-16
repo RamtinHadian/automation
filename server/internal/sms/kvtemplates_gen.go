@@ -88,5 +88,5 @@ var KVTemplates = []KVTemplate{
 	{Key: "staff_target_progress", Name: "hmstafftargetprogress2", Auto: true, Staff: true, Text: "{name} عزیز، پیشرفت هدف ماه شما: {subject}\nاز طرف {company}\nاتوماسیون هورمند"},
 	{Key: "staff_occasion", Name: "hmstaffoccasion2", Auto: true, Staff: true, Text: "{name} عزیز، {subject} را به شما تبریک می‌گوییم.\nاز طرف {company}\nاتوماسیون هورمند"},
 	{Key: "staff_security", Name: "hmstaffsecurity2", Auto: true, Staff: true, Text: "{name} عزیز، هشدار امنیتی: {subject}. اگر شما نبودید، رمز عبور را عوض کنید.\nاز طرف {company}\nاتوماسیون هورمند"},
-	{Key: "login_code", Name: "hmlogincode", Auto: true, Staff: true, Text: "{name} عزیز، کد تأیید شما برای ورود به {company}: {number}\nاین کد چند دقیقه معتبر است؛ آن را به کسی ندهید.\nاتوماسیون هورمند"},
+	{Key: "login_code", Name: "hmlogincode", Auto: true, Staff: true, Text: "کد تأیید شما برای ورود به هورمند: {code}\nاین کد چند دقیقه معتبر است؛ آن را به کسی ندهید.\nاتوماسیون هورمند"},
 }

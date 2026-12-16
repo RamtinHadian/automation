@@ -17,7 +17,7 @@ import (
 
 var placeholderRe = regexp.MustCompile(`\{([A-Za-z]+)\}`)
 
-var allowedPlaceholders = map[string]bool{"name": true, "company": true, "number": true, "end": true, "product": true, "subject": true}
+var allowedPlaceholders = map[string]bool{"name": true, "company": true, "number": true, "code": true, "end": true, "product": true, "subject": true}
 
 // GET /api/sms/kv (administrators): every ready-made text with the edit that replaces it, if any
 func smsKV(w http.ResponseWriter, r *http.Request) {
@@ -55,7 +55,7 @@ func smsPutOverride(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, m := range placeholderRe.FindAllStringSubmatch(text, -1) {
 		if !allowedPlaceholders[m[1]] {
-			httpx.Error(w, http.StatusBadRequest, "«{"+m[1]+"}» جایگزین شناخته‌شده نیست. فقط {name} {company} {number} {end} {product} {subject} را می‌توانید بنویسید.")
+			httpx.Error(w, http.StatusBadRequest, "«{"+m[1]+"}» جایگزین شناخته‌شده نیست. فقط {name} {company} {number} {code} {end} {product} {subject} را می‌توانید بنویسید.")
 			return
 		}
 	}

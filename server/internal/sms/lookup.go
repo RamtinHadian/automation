@@ -26,7 +26,8 @@ type KVTemplate struct {
 var DefaultLibrary = []string{"proforma-sent", "proforma-expiring", "thanks-trust", "meeting"}
 
 // slot is the parameter of the panel that carries each variable. Only token10 and token20 accept spaces (company names have several words).
-var slot = map[string]string{"name": "token", "number": "token2", "end": "token3", "company": "token20", "product": "token10", "subject": "token10"}
+// {code} is the one-time code of the sign-in messages: it takes %token (the first parameter, no spaces) exactly like Kavenegar's own verification messages.
+var slot = map[string]string{"code": "token", "name": "token", "number": "token2", "end": "token3", "company": "token20", "product": "token10", "subject": "token10"}
 
 // KVFind returns the template with this key.
 func KVFind(key string) (KVTemplate, bool) {

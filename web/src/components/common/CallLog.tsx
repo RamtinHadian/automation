@@ -170,10 +170,10 @@ export const CallList: React.FC<{ calls: VoipCall[]; showUser?: boolean; onCall?
               <Icon className="w-4 h-4" />
             </span>
             <span className="flex-1 min-w-0">
-              <span className="block text-xs font-black text-[#3A241F] truncate max-sm:whitespace-normal max-sm:break-all" dir="auto">{who}</span>
-              <span className="block text-[10px] text-[#8C6F66] truncate max-sm:whitespace-normal max-sm:leading-5">
+              <span className="block text-xs font-black text-[#3A241F] break-words" dir="auto">{who}</span>
+              <span className="block text-[10px] text-[#8C6F66] leading-5">
                 {c.customerName && c.name ? `${c.name} · ` : ''}
-                <span dir="ltr">{toPersianDigits(shownNumber)}</span> · {c.direction === 'in' ? 'ورودی' : c.direction === 'out' ? 'خروجی' : 'داخلی'} · {STATUS_TEXT[c.status] || c.status}
+                <span dir="ltr" className="inline-block whitespace-nowrap">{toPersianDigits(shownNumber)}</span> · {c.direction === 'in' ? 'ورودی' : c.direction === 'out' ? 'خروجی' : 'داخلی'} · {STATUS_TEXT[c.status] || c.status}
                 {c.duration > 0 ? ` · ${dur(c.duration)}` : ''}
                 {showUser && c.userName ? ` · ${c.userName}` : ''}
               </span>
