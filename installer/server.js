@@ -439,6 +439,9 @@ echo dns-done
       return { ok: true, note: 'Docker از قبل نصب است.' };
     }
     this.log('Docker نصب نیست؛ نصب می‌شود (چند دقیقه).', 'gray');
+    // a fresh Ubuntu runs unattended-upgrades for the first minutes and holds the dpkg lock: make apt wait for it (up to 15 min) instead of failing, and wait here too
+    this.log('اگر سرور تازه است، شاید آپدیت خودکار اوبونتو هنوز کار می‌کند؛ صبر می‌کنم تا تمام شود (تا ۱۵ دقیقه).', 'gray');
+    await this.run(`echo 'DPkg::Lock::Timeout "900";' > /etc/apt/apt.conf.d/99hoormand-lock; i=0; while [ $i -lt 180 ] && { fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock >/dev/null 2>&1 || pgrep -x unattended-upgr >/dev/null 2>&1; }; do sleep 5; i=$((i+1)); done; true`, { root: true, label: 'sudo (صبر برای آزاد شدن قفل apt)' });
     let r = await this.run('curl -fsS -m 25 -o /tmp/get-docker.sh https://get.docker.com && sh /tmp/get-docker.sh', { root: true, label: 'sudo (نصب Docker از get.docker.com)' });
     let apt = null;
     if (r.code !== 0) {
