@@ -20,7 +20,7 @@ if ! command -v docker >/dev/null 2>&1; then
   echo "==> Installing Docker"
   # a fresh Ubuntu holds the dpkg lock for a few minutes (unattended-upgrades): make apt wait instead of failing
   echo 'DPkg::Lock::Timeout "900";' > /etc/apt/apt.conf.d/99hoormand-lock 2>/dev/null || true
-  i=0; while [ $i -lt 180 ] && { fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock >/dev/null 2>&1 || pgrep -x unattended-upgr >/dev/null 2>&1; }; do sleep 5; i=$((i+1)); done
+  i=0; while [ $i -lt 180 ] && { fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock >/dev/null 2>&1; }; do sleep 5; i=$((i+1)); done
   # get.docker.com is unreachable from some networks (403); fall back to the distro packages.
   if ! curl -fsSL https://get.docker.com | sh; then
     echo "==> get.docker.com failed, installing Docker from the distribution repositories"
