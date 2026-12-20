@@ -935,7 +935,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             category,
             sender: currentUser,
             recipients,
-            note: note.trim() || (isOfficialLetter ? 'نامه رسمی جهت بررسی و امضای مدیر' : 'فایل ارسالی درون‌سازمانی'),
+            note: note.trim() || (isOfficialLetter ? 'نامه رسمی جهت بررسی و امضای مدیر' : recipients.length === 1 && recipients[0].id === currentUser.id ? 'فایل برای خودم' : 'فایل ارسالی درون‌سازمانی'),
             letterContentHtml: convertNumbersInHtmlToPersian(letterContentHtml || (isOfficialLetter ? note : undefined) || ''),
             letterNumber: finalLetterNumber,
             pageSize,

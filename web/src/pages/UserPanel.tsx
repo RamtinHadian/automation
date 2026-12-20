@@ -1448,12 +1448,20 @@ export default function UserPanel() {
                   <label className="block text-[11px] font-bold text-[#3A241F]">انتخاب گیرنده (همکار / واحد؛ هر تعداد که لازم است):</label>
                   <PersonPickerMulti
                     title="انتخاب گیرندگان فایل"
-                    items={otherStaff.map((user) => ({ id: user.id, name: user.fullName, sub: `${user.departmentName} (${user.email})` }))}
+                    items={[{ id: currentUser.id, name: `${currentUser.fullName} (خودم)`, sub: 'فایل را برای خودم بفرست' }, ...otherStaff.map((user) => ({ id: user.id, name: user.fullName, sub: `${user.departmentName} (${user.email})` }))]}
                     values={fileRecipientIds}
                     onChange={setFileRecipientIds}
-                    disabled={otherStaff.length === 0}
-                    placeholder={otherStaff.length === 0 ? 'همکار دیگری ثبت نشده (از پنل مدیریت کارمند جدید اضافه کنید)' : 'یک یا چند نفر را انتخاب کنید…'}
+                    placeholder="یک یا چند نفر را انتخاب کنید…"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setFileRecipientIds((ids) => (ids.includes(currentUser.id) ? ids.filter((x) => x !== currentUser.id) : [...ids, currentUser.id]))}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black border transition-colors cursor-pointer ${fileRecipientIds.includes(currentUser.id) ? 'bg-[#6E1B1B] text-white border-[#6E1B1B]' : 'bg-white text-[#6E1B1B] border-[#EBDBCE] hover:border-[#D34A32]'}`}
+                    data-send-to-me
+                  >
+                    <Inbox className="w-3.5 h-3.5" />
+                    <span>{fileRecipientIds.includes(currentUser.id) ? 'برای خودم هم می‌رود ✓' : 'ارسال برای خودم'}</span>
+                  </button>
                 </div>
 
                 {/* Note */}
@@ -1488,8 +1496,8 @@ export default function UserPanel() {
               {/* Send Button */}
               <button
                 onClick={onSendFile}
-                disabled={!selectedFile || isUploading || otherStaff.length === 0}
-                className={`w-full py-3.5 px-5 rounded-2xl font-black text-xs flex items-center justify-center gap-2 shadow-md transition-all active:scale-95 ${selectedFile && !isUploading && otherStaff.length > 0
+                disabled={!selectedFile || isUploading}
+                className={`w-full py-3.5 px-5 rounded-2xl font-black text-xs flex items-center justify-center gap-2 shadow-md transition-all active:scale-95 ${selectedFile && !isUploading
                     ? 'bg-[#6E1B1B] hover:bg-[#581717] text-white shadow-[#6E1B1B]/25 cursor-pointer'
                     : 'bg-[#EAE5E3] text-[#B8A39C] cursor-not-allowed'
                   }`}
