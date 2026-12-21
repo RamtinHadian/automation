@@ -174,11 +174,11 @@ export const ApiKeysCard: React.FC = () => {
         <summary className="font-black text-[#3A241F] cursor-pointer">راهنمای برنامه‌نویس (آدرس‌ها و نمونه)</summary>
         <div className="mt-3 space-y-3 leading-6 text-[#3A241F]">
           <p>برنامهٔ دیگر در هر درخواست، کلید را در سرآیند زیر می‌فرستد:</p>
-          <pre dir="ltr" className="bg-[#3A241F] text-[#F6D9CD] rounded-xl p-3 overflow-x-auto text-[11px] text-left">Authorization: Bearer hk_...</pre>
+          <pre dir="ltr" className="font-mono bg-[#3A241F] text-[#F6D9CD] rounded-xl p-3 overflow-x-auto text-[11px] text-left">Authorization: Bearer hk_...</pre>
           <p>نمونهٔ آزمایش اتصال:</p>
-          <pre dir="ltr" className="bg-[#3A241F] text-[#F6D9CD] rounded-xl p-3 overflow-x-auto text-[11px] text-left">{`curl ${base}/api/ext/v1/ping -H "Authorization: Bearer hk_..."`}</pre>
+          <pre dir="ltr" className="font-mono bg-[#3A241F] text-[#F6D9CD] rounded-xl p-3 overflow-x-auto text-[11px] text-left">{`curl ${base}/api/ext/v1/ping -H "Authorization: Bearer hk_..."`}</pre>
           <p>ثبت یک مشتری تازه:</p>
-          <pre dir="ltr" className="bg-[#3A241F] text-[#F6D9CD] rounded-xl p-3 overflow-x-auto text-[11px] text-left">{`curl -X POST ${base}/api/ext/v1/customers \\
+          <pre dir="ltr" className="font-mono bg-[#3A241F] text-[#F6D9CD] rounded-xl p-3 overflow-x-auto text-[11px] text-left">{`curl -X POST ${base}/api/ext/v1/customers \\
   -H "Authorization: Bearer hk_..." -H "Content-Type: application/json" \\
   -d '{"name":"علی رضایی","phones":["09121234567"],"company":"شرکت نمونه"}'`}</pre>
           <p>آدرس‌ها (همه با پیشوند <span dir="ltr" className="font-mono">/api/ext/v1</span>):</p>
@@ -193,6 +193,83 @@ export const ApiKeysCard: React.FC = () => {
             <div>POST /customers/&#123;id&#125;/notes</div>
           </div>
           <p className="text-[#8C6F66]">هر کلید در هر دقیقه حداکثر ۱۲۰ درخواست می‌تواند بفرستد. اگر کلید اجازهٔ کاری را نداشته باشد، پاسخ ۴۰۳ می‌گیرد و اگر کلید معتبر نباشد یا منقضی شده باشد، ۴۰۱.</p>
+        </div>
+      </details>
+
+      <details className="rounded-2xl border border-[#EBDBCE] bg-[#FDFAF7] p-4" data-api-postman>
+        <summary className="font-black text-[#3A241F] cursor-pointer">آموزش آزمایش اتصال با Postman (برای برنامه‌نویس)</summary>
+        <div className="mt-3 space-y-3 leading-7 text-[#3A241F]">
+          <p>Postman برنامه‌ای رایگان است که بدون نوشتن کد یک درخواست به سرور می‌فرستد و جواب را نشان می‌دهد. پیش از کدنویسی، اتصال و کلید را با آن بیازمایید.</p>
+
+          <p className="font-black">۱) آماده‌سازی</p>
+          <ol className="list-decimal pr-5 space-y-1">
+            <li>Postman را از <span dir="ltr" className="font-mono">postman.com</span> دانلود و نصب کنید (ویندوز، مک یا لینوکس).</li>
+            <li>یک «درخواست تازه» (<span dir="ltr" className="font-mono">New ← HTTP</span>) بسازید.</li>
+            <li>کلیدی را که مدیر ساخته و به شما داده (شروع‌شده با <span dir="ltr" className="font-mono">hk_</span>) آماده داشته باشید.</li>
+          </ol>
+
+          <p className="font-black">۲) آزمایش اتصال (ping)</p>
+          <ol className="list-decimal pr-5 space-y-1">
+            <li>روش را <b>GET</b> بگذارید و این آدرس را بنویسید:</li>
+          </ol>
+          <pre dir="ltr" className="font-mono bg-[#3A241F] text-[#F6D9CD] rounded-xl p-3 overflow-x-auto text-[11px] text-left">{`${base}/api/ext/v1/ping`}</pre>
+          <ol className="list-decimal pr-5 space-y-1" start={2}>
+            <li>به زبانهٔ <b>Headers</b> بروید و یک ردیف اضافه کنید:</li>
+          </ol>
+          <div dir="ltr" className="font-mono text-[11px] bg-white border border-[#EBDBCE] rounded-xl p-3 space-y-1 text-left overflow-x-auto">
+            <div>Key: Authorization</div>
+            <div>Value: Bearer hk_...</div>
+          </div>
+          <ol className="list-decimal pr-5 space-y-1" start={3}>
+            <li>دکمهٔ <b>Send</b> را بزنید. اگر در پایین این پاسخ آمد، کلید و آدرس درست است:</li>
+          </ol>
+          <pre dir="ltr" className="font-mono bg-[#3A241F] text-[#F6D9CD] rounded-xl p-3 overflow-x-auto text-[11px] text-left">{`{ "ok": true, "key": "...", "scopes": ["customers.write"], "actAs": "..." }`}</pre>
+
+          <p className="font-black">۳) ساخت یک مشتری آزمایشی</p>
+          <ol className="list-decimal pr-5 space-y-1">
+            <li>روش را <b>POST</b> بگذارید و آدرس را بنویسید:</li>
+          </ol>
+          <pre dir="ltr" className="font-mono bg-[#3A241F] text-[#F6D9CD] rounded-xl p-3 overflow-x-auto text-[11px] text-left">{`${base}/api/ext/v1/customers`}</pre>
+          <ol className="list-decimal pr-5 space-y-1" start={2}>
+            <li>در <b>Headers</b> دو ردیف بگذارید: <span dir="ltr" className="font-mono">Authorization: Bearer hk_...</span> و <span dir="ltr" className="font-mono">Content-Type: application/json</span>.</li>
+            <li>به زبانهٔ <b>Body</b> بروید، <b>raw</b> را انتخاب کنید و نوع آن را از فهرست کناری روی <b>JSON</b> بگذارید. سپس این را بچسبانید:</li>
+          </ol>
+          <pre dir="ltr" className="font-mono bg-[#3A241F] text-[#F6D9CD] rounded-xl p-3 overflow-x-auto text-[11px] text-left">{`{
+  "name": "تست - حذف شود",
+  "phones": ["09121234567"],
+  "source": "آزمایش اتصال"
+}`}</pre>
+          <ol className="list-decimal pr-5 space-y-1" start={4}>
+            <li>روی <b>Send</b> بزنید. پاسخ درست یک شناسه است:</li>
+          </ol>
+          <pre dir="ltr" className="font-mono bg-[#3A241F] text-[#F6D9CD] rounded-xl p-3 overflow-x-auto text-[11px] text-left">{`{ "id": "c-1a2b3c4d5e6f7a8b" }`}</pre>
+          <p>همین مشتری را در برنامهٔ هورمند، بخش مشتریان، می‌بینید. شناسهٔ <span dir="ltr" className="font-mono">id</span> را نگه دارید؛ برای مرحلهٔ بعد لازم است.</p>
+
+          <p className="font-black">۴) فرصت فروش و یادداشت برای همان مشتری (اختیاری)</p>
+          <p>فرصت فروش: روش <b>POST</b> به <span dir="ltr" className="font-mono">/api/ext/v1/deals</span> با این بدنه (به‌جای <span dir="ltr" className="font-mono">c-…</span> شناسهٔ مشتری را بگذارید):</p>
+          <pre dir="ltr" className="font-mono bg-[#3A241F] text-[#F6D9CD] rounded-xl p-3 overflow-x-auto text-[11px] text-left">{`{
+  "customerId": "c-1a2b3c4d5e6f7a8b",
+  "title": "درخواست مشاوره",
+  "amount": 0,
+  "stage": "NEW"
+}`}</pre>
+          <p>یادداشت: روش <b>POST</b> به <span dir="ltr" className="font-mono">/api/ext/v1/customers/&#123;id&#125;/notes</span> (به‌جای <span dir="ltr" className="font-mono">&#123;id&#125;</span> شناسهٔ مشتری) با این بدنه:</p>
+          <pre dir="ltr" className="font-mono bg-[#3A241F] text-[#F6D9CD] rounded-xl p-3 overflow-x-auto text-[11px] text-left">{`{ "text": "از فرم سایت آمد" }`}</pre>
+
+          <p className="font-black">۵) اگر خطا آمد</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-[12px] border border-[#EBDBCE] rounded-xl bg-white">
+              <tbody>
+                <tr className="border-b border-[#EBDBCE]"><td className="p-2 font-black whitespace-nowrap" dir="ltr">401</td><td className="p-2">کلید فرستاده نشده، اشتباه است یا منقضی شده. بررسی کنید که <span dir="ltr" className="font-mono">Bearer </span> (با فاصله) را نوشته‌اید.</td></tr>
+                <tr className="border-b border-[#EBDBCE]"><td className="p-2 font-black whitespace-nowrap" dir="ltr">403</td><td className="p-2">این کلید اجازهٔ آن کار را ندارد. از مدیر بخواهید دسترسی مربوط را برای کلید تیک بزند.</td></tr>
+                <tr className="border-b border-[#EBDBCE]"><td className="p-2 font-black whitespace-nowrap" dir="ltr">400</td><td className="p-2">بدنه ناقص است (مثلاً <span dir="ltr" className="font-mono">name</span> نیست) یا JSON درست نوشته نشده. متن خطا فارسی و در فیلد <span dir="ltr" className="font-mono">error</span> است.</td></tr>
+                <tr className="border-b border-[#EBDBCE]"><td className="p-2 font-black whitespace-nowrap" dir="ltr">404</td><td className="p-2">شناسهٔ مشتری یا فرصت پیدا نشد.</td></tr>
+                <tr><td className="p-2 font-black whitespace-nowrap" dir="ltr">429</td><td className="p-2">در یک دقیقه بیش از ۱۲۰ درخواست فرستاده‌اید. یک دقیقه صبر کنید.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p className="text-[#8C6F66]">نکته‌ها: شماره‌ها را با رقم انگلیسی بفرستید. <span dir="ltr" className="font-mono">phones</span> همیشه فهرست است، حتی برای یک شماره. کلید را در کد صفحهٔ وب نگذارید؛ درخواست باید از سمت سرور برنامهٔ شما برود. مشتری‌های آزمایشی را بعد از تست در هورمند حذف کنید.</p>
         </div>
       </details>
 
