@@ -87,9 +87,32 @@ func serve(args []string) {
 		}
 		return l
 	}
+	// A history file that exists but cannot be read must never be silently replaced by a list holding only the newest code.
+	loadSafe := func() ([]issued, error) {
+		b, err := os.ReadFile(history)
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil, nil
+			}
+			return nil, err
+		}
+		if len(strings.TrimSpace(string(b))) == 0 {
+			return nil, nil
+		}
+		var l []issued
+		if err := json.Unmarshal(b, &l); err != nil {
+			return nil, err
+		}
+		return l, nil
+	}
+	// Written to a temporary file first and then renamed, so a crash in the middle cannot leave half a file.
 	save := func(l []issued) error {
 		b, _ := json.MarshalIndent(l, "", "  ")
-		return os.WriteFile(history, b, 0o600)
+		tmp := history + ".tmp"
+		if err := os.WriteFile(tmp, b, 0o600); err != nil {
+			return err
+		}
+		return os.Rename(tmp, history)
 	}
 	host := fmt.Sprintf("127.0.0.1:%d", *port)
 	guard := func(h http.HandlerFunc) http.HandlerFunc {
@@ -183,7 +206,12 @@ func serve(args []string) {
 		rec := issued{Serial: l.Serial, Customer: l.Customer, FP: l.FP, Issued: l.Issued, Expires: l.Expires, Users: l.MaxUsers, Note: strings.TrimSpace(in.Note), Code: code}
 		mu.Lock()
 		defer mu.Unlock()
-		if err := save(append([]issued{rec}, load()...)); err != nil {
+		prev, lerr := loadSafe()
+		if lerr != nil {
+			reply(w, 500, map[string]string{"error": "فایل فهرست مجوزها خوانده نشد (" + lerr.Error() + "). برای اینکه فهرست قبلی از بین نرود، چیزی نوشته نشد و کد ساخته نشد. فایل را از نسخهٔ پشتیبان (پوشهٔ license-backups) برگردانید."})
+			return
+		}
+		if err := save(append([]issued{rec}, prev...)); err != nil {
 			reply(w, 500, map[string]string{"error": "ذخیرهٔ تاریخچه ممکن نشد: " + err.Error()})
 			return
 		}

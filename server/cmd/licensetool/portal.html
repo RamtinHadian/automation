@@ -178,8 +178,8 @@ $('go').onclick = async () => {
   $('error').innerHTML = ''; $('result').innerHTML = '';
   try {
     const r = await api('/api/issue', { customer: $('customer').value, fp: $('fp').value, days: forever() ? 0 : days, forever: forever(), users: parseInt($('users').value) || 0, note: $('note').value });
-    $('result').innerHTML = `<div class="result"><div style="font-weight:800;margin-bottom:8px">✓ کد ساخته شد — برای «${esc(r.customer)}» ${r.expires ? 'تا ' + fmtDate(r.expires) : '— بدون تاریخ انقضا'}</div><textarea class="ltr" readonly id="codeOut">${esc(r.code)}</textarea><div class="row" style="margin-top:8px"><button class="small" id="copyOut">کپی کد</button><span style="font-size:11px;color:#0b6b43">این کد را برای مشتری بفرستید.</span></div></div>`;
-    $('copyOut').onclick = () => copy(r.code); $('codeOut').onclick = (e) => e.target.select();
+    $('result').innerHTML = `<div class="result"><div style="font-weight:800;margin-bottom:8px">✓ کد ساخته شد — برای «${esc(r.customer)}» ${r.expires ? 'تا ' + fmtDate(r.expires) : '— بدون تاریخ انقضا'}</div><textarea class="ltr" readonly id="codeOut">${esc(r.code)}</textarea><div class="row" style="margin-top:8px"><button class="small" id="copyOut">کپی کد</button><span style="font-size:11px;color:#0b6b43">این کد را برای مشتری بفرستید.</span></div></div><div class="err" id="bkNag" style="background:#FFF5E0;border-color:#F1D08A;color:#8a5200;margin-top:12px">⚠ <b>پشتیبان بگیرید.</b> یک نسخهٔ خودکار از فهرست ذخیره شد، اما کلید فقط در فایل پشتیبان رمزدار محافظت می‌شود. <button class="small" id="bkGo" type="button">رفتن به پشتیبان‌گیری</button></div>`;
+    $('copyOut').onclick = () => copy(r.code); $('bkGo').onclick = () => { $('bk').scrollIntoView({ behavior: 'smooth' }); $('bkPwd').focus(); }; $('codeOut').onclick = (e) => e.target.select();
     reload(); setTimeout(bkLoad, 400);
   } catch (e) { $('error').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 };
