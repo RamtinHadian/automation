@@ -78,6 +78,7 @@ func serve(args []string) {
 	_, _ = rand.Read(tb)
 	token := hex.EncodeToString(tb)
 	var mu sync.Mutex
+	autoCopy := func() {}
 
 	load := func() []issued {
 		var l []issued
@@ -186,6 +187,7 @@ func serve(args []string) {
 			reply(w, 500, map[string]string{"error": "ذخیرهٔ تاریخچه ممکن نشد: " + err.Error()})
 			return
 		}
+		autoCopy() // a dated copy of the history, in the key folder and in the second folder if one is set
 		reply(w, 200, rec)
 	}))
 	mux.HandleFunc("/api/show", guard(func(w http.ResponseWriter, r *http.Request) {
@@ -200,6 +202,9 @@ func serve(args []string) {
 		}
 		reply(w, 200, issued{Serial: l.Serial, Customer: l.Customer, FP: l.FP, Issued: l.Issued, Expires: l.Expires, Users: l.MaxUsers, Code: in.Code})
 	}))
+
+	autoCopy = registerBackup(mux, guard, reply, *key, history, &mu, load, save)
+	autoCopy() // one copy at every start too
 
 	ln, err := net.Listen("tcp", host)
 	if err != nil {

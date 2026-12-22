@@ -24,5 +24,16 @@ Created once with `licensetool keygen`. **Keep it secret and back it up outside 
 ## Honest limits
 A licence stops copying, casual sharing and expired use. Someone with full control of a server and the skill to patch the program can still remove the check; for that the contract and the update/support subscription are the protection. Deliver the compiled image, not the source.
 
+## Backing up the sold licences (vendor portal)
+Two things must never be lost: the **history** of issued codes (`issued-licenses.json`, to look up or re-send a code) and the **private key** (to make renewals). Codes already given to customers keep working even if both are lost (the servers hold only the public key), but renewals would then need a new key pair and every customer re-licensed.
+
+The portal card «پشتیبان‌گیری از مجوزهای فروخته‌شده» does this:
+- **Automatic dated copies:** at every start and after every issued code the history is copied to `<key folder>\license-backups\issued-YYYYMMDD-HHMMSS.json` (newest 60 kept) and, if a second folder is set (another disk, a flash drive, a cloud-synced folder), to `<second folder>\license-backups` too. The settings are in `portal-settings.json` next to the key.
+- **Encrypted bundle (`.hlbk`):** key + whole history in one file, AES-256-GCM, key derived from a password (PBKDF2-SHA256, 600000 rounds, password of at least 10 characters). Safe to keep on a flash drive or cloud storage; unreadable without the password (a lost password cannot be recovered). A copy is also written to the second folder. The card warns when no bundle exists or the last one is older than 30 days.
+- **Restore:** choose the `.hlbk` file and its password; the card first shows how many licences are missing from the current history and whether the key differs; then «بازیابی» adds the missing records and, if the key differs, writes it next to the current one as `*.key.restored` (the key in use is never overwritten).
+- **CSV list** for Excel / printing.
+
+The automatic copies hold only the history (no key). The key is protected only inside the encrypted bundle, so make a bundle after creating the key and whenever you want a fresh copy, and keep it OFF this computer.
+
 ## The vendor portal (a web page on your own computer)
 Double-click `open-license-portal.cmd` (next to the private key; built with `go build -o <dir>/hoormand-license-portal.exe ./cmd/licensetool`). It opens http://127.0.0.1:8765 in the browser: fill the customer name and the install code, pick the duration and the user limit, press the button, copy the code. It lists everything issued (searchable, with a Renew shortcut) and can check a code. The history is kept next to the key (`issued-licenses.json`). It listens on 127.0.0.1 only and refuses other hosts and pages; the private key never leaves the computer.

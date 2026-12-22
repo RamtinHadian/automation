@@ -83,6 +83,27 @@
     <div class="row"><input id="check" class="ltr" placeholder="HM1-…" dir="ltr" style="flex:1" /><button class="small" id="checkBtn">بررسی</button></div>
     <div id="checkOut" style="margin-top:10px;font-size:12px;line-height:1.9"></div>
   </section>
+  <section class="card" id="bk">
+    <h2>پشتیبان‌گیری از مجوزهای فروخته‌شده</h2>
+    <p style="margin:0 0 10px;font-size:12px;color:var(--muted)">دو چیز را نباید از دست داد: <b>فهرست کدهای فروخته‌شده</b> (برای پیداکردن و دوباره‌فرستادن کد) و <b>کلید خصوصی</b> (بدون آن نمی‌شود کد تازه یا تمدید ساخت). کدهایی که تا امروز به مشتری‌ها داده‌اید، حتی اگر هر دو گم شوند، کار می‌کنند.</p>
+    <div id="bkStatus" style="line-height:2"></div>
+
+    <label>۱) نسخهٔ خودکار در جای دوم (دیسک دیگر، فلش یا پوشهٔ همگام با فضای ابری)</label>
+    <div class="row"><input id="mirror" class="ltr" dir="ltr" placeholder="D:\license-backup" style="flex:1" /><button class="small" id="mirrorSave">ذخیره</button></div>
+    <div style="font-size:11px;color:var(--muted);margin-top:4px">بعد از هر کد تازه، یک نسخهٔ تاریخ‌دار از فهرست هم کنار کلید و هم در این پوشه ذخیره می‌شود (۶۰ نسخهٔ آخر).</div>
+
+    <label>۲) فایل پشتیبان رمزدار (کلید + همهٔ فهرست در یک فایل)</label>
+    <div class="row"><input id="bkPwd" type="password" placeholder="یک رمز دست‌کم ۱۰ نویسه‌ای (آن را جایی امن بنویسید)" style="flex:1" /><button class="small" id="bkMake">ساخت و دانلود</button></div>
+    <div style="font-size:11px;color:var(--muted);margin-top:4px">فایل <span class="ltr" dir="ltr">.hlbk</span> رمز دارد و می‌شود آن را با خیال راحت روی فلش یا فضای ابری نگه داشت. <b>رمز را هیچ‌جا غیر از جای امن ننویسید؛ گم‌شدنش یعنی فایل باز نمی‌شود.</b></div>
+    <div id="bkMakeOut"></div>
+
+    <label>۳) بازیابی از فایل پشتیبان</label>
+    <div class="row"><input id="bkFile" type="file" accept=".hlbk" style="flex:1" /><input id="bkPwd2" type="password" placeholder="رمز فایل" style="max-width:200px" /><button class="small" id="bkCheck">بررسی</button></div>
+    <div id="bkRestoreOut"></div>
+
+    <label>۴) فهرست قابل‌چاپ</label>
+    <button class="small" id="csvBtn">دانلود فهرست مجوزها (CSV برای اکسل)</button>
+  </section>
 </main>
 <div class="toast" id="toast"></div>
 <script>
@@ -159,7 +180,7 @@ $('go').onclick = async () => {
     const r = await api('/api/issue', { customer: $('customer').value, fp: $('fp').value, days: forever() ? 0 : days, forever: forever(), users: parseInt($('users').value) || 0, note: $('note').value });
     $('result').innerHTML = `<div class="result"><div style="font-weight:800;margin-bottom:8px">✓ کد ساخته شد — برای «${esc(r.customer)}» ${r.expires ? 'تا ' + fmtDate(r.expires) : '— بدون تاریخ انقضا'}</div><textarea class="ltr" readonly id="codeOut">${esc(r.code)}</textarea><div class="row" style="margin-top:8px"><button class="small" id="copyOut">کپی کد</button><span style="font-size:11px;color:#0b6b43">این کد را برای مشتری بفرستید.</span></div></div>`;
     $('copyOut').onclick = () => copy(r.code); $('codeOut').onclick = (e) => e.target.select();
-    reload();
+    reload(); setTimeout(bkLoad, 400);
   } catch (e) { $('error').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 };
 $('checkBtn').onclick = async () => {
@@ -170,6 +191,57 @@ $('checkBtn').onclick = async () => {
   } catch (e) { $('checkOut').innerHTML = `<span style="color:#c0392b;font-weight:800">${esc(e.message)}</span>`; }
 };
 reload();
+
+// ---------- backup ----------
+const ago = (u) => { if (!u) return 'هرگز'; const m = Math.round((Date.now() / 1000 - u) / 60); return m < 1 ? 'همین الان' : m < 60 ? fa(m) + ' دقیقه پیش' : m < 2880 ? fa(Math.round(m / 60)) + ' ساعت پیش' : fa(Math.round(m / 1440)) + ' روز پیش'; };
+const download = (name, blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+async function bkLoad() {
+  const s = await api('/api/backup/status');
+  const old = !s.lastBundle || (Date.now() / 1000 - s.lastBundle) > 30 * 86400;
+  let h = `تعداد مجوزهای صادرشده: <b>${fa(s.issued)}</b><br>آخرین نسخهٔ خودکار فهرست: <b>${ago(s.lastCopy)}</b> (${fa(s.copiesHere)} نسخه در <span class="ltr" dir="ltr">${esc(s.folder)}</span>)<br>آخرین فایل پشتیبان رمزدار: <b>${ago(s.lastBundle)}</b>`;
+  h += s.mirrorDir ? `<br>جای دوم: <span class="ltr" dir="ltr">${esc(s.mirrorDir)}</span> (${fa(s.copiesMirror)} نسخه)` : '<br><span style="color:#a02a1f;font-weight:800">جای دومی برای نسخه‌ها تعیین نشده؛ اگر این کامپیوتر خراب شود همه‌چیز با آن می‌رود.</span>';
+  if (s.copyError) h += `<div class="err">نسخهٔ خودکار ساخته نشد: ${esc(s.copyError)}</div>`;
+  if (s.mirrorError) h += `<div class="err">نسخه در جای دوم ساخته نشد: ${esc(s.mirrorError)}</div>`;
+  if (old) h += '<div class="err">فایل پشتیبان رمزدار (شامل کلید) ندارید یا بیش از ۳۰ روز از آن گذشته است؛ همین حالا یکی بسازید و روی فلش یا فضای ابری بگذارید.</div>';
+  $('bkStatus').innerHTML = h;
+  if (document.activeElement !== $('mirror')) $('mirror').value = s.mirrorDir || '';
+}
+$('mirrorSave').onclick = async () => { try { await api('/api/backup/mirror', { dir: $('mirror').value }); toast('ذخیره شد'); bkLoad(); } catch (e) { toast(e.message); $('bkStatus').insertAdjacentHTML('beforeend', `<div class="err">${esc(e.message)}</div>`); } };
+$('bkMake').onclick = async () => {
+  $('bkMakeOut').innerHTML = '';
+  try {
+    const r = await api('/api/backup/bundle', { password: $('bkPwd').value });
+    const bin = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
+    download(r.name, new Blob([bin], { type: 'application/octet-stream' }));
+    $('bkMakeOut').innerHTML = `<div class="result">✓ فایل <span class="ltr" dir="ltr">${esc(r.name)}</span> ساخته و دانلود شد.${r.mirrorCopy ? '<br>یک نسخه هم در جای دوم گذاشته شد.' : ''}<br>آن را روی یک فلش یا فضای ابری، جدا از این کامپیوتر، نگه دارید. رمز را فراموش نکنید.</div>`;
+    $('bkPwd').value = ''; bkLoad();
+  } catch (e) { $('bkMakeOut').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+};
+let bkB64 = '';
+const readFile = (f) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => rej(new Error('فایل خوانده نشد')); fr.readAsDataURL(f); });
+async function restore(apply) {
+  const f = $('bkFile').files[0];
+  if (!f) { $('bkRestoreOut').innerHTML = '<div class="err">فایل پشتیبان را انتخاب کنید.</div>'; return; }
+  try {
+    bkB64 = await readFile(f);
+    const r = await api('/api/backup/restore', { data: bkB64, password: $('bkPwd2').value, apply });
+    if (!apply) {
+      $('bkRestoreOut').innerHTML = `<div class="result">فایل درست باز شد: ${fa(r.inBackup)} مجوز در آن هست و <b>${fa(r.missing)}</b> مورد در فهرست فعلی نیست.<br>کلید داخل فایل ${r.sameKey ? 'همان کلید فعلی است.' : '<b>با کلید فعلی فرق دارد</b> (در صورت بازیابی کنار کلید فعلی با پسوند <span class="ltr" dir="ltr">.restored</span> ذخیره می‌شود و جایگزین آن نمی‌شود).'}<br><button class="small" id="bkApply" style="margin-top:8px">${r.missing || !r.sameKey ? 'بازیابی' : 'چیزی برای بازیابی نیست'}</button></div>`;
+      $('bkApply').onclick = () => restore(true);
+    } else {
+      $('bkRestoreOut').innerHTML = `<div class="result">✓ انجام شد. ${fa(r.missing)} مجوز به فهرست اضافه شد.${r.keyFile ? '<br>کلید فایل پشتیبان در <span class="ltr" dir="ltr">' + esc(r.keyFile) + '</span> گذاشته شد؛ اگر کلید فعلی خراب یا گم شده بود، آن را به جای کلید اصلی بگذارید.' : ''}</div>`;
+      reload(); bkLoad();
+    }
+  } catch (e) { $('bkRestoreOut').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+$('bkCheck').onclick = () => restore(false);
+$('csvBtn').onclick = () => {
+  const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const rows = [['مشتری', 'شماره', 'کد نصب', 'تاریخ صدور', 'پایان اعتبار', 'تعداد کاربر', 'یادداشت', 'کد فعال‌سازی']];
+  list.forEach((r) => rows.push([r.customer, r.serial, r.fp, new Date(r.issued * 1000).toISOString().slice(0, 10), r.expires ? new Date(r.expires * 1000).toISOString().slice(0, 10) : 'نامحدود', r.users || 'نامحدود', r.note || '', r.code]));
+  download('hoormand-licenses.csv', new Blob(['\ufeff' + rows.map((x) => x.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+};
+bkLoad();
 </script>
 </body>
 </html>
