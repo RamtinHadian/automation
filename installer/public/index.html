@@ -209,7 +209,7 @@
           else if (p === '\n' || p === '\r\n') { newLine(); }
           else put(p.split('\r').join(''));
         });
-        while (box.childNodes.length > 2500) box.removeChild(box.firstChild);
+        while (box.childNodes.length > 1200) box.removeChild(box.firstChild);
         box.scrollTop = box.scrollHeight;
       },
       writeln: function (t) { this.write(t + '\n'); },
@@ -248,14 +248,32 @@
       return '<li class="' + s.status + '"><span class="dot">' + mark + '</span><span><div class="t">' + esc(s.title) + '</div>' + (s.note ? '<div class="n">' + esc(s.note) + '</div>' : '') + '</span></li>';
     }).join('');
   }
+  // One picture at a time, and only of the last lines on screen: taking a picture of the whole (scrolling) log froze the page ("Page Unresponsive") on a long install.
+  var snapBusy = false, snapQueue = [];
   function snap(title, ok) {
-    html2canvas($('stage'), { backgroundColor: '#0b0f14', scale: 1 }).then(function (c) {
-      var url = c.toDataURL('image/png'); var n = shots.length + 1;
+    snapQueue.push([title, ok]);
+    if (!snapBusy) snapNext();
+  }
+  function snapNext() {
+    var job = snapQueue.shift();
+    if (!job) { snapBusy = false; return; }
+    snapBusy = true;
+    var title = job[0], ok = job[1];
+    var stage = $('stage'), term = $('term');
+    var box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + Math.max(320, stage.clientWidth) + 'px;background:#0b0f14;padding:10px;border-radius:14px;color:#e6edf3;font-size:13px;line-height:1.9;white-space:pre-wrap;word-break:break-word;';
+    var kids = term.childNodes, from = Math.max(0, kids.length - 26);
+    for (var i = from; i < kids.length; i++) box.appendChild(kids[i].cloneNode(true));
+    document.body.appendChild(box);
+    var done = function () { if (box.parentNode) box.parentNode.removeChild(box); setTimeout(snapNext, 150); };
+    html2canvas(box, { backgroundColor: '#0b0f14', scale: 1 }).then(function (c) {
+      var url = c.toDataURL('image/jpeg', 0.7); var n = shots.length + 1;
       shots.push({ url: url, name: String(n).padStart(2, '0') + '-' + title });
-      var a = document.createElement('a'); a.href = url; a.download = 'hoormand-install-' + shots[n - 1].name + '.png';
+      var a = document.createElement('a'); a.href = url; a.download = 'hoormand-install-' + shots[n - 1].name + '.jpg';
       a.innerHTML = '<img src="' + url + '"><span>' + (ok ? '✓ ' : '✗ ') + esc(title) + '</span>';
       $('gallery').appendChild(a);
-    }).catch(function () {});
+      done();
+    }).catch(done);
   }
   function askMt(m) {
     $('mtText').innerHTML = 'سرور برنامه از بیرون با آدرس <b dir="ltr">' + m.appHost + '</b> به <b dir="ltr">' + m.pbxPublic + '</b> می‌رسد. این فرمان فقط همین آدرس را به ایزابل (<b dir="ltr">' + m.lanPbx + '</b>) می‌رساند.' + (m.round ? ' (بار ' + (m.round + 1) + ')' : '');
@@ -392,7 +410,7 @@
     if (mode === 'nginx' && lastNg && !lastNg.installed && !confirm('روی این ماشین (' + (lastNg.hostname || '?') + '، ' + (lastNg.lan[0] || '') + ') Nginx نصب نیست و الان نصب می‌شود.\n\nمطمئنید این همان ماشین Nginx است، نه ماشین هورمند؟')) return;
     $('startBtn').disabled = true; $('stopBox').style.display = 'none'; $('result').style.display = 'none'; $('startBtn').textContent = 'در حال نصب...'; sendStart(); };
   $('copyBtn').onclick = function () { navigator.clipboard.writeText(report.join('').split('\r').join('').slice(-12000)).then(function () { $('copyBtn').textContent = 'کپی شد ✓'; setTimeout(function () { $('copyBtn').textContent = 'کپی گزارش متنی (برای پشتیبانی)'; }, 2000); }); };
-  $('shotAllBtn').onclick = function () { snap('همه', true); setTimeout(function () { shots.forEach(function (s, i) { setTimeout(function () { var a = document.createElement('a'); a.href = s.url; a.download = 'hoormand-install-' + s.name + '.png'; a.click(); }, i * 400); }); }, 600); };
+  $('shotAllBtn').onclick = function () { snap('همه', true); setTimeout(function () { shots.forEach(function (s, i) { setTimeout(function () { var a = document.createElement('a'); a.href = s.url; a.download = 'hoormand-install-' + s.name + '.jpg'; a.click(); }, i * 400); }); }, 600); };
 })();
 </script>
 </body>
