@@ -1063,26 +1063,56 @@ export const CrmView: React.FC = () => {
       {/* ---------- customers ---------- */}
       {tab === 'customers' && (
         <div className="space-y-3">
-          <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-            <div className="relative flex-1">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-black" data-customer-toolbar>
+            <div className="relative flex-1 min-w-[220px]">
               <Search className="w-4 h-4 text-[#8C6F66] absolute right-3.5 top-1/2 -translate-y-1/2" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="جستجو در همهٔ اطلاعات مشتری: نام، شماره، شهر، کالا، یادداشت، قیمت، برچسب…" className="w-full pr-10 pl-4 py-2.5 bg-white border border-[#EBDBCE] rounded-2xl text-xs outline-hidden focus:ring-2 focus:ring-violet-500/20" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="جستجو در همهٔ اطلاعات مشتری: نام، شماره، شهر، کالا…" className="w-full pr-10 pl-4 py-2 bg-white border border-[#EBDBCE] rounded-xl text-xs outline-hidden focus:ring-2 focus:ring-violet-500/20" />
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as 'ALL' | CustomerStatus)} className="px-3 py-2 bg-white border border-[#EBDBCE] rounded-2xl text-[11px] font-black text-[#3A241F] outline-hidden cursor-pointer">
-                <option value="ALL">همهٔ وضعیت‌ها</option>
-                {(Object.keys(STATUS) as CustomerStatus[]).map((k) => (
-                  <option key={k} value={k}>{STATUS[k].label}</option>
-                ))}
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as 'ALL' | CustomerStatus)} className="px-2.5 py-2 bg-white border border-[#EBDBCE] rounded-xl text-[11px] font-black text-[#3A241F] outline-hidden cursor-pointer">
+              <option value="ALL">همهٔ وضعیت‌ها</option>
+              {(Object.keys(STATUS) as CustomerStatus[]).map((k) => (
+                <option key={k} value={k}>{STATUS[k].label}</option>
+              ))}
+            </select>
+            <button type="button" onClick={() => setShowAdv((v) => !v)} className={`flex items-center gap-1.5 text-[11px] font-black rounded-xl px-2.5 py-2 border cursor-pointer ${showAdv || advCount ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-[#3A241F] border-[#EBDBCE]'}`} data-adv-toggle>
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              جستجوی پیشرفته{advCount ? ` (${toPersianDigits(advCount)})` : ''}
+            </button>
+            <label className="flex items-center gap-1.5 cursor-pointer bg-white border border-[#EBDBCE] rounded-xl px-2.5 py-2 text-[#3A241F]">
+              <input type="checkbox" checked={mineOnly} onChange={(e) => setMineOnly(e.target.checked)} className="accent-violet-600" />
+              فقط مشتریان من
+            </label>
+            <label className="flex items-center gap-1.5 bg-white border border-[#EBDBCE] rounded-xl px-2.5 py-2 text-[#3A241F]" data-customer-order>
+              مرتب‌سازی:
+              <select value={custSort} onChange={(e) => setCustSort(e.target.value as CustSort)} className="bg-transparent focus:outline-none cursor-pointer" data-customer-sort>
+                <option value="activity">آخرین تعامل</option>
+                <option value="newest">جدیدترین ثبت</option>
+                <option value="oldest">قدیمی‌ترین ثبت</option>
+                <option value="az">الفبایی (الف تا ی)</option>
+                <option value="za">الفبایی (ی تا الف)</option>
+                {debtors && <option value="debt">بیشترین بدهی (سپیدار)</option>}
               </select>
-              <button type="button" onClick={() => setShowAdv((v) => !v)} className={`flex items-center gap-1.5 text-[11px] font-black rounded-2xl px-3 py-2 border cursor-pointer ${showAdv || advCount ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-[#3A241F] border-[#EBDBCE]'}`} data-adv-toggle>
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                جستجوی پیشرفته{advCount ? ` (${toPersianDigits(advCount)})` : ''}
-              </button>
-              <label className="flex items-center gap-1.5 text-[11px] font-black text-[#3A241F] cursor-pointer bg-white border border-[#EBDBCE] rounded-2xl px-3 py-2">
-                <input type="checkbox" checked={mineOnly} onChange={(e) => setMineOnly(e.target.checked)} className="accent-violet-600" />
-                فقط مشتریان من
+            </label>
+            {debtors && (
+              <label className={`flex items-center gap-1.5 border rounded-xl px-2.5 py-2 cursor-pointer ${debtOnly ? 'bg-rose-50 border-rose-300 text-rose-800' : 'bg-white border-[#EBDBCE] text-[#3A241F]'}`} data-debtor-filter>
+                <input type="checkbox" checked={debtOnly} onChange={(e) => setDebtOnly(e.target.checked)} />
+                فقط بدهکاران
               </label>
+            )}
+            <label className="flex items-center gap-1.5 bg-white border border-[#EBDBCE] rounded-xl px-2.5 py-2 text-[#3A241F]">
+              نوع مشتری:
+              <select value={adv.kind} onChange={(e) => setAdv((v) => ({ ...v, kind: e.target.value }))} className="bg-transparent focus:outline-none cursor-pointer" data-customer-kind-filter>
+                <option value="">همه</option>
+                <option value="PERSON">حقیقی</option>
+                <option value="COMPANY">حقوقی</option>
+                <option value="SHOP">فروشگاه</option>
+                <option value="SUPPLIER">تأمین‌کننده</option>
+              </select>
+            </label>
+            <div className="flex items-center gap-1 bg-white border border-[#EBDBCE] rounded-xl p-1" data-customer-view>
+              {([['cards', 'کارت'], ['compact', 'کارت کوچک'], ['list', 'لیست']] as const).map(([k, t]) => (
+                <button key={k} type="button" onClick={() => setCustView(k)} className={`px-2.5 py-1 rounded-lg cursor-pointer ${custView === k ? 'bg-violet-600 text-white' : 'text-[#3A241F] hover:bg-[#FAF5F1]'}`}>{t}</button>
+              ))}
             </div>
           </div>
           {showAdv && (
@@ -1136,50 +1166,14 @@ export const CrmView: React.FC = () => {
               {advCount > 0 && <button type="button" onClick={() => setAdv({ province: '', city: '', source: '', tag: '', owner: '', kind: '', bought: '', quiet: '' })} className="col-span-2 lg:col-span-4 text-[11px] font-black text-rose-600 underline cursor-pointer text-right">پاک‌کردن فیلترهای پیشرفته</button>}
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[11px] font-bold text-[#8C6F66] flex flex-wrap items-center gap-2">
-              <span>{toPersianDigits(filteredCustomers.length)} مشتری از {toPersianDigits(customers.length)}</span>
-              {debtors && canSeeSalesTotals(currentUser) && debtCount > 0 && (
-                <span className="rounded-full bg-rose-50 border border-rose-200 text-rose-800 font-black px-2.5 py-0.5" data-debtor-total>
-                  مجموع بدهکاران: {formatNumber(debtTotal)}{debtors.unit ? ` ${debtors.unit}` : ''} · {toPersianDigits(debtCount)} مشتری
-                </span>
-              )}
-              {debtors && !canSeeSalesTotals(currentUser) && debtCount > 0 && <span className="text-rose-800 font-black">{toPersianDigits(debtCount)} بدهکار در این فهرست</span>}
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-black" data-customer-order>
-              <label className="flex items-center gap-1.5 bg-white border border-[#EBDBCE] rounded-xl px-2.5 py-1.5 text-[#3A241F]">
-                مرتب‌سازی:
-                <select value={custSort} onChange={(e) => setCustSort(e.target.value as CustSort)} className="bg-transparent focus:outline-none cursor-pointer" data-customer-sort>
-                  <option value="activity">آخرین تعامل</option>
-                  <option value="newest">جدیدترین ثبت</option>
-                  <option value="oldest">قدیمی‌ترین ثبت</option>
-                  <option value="az">الفبایی (الف تا ی)</option>
-                  <option value="za">الفبایی (ی تا الف)</option>
-                  {debtors && <option value="debt">بیشترین بدهی (سپیدار)</option>}
-                </select>
-              </label>
-              {debtors && (
-                <label className={`flex items-center gap-1.5 border rounded-xl px-2.5 py-1.5 cursor-pointer ${debtOnly ? 'bg-rose-50 border-rose-300 text-rose-800' : 'bg-white border-[#EBDBCE] text-[#3A241F]'}`} data-debtor-filter>
-                  <input type="checkbox" checked={debtOnly} onChange={(e) => setDebtOnly(e.target.checked)} />
-                  فقط بدهکاران
-                </label>
-              )}
-              <label className="flex items-center gap-1.5 bg-white border border-[#EBDBCE] rounded-xl px-2.5 py-1.5 text-[#3A241F]">
-                نوع مشتری:
-                <select value={adv.kind} onChange={(e) => setAdv((v) => ({ ...v, kind: e.target.value }))} className="bg-transparent focus:outline-none cursor-pointer" data-customer-kind-filter>
-                  <option value="">همه</option>
-                  <option value="PERSON">حقیقی</option>
-                  <option value="COMPANY">حقوقی</option>
-                  <option value="SHOP">فروشگاه</option>
-                  <option value="SUPPLIER">تأمین‌کننده</option>
-                </select>
-              </label>
-              <div className="flex items-center gap-1 bg-white border border-[#EBDBCE] rounded-xl p-1" data-customer-view>
-                {([['cards', 'کارت'], ['compact', 'کارت کوچک'], ['list', 'لیست']] as const).map(([k, t]) => (
-                  <button key={k} type="button" onClick={() => setCustView(k)} className={`px-2.5 py-1 rounded-lg cursor-pointer ${custView === k ? 'bg-violet-600 text-white' : 'text-[#3A241F] hover:bg-[#FAF5F1]'}`}>{t}</button>
-                ))}
-              </div>
-            </div>
+          <div className="text-[11px] font-bold text-[#8C6F66] flex flex-wrap items-center gap-2">
+            <span>{toPersianDigits(filteredCustomers.length)} مشتری از {toPersianDigits(customers.length)}</span>
+            {debtors && canSeeSalesTotals(currentUser) && debtCount > 0 && (
+              <span className="rounded-full bg-rose-50 border border-rose-200 text-rose-800 font-black px-2.5 py-0.5" data-debtor-total>
+                مجموع بدهکاران: {formatNumber(debtTotal)}{debtors.unit ? ` ${debtors.unit}` : ''} · {toPersianDigits(debtCount)} مشتری
+              </span>
+            )}
+            {debtors && !canSeeSalesTotals(currentUser) && debtCount > 0 && <span className="text-rose-800 font-black">{toPersianDigits(debtCount)} بدهکار در این فهرست</span>}
           </div>
           {filteredCustomers.length === 0 ? (
             <div className="text-center text-xs font-bold text-gray-400 py-14 bg-white border border-[#EBDBCE] rounded-3xl">
