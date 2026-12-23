@@ -771,7 +771,7 @@ export const CrmView: React.FC = () => {
                   : 'text-amber-800 bg-amber-50 border-amber-200'
             }`}
           >
-            پیش‌فاکتور: {d.proformaApproval.status === 'APPROVED' ? 'تایید شد' : d.proformaApproval.status === 'REJECTED' ? 'رد شد' : (approvalProgress(d, (id) => userById.get(id)?.fullName || 'تأییدکننده') || 'منتظر تایید مدیرعامل')}
+            پیش‌فاکتور: {d.proformaApproval.status === 'APPROVED' ? 'تأیید شده توسط مدیرعامل' : d.proformaApproval.status === 'REJECTED' ? 'رد شده توسط مدیرعامل' : (approvalProgress(d, (id) => userById.get(id)?.fullName || 'تأییدکننده') || 'منتظر تایید مدیرعامل')}
           </div>
         )}
         <div className="text-[11px] text-[#8C6F66] flex items-start gap-1 min-w-0">
