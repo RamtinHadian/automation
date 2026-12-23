@@ -635,11 +635,11 @@ export const CrmView: React.FC = () => {
           {c.kind === 'SHOP' && (c.firstName || c.lastName) && <div className="text-[11px] font-black text-[#3A241F] truncate" data-shop-owner>مالک: {`${c.firstName || ''} ${c.lastName || ''}`.trim()}</div>}
           {c.kind === 'SHOP' && c.shopType && <div className="text-[10.5px] text-[#8C6F66] truncate" data-shop-type>{c.shopType}</div>}
         </div>
-        <span className={`shrink-0 text-[10px] font-black rounded-full px-2 py-0.5 border ${kindOf(c).cls}`} data-customer-kind>{kindOf(c).label}</span>{supplierChip(c)}{buysChip(c)}<span className="hidden lg:inline-flex shrink-0"><FinanceChip customerId={c.id} small /></span>
+        <div className="shrink-0 flex items-center gap-1 sm:w-56 sm:flex-nowrap" data-customer-row-chips><span className={`shrink-0 text-[10px] font-black rounded-full px-2 py-0.5 border ${kindOf(c).cls}`} data-customer-kind>{kindOf(c).label}</span>{supplierChip(c)}{buysChip(c)}<span className="hidden lg:inline-flex shrink-0"><FinanceChip customerId={c.id} small /></span></div>
         <div className="hidden sm:block w-32 text-[11px] font-bold text-[#3A241F]" dir="ltr">{toPersianDigits(c.phones?.[0] || '')}</div>
         <AutoScrollText className="hidden md:block w-28 text-[11px] text-[#8C6F66]" text={c.ownerName || ''} />
         <div className="hidden md:block w-40 text-[10.5px] text-[#8C6F66]" title="زمان ثبت مشتری">{c.createdAt ? formatDateTime(c.createdAt) : ''}</div>
-        <span className={`shrink-0 text-[10px] font-black rounded-full px-2 py-0.5 border ${st.cls || 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>{st.label}</span>
+        <span className="shrink-0 w-24 flex justify-end"><span className={`text-[10px] font-black rounded-full px-2 py-0.5 border whitespace-nowrap ${st.cls || 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>{st.label}</span></span>
       </div>
     );
   };
