@@ -67,7 +67,7 @@ func main() {
 	voip.WatchCalls(phone)
 	go phone.Run(ctx)
 	if cfg.Demo {
-		go demo.Run(ctx, cfg.DemoResetHours)
+		go demo.Run(ctx, cfg.DemoResetMinutes)
 	}
 	go crm.RunReminders(ctx)
 	go crm.RunStalledDeals(ctx)

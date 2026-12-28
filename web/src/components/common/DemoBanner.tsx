@@ -35,8 +35,8 @@ export const DemoBanner: React.FC = () => {
     return () => { window.clearInterval(a); window.clearInterval(b); };
   }, [info]);
   if (!info) return null;
-  const h = info.resetHours || 1;
-  const every = h === 1 ? 'هر ساعت' : `هر ${toPersianDigits(h)} ساعت`;
+  const m = info.resetMinutes || 10;
+  const every = m === 60 ? 'هر ساعت' : m % 60 === 0 ? `هر ${toPersianDigits(m / 60)} ساعت` : `هر ${toPersianDigits(m)} دقیقه`;
   const left = next ? Math.max(0, Math.round((next - now) / 60000)) : null;
   return (
     <div dir="rtl" className="max-sm:hidden fixed bottom-3 left-3 max-sm:bottom-auto max-sm:top-1 max-sm:left-1/2 max-sm:-translate-x-1/2 max-sm:max-w-[80vw] max-sm:whitespace-nowrap max-sm:px-2.5 max-sm:py-0.5 max-sm:text-[9px] max-sm:bg-[#3A241F]/70 z-[60] pointer-events-none px-3 py-1.5 rounded-full bg-[#3A241F]/90 text-white text-[10px] font-black shadow-lg">

@@ -25,7 +25,7 @@ type Config struct {
 	AMISecret string
 	// Public showcase: fills the database with sample data and resets it (see package demo). Use a separate server.
 	Demo           bool
-	DemoResetHours int
+	DemoResetMinutes int
 }
 
 func env(key, def string) string {
@@ -61,9 +61,9 @@ func Load() Config {
 		AMISecret:     os.Getenv("AMI_SECRET"),
 		Demo:          os.Getenv("DEMO") == "1",
 	}
-	c.DemoResetHours = 1
-	if h, err := strconv.Atoi(os.Getenv("DEMO_RESET_HOURS")); err == nil && h > 0 {
-		c.DemoResetHours = h
+	c.DemoResetMinutes = 10 // the demo puts its data back to the start every 10 minutes (DEMO_RESET_MINUTES changes it)
+	if m, err := strconv.Atoi(os.Getenv("DEMO_RESET_MINUTES")); err == nil && m > 0 {
+		c.DemoResetMinutes = m
 	}
 	if len(c.JWTSecret) < 16 {
 		log.Fatal("JWT_SECRET must be set to a random string of at least 16 characters")

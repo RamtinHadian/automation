@@ -262,7 +262,7 @@ func Router(cfg config.Config) http.Handler {
 
 	mux.HandleFunc("GET /api/config", auth.Require(iceConfig(cfg)))
 	mux.HandleFunc("GET /api/health", health)
-	mux.HandleFunc("GET /api/demo/info", demo.Info(cfg.Demo, cfg.DemoResetHours))
+	mux.HandleFunc("GET /api/demo/info", demo.Info(cfg.Demo, cfg.DemoResetMinutes))
 
 	// Generic collection routes: PUT saves a document, DELETE removes it.
 	mux.HandleFunc("PUT /api/{collection}/{id}", auth.Require(func(w http.ResponseWriter, r *http.Request) {

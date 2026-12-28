@@ -1,7 +1,7 @@
 // Package demo turns the server into a public showcase: it fills the database with made-up Persian data, resets it
 // every few hours and blocks the few actions that would let a visitor lock others out or fill the disk.
 //
-// Switch it on with DEMO=1 (and optionally DEMO_RESET_HOURS). Use it only on a separate server with its own database.
+// Switch it on with DEMO=1 (and optionally DEMO_RESET_MINUTES). Use it only on a separate server with its own database.
 package demo
 
 import (
@@ -59,9 +59,9 @@ var tehran = func() *time.Location {
 }()
 
 // Info is what the login pages need to show the one public demo account (no secrets: the demo password is public).
-func Info(enabled bool, resetHours int) http.HandlerFunc {
-	if resetHours < 1 {
-		resetHours = 1
+func Info(enabled bool, resetMinutes int) http.HandlerFunc {
+	if resetMinutes < 1 {
+		resetMinutes = 10
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !enabled {
@@ -70,7 +70,7 @@ func Info(enabled bool, resetHours int) http.HandlerFunc {
 		}
 		ceo := accounts[0]
 		list := []map[string]string{{"name": ceo.Name, "title": ceo.Title, "identifier": ceo.Email, "password": Password}}
-		out := map[string]any{"demo": true, "resetHours": resetHours, "accounts": list}
+		out := map[string]any{"demo": true, "resetMinutes": resetMinutes, "accounts": list}
 		if t := nextReset.Load(); t != nil {
 			out["nextResetAt"] = t.(time.Time).UTC().Format(time.RFC3339)
 		}
@@ -157,27 +157,27 @@ func safeToWipe(ctx context.Context) bool {
 // nextReset is when the data will be put back to the starting state again (shown to the visitors).
 var nextReset atomic.Value
 
-// Run fills the database now and again every resetHours.
-func Run(ctx context.Context, resetHours int) {
+// Run fills the database now and again every resetMinutes.
+func Run(ctx context.Context, resetMinutes int) {
 	if !safeToWipe(ctx) {
 		log.Printf("demo: DEMO=1 is set but this database already holds real data; refusing to wipe it. Remove DEMO from the .env of this server.")
 		return
 	}
-	if resetHours < 1 {
-		resetHours = 1
+	if resetMinutes < 1 {
+		resetMinutes = 10
 	}
 	go keepSepidarAlive(ctx)
 	for {
-		nextReset.Store(time.Now().Add(time.Duration(resetHours) * time.Hour))
+		nextReset.Store(time.Now().Add(time.Duration(resetMinutes) * time.Minute))
 		if err := Reset(ctx); err != nil {
 			log.Printf("demo: reset failed: %v", err)
 		} else {
-			log.Printf("demo: data reset (next in %d h)", resetHours)
+			log.Printf("demo: data reset (next in %d min)", resetMinutes)
 		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(time.Duration(resetHours) * time.Hour):
+		case <-time.After(time.Duration(resetMinutes) * time.Minute):
 		}
 	}
 }
