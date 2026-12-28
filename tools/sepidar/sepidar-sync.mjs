@@ -1152,8 +1152,22 @@ const jobHandlers = {
       const ad = (cu.Addresses || []).find((x) => x.IsMain) || (cu.Addresses || [])[0];
       if (ad) { const key = Object.keys(ad).find((k) => /(^|Customer)Address(ID|Id)$/.test(k)) || Object.keys(ad).find((k) => /ID$/.test(k) && !/Customer(ID|Id)$/.test(k)); addressRef = key ? ad[key] : null; }
     } catch { /* an invoice without an address is tried */ }
-    const rows = q.body.Items.map((r) => ({
-      ItemRef: r.ItemRef, TracingRef: null, StockRef: stockOf(r.ItemRef), Quantity: r.Quantity, SecondaryQuantity: null, Fee: r.Fee, Price: r.Price, Discount: r.Discount,
+    // a warehouse chosen for one line (the second page when the product was picked) wins over the invoice's / the most-stocked one: matched by its name in Sepidar
+    const lineStock = new Map();
+    if ((inv.items || []).some((x) => x.warehouseTitle)) {
+      try {
+        const stocks = await sp.get('/api/Stocks');
+        const norm = (t) => String(t || '').replace(/[\s\u200c]+/g, '').trim();
+        (inv.items || []).forEach((x, idx) => {
+          const st = x.warehouseTitle ? stocks.find((w) => norm(w.Title) === norm(x.warehouseTitle)) : null;
+          if (st) lineStock.set(idx, st.StockID);
+          else if (x.warehouseTitle) log(`  انبار «${x.warehouseTitle}» ردیف ${idx + 1} در سپیدار با همین نام پیدا نشد؛ انبار معمول به کار رفت.`);
+        });
+      } catch (e) { log('  انبارهای سپیدار برای ردیف‌ها خوانده نشد:', e && e.message); }
+    }
+    const stockForRow = (ref, idx) => (lineStock.has(idx) ? lineStock.get(idx) : stockOf(ref));
+    const rows = q.body.Items.map((r, idx) => ({
+      ItemRef: r.ItemRef, TracingRef: null, StockRef: stockForRow(r.ItemRef, idx), Quantity: r.Quantity, SecondaryQuantity: null, Fee: r.Fee, Price: r.Price, Discount: r.Discount,
       Tax: r.Tax, Duty: 0, Addition: 0, NetPrice: r.Price - r.Discount + r.Tax, Description: r.Description,
     }));
     const when = String(inv.issuedAt || new Date().toISOString()).slice(0, 10) + 'T00:00:00';
@@ -1169,7 +1183,7 @@ const jobHandlers = {
     let last;
     let madeQuotation = null;
     try {
-      const qrows = q.body.Items.map((x) => ({ ...x, StockRef: stockOf(x.ItemRef) }));
+      const qrows = q.body.Items.map((x, idx) => ({ ...x, StockRef: stockForRow(x.ItemRef, idx) }));
       madeQuotation = await sp.post('/api/Quotations', { ...q.body, GUID: guidFrom('invq:' + deal.id + ':' + job.id), Date: when, Description: head.Description, Items: qrows });
       r = await invoiceFromQuotation(sp, madeQuotation.ID);
     } catch (e) {

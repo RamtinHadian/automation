@@ -20,7 +20,7 @@ import { MoneyInput, digitsOf } from '../common/MoneyInput';
 import { askConfirm } from '../../lib/confirmDialog';
 import { InvoiceSepidarFields, InvoiceExtra, emptyInvoiceExtra } from './InvoiceSepidarFields';
 
-interface Row { title: string; code: string; unit: string; qty: string; price: string; discount: string; campaignDiscount?: boolean }
+interface Row { title: string; code: string; unit: string; qty: string; price: string; discount: string; campaignDiscount?: boolean; warehouseId?: string; warehouseTitle?: string }
 const blank = (): Row => ({ title: '', code: '', unit: '', qty: '1', price: '', discount: '' });
 const inp = 'w-full px-3 py-2 rounded-xl border border-[#EBDBCE] bg-white text-xs font-bold text-[#3A241F] focus:outline-none focus:border-[#C98B6A]';
 const lbl = 'block text-[11px] font-black text-[#503730] mb-1 mt-2';
@@ -62,14 +62,14 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
   const [sugRow, setSugRow] = useState<number | null>(null);
   const catLines = useMemo(() => new Map(catalog.map((p) => [p.id, fold([p.code, p.title, p.group || ''].join(' '))])), [catalog]);
   const suggestionsFor = (text: string) => (text.trim() ? catalog.filter((p) => matchesQuery(catLines.get(p.id), text)).slice(0, 7) : []);
-  const lineOf = (p: WarehouseProduct, keepQty?: string): Row => ({ title: p.title, code: p.code || '', unit: p.unit || '', qty: keepQty || '1', price: p.prices && p.prices[0] ? String(toDisplay(p.prices[0].amount)) : '', discount: '' });
+  const lineOf = (p: WarehouseProduct, keepQty?: string, wh?: { id: string; title: string }): Row => ({ warehouseId: wh?.id, warehouseTitle: wh?.title, title: p.title, code: p.code || '', unit: p.unit || '', qty: keepQty || '1', price: p.prices && p.prices[0] ? String(toDisplay(p.prices[0].amount)) : '', discount: '' });
   const fillRow = (i: number, p: WarehouseProduct) => { setRows((cur) => cur.map((x, j) => (j === i ? { ...lineOf(p, x.qty), discount: x.discount } : x))); setSugRow(null); };
   useEffect(() => { api.crmProducts().then((r) => setCatalog(r.products as WarehouseProduct[])).catch(() => setCatalog([])); }, []);
-  const pickProduct = (p: WarehouseProduct) => {
+  const pickProduct = (p: WarehouseProduct, wh?: { id: string; title: string }) => {
     setRows((cur) => {
-      if (typeof pickFor === 'number' && cur[pickFor]) return cur.map((x, j) => (j === pickFor ? { ...lineOf(p, x.qty), discount: x.discount } : x));
+      if (typeof pickFor === 'number' && cur[pickFor]) return cur.map((x, j) => (j === pickFor ? { ...lineOf(p, x.qty, wh), discount: x.discount } : x));
       const last = cur[cur.length - 1];
-      return last && !last.title.trim() && !last.code && !last.price ? [...cur.slice(0, -1), lineOf(p)] : [...cur, lineOf(p)];
+      return last && !last.title.trim() && !last.code && !last.price ? [...cur.slice(0, -1), lineOf(p, undefined, wh)] : [...cur, lineOf(p, undefined, wh)];
     });
     setPickFor(null);
   };
@@ -109,7 +109,7 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
   }, [svcPercent, catalog, rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const customer = customers.find((c) => c.id === customerId);
   const kind = issuer.kind === 'OFFICIAL' ? 'OFFICIAL' : 'UNOFFICIAL';
-  const items = useMemo(() => rows.filter((r) => r.title.trim()).map((r) => ({ id: '', title: r.title.trim(), code: r.code.trim(), unit: r.unit.trim(), qty: num(r.qty) || 0, unitPrice: fromDisplay(num(r.price)), discount: fromDisplay(num(r.discount)) })), [rows]);
+  const items = useMemo(() => rows.filter((r) => r.title.trim()).map((r) => ({ id: '', title: r.title.trim(), code: r.code.trim(), unit: r.unit.trim(), qty: num(r.qty) || 0, unitPrice: fromDisplay(num(r.price)), discount: fromDisplay(num(r.discount)), warehouseId: r.warehouseId, warehouseTitle: r.warehouseTitle })), [rows]);
   const totals = proformaTotals(items as never, Number(discountPercent) || 0, Number(taxPercent) || 0);
   const set = (i: number, k: keyof Row, v: string) => setRows((p) => p.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
 
@@ -202,6 +202,7 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_88px_80px_minmax(0,1.5fr)_minmax(0,1fr)] gap-2">
                   <input className={inp + (codeLocked(r.code, r.title) ? CODE_LOCK_CLASS : '')} value={r.code} readOnly={codeLocked(r.code, r.title)} title={codeLocked(r.code, r.title) ? CODE_LOCK_HINT : undefined} onChange={(e) => set(i, 'code', e.target.value)} placeholder={kind === 'OFFICIAL' ? 'شناسهٔ کالا *' : 'شناسهٔ کالا'} />
+                  {r.warehouseTitle && <span className="block text-[10px] font-black text-violet-700 mt-1" data-line-warehouse>از انبار: {r.warehouseTitle}</span>}
                   <input className={inp} value={r.unit} onChange={(e) => set(i, 'unit', e.target.value)} placeholder={kind === 'OFFICIAL' ? 'واحد *' : 'واحد'} />
                   <input className={inp} inputMode="numeric" value={r.qty} onChange={(e) => set(i, 'qty', digitsOf(e.target.value))} placeholder="تعداد" />
                   <PriceBox value={r.price} onChange={(d) => set(i, 'price', d)} placeholder={`قیمت واحد (${unitName()})`} className={inp} prices={catalog.find((x) => x.code && x.code === r.code.trim())?.prices || []} onPick={(a) => set(i, 'price', String(toDisplay(a)))} />
@@ -241,7 +242,7 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
         </div>
       </div>
       {/* a click inside the picker must not reach this dialog's backdrop (it would close the dialog) */}
-      {pickFor !== null && <div onClick={(e) => e.stopPropagation()}><WarehousePicker products={catalog} priceFor={(p) => (p.prices && p.prices[0] ? p.prices[0].amount : 0)} onPick={pickProduct} onClose={() => setPickFor(null)} /></div>}
+      {pickFor !== null && <div onClick={(e) => e.stopPropagation()}><WarehousePicker askWarehouse products={catalog} priceFor={(p) => (p.prices && p.prices[0] ? p.prices[0].amount : 0)} onPick={pickProduct} onClose={() => setPickFor(null)} /></div>}
     </div>
   );
 };

@@ -20,19 +20,54 @@ export interface WarehouseProduct {
   kind?: string;
   total: number;
   prices?: { title: string; amount: number }[];
+  /** the quantity in every warehouse (only for goods, and only for someone who may see the stock) */
+  stocks?: { id: string; title: string; qty: number }[];
 }
+
+export interface PickedWarehouse { id: string; title: string }
 
 /** The warehouse list for the proforma: type a few letters of the name or code, tap a product, and it comes onto the invoice with its unit and price. */
 export const WarehousePicker: React.FC<{
   products: WarehouseProduct[];
   /** The price shown for a product (the customer's last price when there is one, else the first price of the product). */
   priceFor: (p: WarehouseProduct) => number;
-  onPick: (p: WarehouseProduct) => void;
+  onPick: (p: WarehouseProduct, wh?: PickedWarehouse) => void;
   onClose: () => void;
-}> = ({ products, priceFor, onPick, onClose }) => {
+  /** after a product is tapped, a second page lists every warehouse and the line gets the one chosen */
+  askWarehouse?: boolean;
+}> = ({ products, priceFor, onPick, onClose, askWarehouse }) => {
   const [q, setQ] = useState('');
+  const [chosen, setChosen] = useState<WarehouseProduct | null>(null);
+  const tap = (p: WarehouseProduct) => {
+    if (askWarehouse && p.kind !== 'service' && p.stocks && p.stocks.length > 0) setChosen(p);
+    else onPick(p);
+  };
   const lines = useMemo(() => new Map(products.map((p) => [p.id, fold([p.code, p.title, p.group || ''].join(' '))])), [products]);
   const shown = useMemo(() => products.filter((p) => matchesQuery(lines.get(p.id), q)).slice(0, 80), [products, lines, q]);
+  if (chosen) {
+    return (
+      <Modal
+        title="کالا از کدام انبار ارسال شود؟"
+        onClose={onClose}
+        onTop="max"
+        footer={
+          <button type="button" onClick={() => setChosen(null)} className="px-4 py-2.5 rounded-xl border border-[#EBDBCE] text-xs font-black text-[#3A241F] cursor-pointer" data-warehouse-back>
+            بازگشت به فهرست کالا
+          </button>
+        }
+      >
+        <div className="text-xs font-black text-[#3A241F]">{chosen.title}</div>
+        <div className="space-y-1.5" data-warehouse-choose>
+          {chosen.stocks!.map((w) => (
+            <button key={w.id} type="button" onClick={() => onPick(chosen, { id: w.id, title: w.title })} className="w-full text-right flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border border-[#EBDBCE] bg-white hover:bg-violet-50 hover:border-violet-300 cursor-pointer">
+              <span className="text-xs font-black text-[#3A241F]">{w.title || 'انبار'}</span>
+              <span className={`text-[11px] font-black ${w.qty > 0 ? 'text-emerald-700' : 'text-rose-600'}`}>موجودی: {toPersianDigits(w.qty)} {chosen.unit}</span>
+            </button>
+          ))}
+        </div>
+      </Modal>
+    );
+  }
   return (
     <Modal
       title="انتخاب کالا از انبار"
@@ -67,7 +102,7 @@ export const WarehousePicker: React.FC<{
               <button
                 key={p.id}
                 type="button"
-                onClick={() => onPick(p)}
+                onClick={() => tap(p)}
                 className="w-full text-right flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border border-[#EBDBCE] bg-white hover:bg-violet-50 hover:border-violet-300 cursor-pointer"
               >
                 <span className="min-w-0 flex items-center gap-2.5">

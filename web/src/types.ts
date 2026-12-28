@@ -452,6 +452,9 @@ export interface ProformaItem {
   discount?: number;
   /** the row discount was put in by itself from a running «services only» campaign (it follows quantity and price until the person types his own) */
   campaignDiscount?: boolean;
+  /** the warehouse these goods leave (chosen when the product is picked from the warehouse list) */
+  warehouseId?: string;
+  warehouseTitle?: string;
 }
 
 export type ProformaSectionId = 'meta' | 'parties' | 'items' | 'totals' | 'terms' | 'signatures';

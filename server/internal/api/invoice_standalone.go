@@ -38,7 +38,7 @@ func standaloneItems(v any) ([]any, string) {
 		if d := jsonx.Num(m["discount"]); d > 0 {
 			it["discount"] = d
 		}
-		for _, k := range []string{"code", "unit", "description"} {
+		for _, k := range []string{"code", "unit", "description", "warehouseId", "warehouseTitle"} {
 			if s := strings.TrimSpace(jsonx.Str(m, k)); s != "" {
 				it[k] = cutRunes(s, 200)
 			}

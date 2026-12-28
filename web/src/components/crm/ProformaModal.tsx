@@ -165,8 +165,8 @@ export const ProformaModal: React.FC<{
       return [...cur, line];
     });
   };
-  const pickProduct = (p: WarehouseProduct) => {
-    const line = { title: p.title, qty: 1, unit: p.unit, unitPrice: priceFor(p), code: p.code };
+  const pickProduct = (p: WarehouseProduct, wh?: { id: string; title: string }) => {
+    const line = { title: p.title, qty: 1, unit: p.unit, unitPrice: priceFor(p), code: p.code, warehouseId: wh?.id, warehouseTitle: wh?.title };
     setItems((cur) => {
       if (typeof pickFor === 'number' && cur[pickFor]) return cur.map((x, idx) => (idx === pickFor ? { ...x, ...line, qty: x.qty || 1 } : x));
       const last = cur[cur.length - 1];
@@ -604,6 +604,7 @@ export const ProformaModal: React.FC<{
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input className={field + (codeLocked(it.code, it.title) ? CODE_LOCK_CLASS : '')} dir="ltr" placeholder={official ? 'شناسه کالا / خدمت (لازم)' : 'شناسه / کد کالا (اختیاری)'} value={it.code || ''} readOnly={codeLocked(it.code, it.title)} title={codeLocked(it.code, it.title) ? CODE_LOCK_HINT : undefined} onChange={(e) => patchItem(i, { code: e.target.value })} />
+                  {it.warehouseTitle && <span className="block text-[10px] font-black text-violet-700 mt-1" data-line-warehouse>از انبار: {it.warehouseTitle}</span>}
                   <input className={`${field} sm:col-span-2`} placeholder="توضیح بیشتر (اختیاری)" value={it.description || ''} onChange={(e) => patchItem(i, { description: e.target.value })} />
                 </div>
                 {(() => {
@@ -805,7 +806,7 @@ export const ProformaModal: React.FC<{
     </div>
       {shareDeal && customer && <ProformaShareDialog deal={shareDeal} customer={customer} settings={settings} issuerName={issuerName} onClose={() => { setShareDeal(null); onClose(); }} />}
       {deliveryDeal && <DeliveryMinutesDialog deal={deliveryDeal} customer={customer} issuerName={issuerName} onClose={() => setDeliveryDeal(null)} />}
-      {pickFor !== null && <WarehousePicker products={catalog} priceFor={priceFor} onPick={pickProduct} onClose={() => setPickFor(null)} />}
+      {pickFor !== null && <WarehousePicker askWarehouse products={catalog} priceFor={priceFor} onPick={pickProduct} onClose={() => setPickFor(null)} />}
     </>
   );
 };

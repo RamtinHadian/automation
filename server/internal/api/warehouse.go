@@ -1012,6 +1012,20 @@ func crmProducts(w http.ResponseWriter, r *http.Request) {
 		internalError(w)
 		return
 	}
+	// every warehouse (id, title): the invoice line says which of them the goods leave
+	type whRef struct{ ID, Title string }
+	whs := []whRef{}
+	if seesStock {
+		if wr, e := store.Pool.Query(ctx, `SELECT id, COALESCE(data->>'title', '') FROM wh_warehouses WHERE COALESCE(data->>'active', 'true') <> 'false' ORDER BY created_at`); e == nil {
+			for wr.Next() {
+				var x whRef
+				if wr.Scan(&x.ID, &x.Title) == nil {
+					whs = append(whs, x)
+				}
+			}
+			wr.Close()
+		}
+	}
 	rows, err := store.Pool.Query(ctx, `SELECT id, data FROM wh_products WHERE COALESCE(data->>'active', 'true') <> 'false' ORDER BY (data->>'title') LIMIT 5000`)
 	if err != nil {
 		internalError(w)
@@ -1036,6 +1050,13 @@ func crmProducts(w http.ResponseWriter, r *http.Request) {
 		item := jsonx.M{"id": id, "code": jsonx.Str(d, "code"), "title": jsonx.Str(d, "title"), "unit": jsonx.Str(d, "unit"), "group": jsonx.Str(d, "group"), "kind": jsonx.Str(d, "kind"), "warrantyMonths": jsonx.Int(d, "warrantyMonths"), "total": math.Round(total*1000) / 1000, "prices": d["prices"], "cost": costFor(me, d)}
 		if !seesStock {
 			item["noStock"] = true
+		}
+		if seesStock && jsonx.Str(d, "kind") != "service" && len(whs) > 0 {
+			stocks := []jsonx.M{}
+			for _, x := range whs {
+				stocks = append(stocks, jsonx.M{"id": x.ID, "title": x.Title, "qty": math.Round(bal[id][x.ID]*1000) / 1000})
+			}
+			item["stocks"] = stocks
 		}
 		if st, has := stamps[id]; has {
 			item["imageAt"], item["imageCount"] = st[0], st[1]
