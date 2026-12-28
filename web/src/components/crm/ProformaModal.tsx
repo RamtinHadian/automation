@@ -618,9 +618,9 @@ export const ProformaModal: React.FC<{
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input className={field + (codeLocked(it.code, it.title) ? CODE_LOCK_CLASS : '')} dir="ltr" placeholder={official ? 'شناسه کالا / خدمت (لازم)' : 'شناسه / کد کالا (اختیاری)'} value={it.code || ''} readOnly={codeLocked(it.code, it.title)} title={codeLocked(it.code, it.title) ? CODE_LOCK_HINT : undefined} onChange={(e) => patchItem(i, { code: e.target.value })} />
-                  <LineStockNote product={catalog.find((x) => x.code && x.code === it.code)} qty={Number(it.qty) || 0} warehouseId={it.warehouseId} warehouseTitle={it.warehouseTitle} />
                   <input className={`${field} sm:col-span-2`} placeholder="توضیح بیشتر (اختیاری)" value={it.description || ''} onChange={(e) => patchItem(i, { description: e.target.value })} />
                 </div>
+                <LineStockNote product={catalog.find((x) => x.code && x.code === it.code)} qty={Number(it.qty) || 0} warehouseId={it.warehouseId} warehouseTitle={it.warehouseTitle} />
                 {(() => {
                   const p = catalog.find((x) => x.code && x.code === it.code);
                   if (!p) return null;

@@ -202,12 +202,12 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_88px_80px_minmax(0,1.5fr)_minmax(0,1fr)] gap-2">
                   <input className={inp + (codeLocked(r.code, r.title) ? CODE_LOCK_CLASS : '')} value={r.code} readOnly={codeLocked(r.code, r.title)} title={codeLocked(r.code, r.title) ? CODE_LOCK_HINT : undefined} onChange={(e) => set(i, 'code', e.target.value)} placeholder={kind === 'OFFICIAL' ? 'شناسهٔ کالا *' : 'شناسهٔ کالا'} />
-                  <LineStockNote product={catalog.find((x) => x.code && x.code === r.code)} qty={num(r.qty) || 0} warehouseId={r.warehouseId} warehouseTitle={r.warehouseTitle} />
                   <input className={inp} value={r.unit} onChange={(e) => set(i, 'unit', e.target.value)} placeholder={kind === 'OFFICIAL' ? 'واحد *' : 'واحد'} />
                   <input className={inp} inputMode="numeric" value={r.qty} onChange={(e) => set(i, 'qty', digitsOf(e.target.value))} placeholder="تعداد" />
                   <PriceBox value={r.price} onChange={(d) => set(i, 'price', d)} placeholder={`قیمت واحد (${unitName()})`} className={inp} prices={catalog.find((x) => x.code && x.code === r.code.trim())?.prices || []} onPick={(a) => set(i, 'price', String(toDisplay(a)))} />
                   <MoneyInput value={r.discount} onChange={(d) => set(i, 'discount', d)} placeholder="تخفیف ردیف" unit={false} className={inp} />
                 </div>
+                <LineStockNote product={catalog.find((x) => x.code && x.code === r.code)} qty={num(r.qty) || 0} warehouseId={r.warehouseId} warehouseTitle={r.warehouseTitle} />
               </div>
             ))}
           </div>
