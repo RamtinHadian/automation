@@ -31,7 +31,7 @@ func addFill(ctx context.Context, now time.Time, by map[string]account) error {
 	ceo := "demo-ceo"
 
 	if err := exec(ctx, `TRUNCATE incoming_letters, incoming_categories, internal_letters, admin_orders, chat_groups, chat_group_messages, contracts, contract_templates,
-		exams, exam_questions, recruit_jobs, recruit_candidates, campaigns, archive_items, archive_folders, reminder_deadlines, inbox_messages`); err != nil {
+		exams, exam_questions, exam_attempts, wh_product_images, voip_transcripts, recruit_jobs, recruit_candidates, campaigns, archive_items, archive_folders, reminder_deadlines, inbox_messages`); err != nil {
 		return err
 	}
 
@@ -302,5 +302,5 @@ func addFill(ctx context.Context, now time.Time, by map[string]account) error {
 		}
 	}
 	_ = strings.TrimSpace
-	return nil
+	return addFill2(ctx, now, by)
 }

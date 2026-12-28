@@ -255,6 +255,12 @@ const Detail: React.FC<{ letter: InternalLetter; onClose: () => void; onChanged:
   const [referTo, setReferTo] = useState<string[]>([]);
   const [paraph, setParaph] = useState('');
   const [paraphOpen, setParaphOpen] = useState(false);
+  // a paraph of one's own for each person referred to (when empty, the shared paraph above goes to him)
+  const [own, setOwn] = useState<Record<string, { note: string; paraph: string }>>({});
+  const [padFor, setPadFor] = useState<string | null>(null);
+  const ownOf = (id: string) => own[id] || { note: '', paraph: '' };
+  const setOwnOf = (id: string, v: Partial<{ note: string; paraph: string }>) => setOwn((c) => ({ ...c, [id]: { ...ownOf(id), ...v } }));
+  const everyoneHasParaph = referTo.length > 0 && referTo.every((id) => !!(ownOf(id).paraph || ownOf(id).note.trim() || paraph || note.trim()));
   const [aiList, setAiList] = useState<string[]>([]);
   const [aiBusy, setAiBusy] = useState(false);
   const templates = (settings.paraphTemplates && settings.paraphTemplates.length ? settings.paraphTemplates : DEFAULT_PARAPH_TEMPLATES).filter(Boolean);
@@ -329,6 +335,7 @@ const Detail: React.FC<{ letter: InternalLetter; onClose: () => void; onChanged:
       setNote('');
       setTo('');
       setReferTo([]);
+      setOwn({});
       setParaph('');
       setAiList([]);
       if (leaves) onLeave();
@@ -452,10 +459,40 @@ const Detail: React.FC<{ letter: InternalLetter; onClose: () => void; onChanged:
                       )}
                     </div>
                   )}
-                  <textarea className={`${field} min-h-[70px]`} placeholder="متن پاراف (از قالب‌ها یا پیشنهاد هوشمند انتخاب کنید یا خودتان بنویسید)" value={note} onChange={(e) => setNote(e.target.value)} />
-                  <button type="button" disabled={busy || referTo.length === 0 || (!paraph && !note.trim())} onClick={() => run(() => api.icRefer(letter.id, { toIds: referTo, note, ...(paraph ? { paraph } : {}) }), true)} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black disabled:opacity-50 cursor-pointer"><Share2 className="w-4 h-4" />ارجاع به {toPersianDigits(referTo.length)} نفر</button>
+                  <textarea className={`${field} min-h-[70px]`} placeholder="متن پاراف مشترک برای همه (از قالب‌ها یا پیشنهاد هوشمند انتخاب کنید یا خودتان بنویسید)" value={note} onChange={(e) => setNote(e.target.value)} />
+                  {referTo.length > 0 && (
+                    <div className="space-y-2" data-ic-own-paraphs>
+                      <div className="text-[11px] font-black text-violet-900">پاراف جدا برای هر نفر <span className="font-bold text-[#8C6F66]">(اختیاری؛ اگر برای کسی ننویسید، پاراف مشترک بالا برایش می‌رود)</span></div>
+                      {referTo.map((id) => {
+                        const who = referList.find((p) => p.id === id);
+                        const o = ownOf(id);
+                        return (
+                          <div key={id} className="rounded-2xl border border-violet-200 bg-white p-2.5 space-y-2" data-ic-own-paraph>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-black text-[#3A241F]">{who?.name || id}{who?.sub ? <span className="font-bold text-[#8C6F66]"> · {who.sub}</span> : null}</span>
+                              <button type="button" onClick={() => setPadFor(id)} className="text-[11px] font-black text-violet-700 hover:underline cursor-pointer">{o.paraph ? 'نوشتن دوباره' : 'پاراف با قلم'}</button>
+                            </div>
+                            {o.paraph && (
+                              <div className="flex items-center gap-2">
+                                <img src={o.paraph} alt="پاراف" className="max-h-16 max-w-[70%] object-contain bg-white rounded-xl border border-[#EBDBCE] p-1" />
+                                <button type="button" onClick={() => setOwnOf(id, { paraph: '' })} className="text-[11px] font-black text-rose-600 cursor-pointer">حذف</button>
+                              </div>
+                            )}
+                            <div className="flex flex-wrap gap-1">
+                              {templates.slice(0, 6).map((t) => (
+                                <button key={t} type="button" onClick={() => setOwnOf(id, { note: t })} className={`px-2 py-0.5 rounded-full border text-[10px] font-black cursor-pointer ${o.note === t ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-violet-800 border-violet-200 hover:bg-violet-50'}`}>{t}</button>
+                              ))}
+                            </div>
+                            <textarea className={`${field} min-h-[52px]`} placeholder={`دستور ویژهٔ ${who?.name || 'این فرد'} (اختیاری)`} value={o.note} onChange={(e) => setOwnOf(id, { note: e.target.value })} />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <button type="button" disabled={busy || !everyoneHasParaph} onClick={() => run(() => api.icRefer(letter.id, { toIds: referTo, note, ...(paraph ? { paraph } : {}), items: referTo.map((id) => ({ toId: id, note: ownOf(id).note, paraph: ownOf(id).paraph })).filter((x) => x.note.trim() || x.paraph) }), true)} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black disabled:opacity-50 cursor-pointer"><Share2 className="w-4 h-4" />ارجاع به {toPersianDigits(referTo.length)} نفر</button>
                 </div>
               )}
+              {padFor && <SignaturePadDialog title="پاراف این فرد" onClose={() => setPadFor(null)} onSave={(u) => { setOwnOf(padFor, { paraph: u }); setPadFor(null); }} />}
               {paraphOpen && <SignaturePadDialog title="پاراف ارجاع" onClose={() => setParaphOpen(false)} onSave={(u) => { setParaph(u); setParaphOpen(false); }} />}
               {mode === 'acted' && (
                 <div className="space-y-2">

@@ -861,9 +861,20 @@ func icRefer(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "پاراف باید یک تصویر کوچک باشد.")
 		return
 	}
-	if paraph == "" && note == "" {
-		httpx.Error(w, http.StatusBadRequest, "پاراف واجب است: دستور را با قلم بنویسید یا از قالب‌های پاراف / متن استفاده کنید.")
-		return
+	// every person may get a paraph of their own: items [{toId, note, paraph}] override the shared note / paraph above
+	type paraphOf struct{ note, paraph string }
+	per := map[string]paraphOf{}
+	for _, x := range jsonx.Arr(body, "items") {
+		m, _ := x.(map[string]any)
+		id := jsonx.Str(m, "toId")
+		pn, pp := strings.TrimSpace(jsonx.Str(m, "note")), jsonx.Str(m, "paraph")
+		if pp != "" && (!strings.HasPrefix(pp, "data:image/") || len(pp) > 300*1024) {
+			httpx.Error(w, http.StatusBadRequest, "پاراف باید یک تصویر کوچک باشد.")
+			return
+		}
+		if id != "" && (pn != "" || pp != "") {
+			per[id] = paraphOf{pn, pp}
+		}
 	}
 	refs, _ := doc["referrals"].([]any)
 	pp, _ := icUser(ctx, me.ID())
@@ -880,6 +891,12 @@ func icRefer(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "کسی را برای ارجاع انتخاب کنید (ارجاع طبق چارت سازمانی است).")
 		return
 	}
+	for _, t := range targets {
+		if _, own := per[t]; !own && paraph == "" && note == "" {
+			httpx.Error(w, http.StatusBadRequest, "پاراف واجب است: برای هر نفر دستور را با قلم یا متن بنویسید (یا یک پاراف مشترک بنویسید).")
+			return
+		}
+	}
 	if len(refs)+len(targets) > 60 {
 		httpx.Error(w, http.StatusBadRequest, "تعداد ارجاع‌های این نامه به سقف رسیده است.")
 		return
@@ -895,6 +912,10 @@ func icRefer(w http.ResponseWriter, r *http.Request) {
 			continue // inactive people and the isolated sales representatives never receive an internal letter
 		}
 		name := jsonx.Str(u, "fullName")
+		note, paraph := note, paraph // this person's own paraph when the sender wrote one for him
+		if o, own := per[t]; own {
+			note, paraph = o.note, o.paraph
+		}
 		refs = append(refs, map[string]any{"id": "rf-" + strconv.FormatInt(time.Now().UnixNano(), 36) + strconv.Itoa(len(refs)), "byId": me.ID(), "byName": me.Name(), "toId": t, "toName": name, "note": clip(note, 2000), "at": icNowStr(), "status": "PENDING", "paraph": paraph})
 		icAddPerson(doc, t)
 		ev := icEvent(me, "REFERRED", t, name, note)

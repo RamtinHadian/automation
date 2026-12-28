@@ -910,7 +910,7 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   icReturn: (id: string, b: { note: string }) => request<{ ok: true }>('POST', `/api/icorr/${encodeURIComponent(id)}/return`, b),
   icResend: (id: string, b: { subject: string; body?: string; html?: string; layout?: Record<string, unknown>; toId?: string }) => request<{ ok: true }>('POST', `/api/icorr/${encodeURIComponent(id)}/resend`, b),
   icNote: (id: string, b: { note: string }) => request<{ ok: true }>('POST', `/api/icorr/${encodeURIComponent(id)}/note`, b),
-  icRefer: (id: string, b: { toIds: string[]; note?: string; paraph?: string }) => request<{ ok: true }>('POST', `/api/icorr/${encodeURIComponent(id)}/refer`, b),
+  icRefer: (id: string, b: { toIds: string[]; note?: string; paraph?: string; items?: { toId: string; note?: string; paraph?: string }[] }) => request<{ ok: true }>('POST', `/api/icorr/${encodeURIComponent(id)}/refer`, b),
   icActed: (id: string, b: { note?: string }) => request<{ ok: true }>('POST', `/api/icorr/${encodeURIComponent(id)}/acted`, b),
   icAiParaph: (id: string) => request<{ paraphs: string[] }>('POST', `/api/icorr/${encodeURIComponent(id)}/ai-paraph`, {}),
   icArchive: (id: string, on: boolean) => request<{ ok: true }>('POST', `/api/icorr/${encodeURIComponent(id)}/archive`, { on }),
