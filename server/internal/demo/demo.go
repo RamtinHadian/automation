@@ -545,6 +545,9 @@ func Reset(ctx context.Context) error {
 	if err := addSocial(ctx, now, by); err != nil { // the networks of the customers and the ready-made messages
 		return err
 	}
+	if err := addFill(ctx, now, by); err != nil { // letters, orders, group chats, contracts, exams, recruitment, campaigns
+		return err
+	}
 	store.BackfillDealCreators(ctx) // the sample opportunities also say who made them
 	return nil
 }
