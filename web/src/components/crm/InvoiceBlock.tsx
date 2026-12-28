@@ -12,6 +12,7 @@ import { formatMoney, unitName } from '../../lib/money';
 import { issuerOf } from '../../lib/proformaIssuer';
 import { downloadBlob, renderProformaJpeg } from '../../lib/proformaFile';
 import { askConfirm } from '../../lib/confirmDialog';
+import { InvoiceReturnBlock } from './InvoiceReturnBlock';
 import { InvoiceSepidarFields, InvoiceExtra, emptyInvoiceExtra } from './InvoiceSepidarFields';
 import { canIssueInvoice, hasInvoice, invoiceBlocker, invoiceRenderInput, invoiceTitle, openInvoicePdf } from '../../lib/invoice';
 
@@ -194,12 +195,13 @@ export const InvoiceBlock: React.FC<{ deal: Deal; customer?: Customer; onChanged
           <Image className="w-3.5 h-3.5" />
           <span className="max-sm:sr-only">دریافت JPG</span>
         </button>}
-        {!cancelled && allowed && !cancelling && (
+        {!cancelled && allowed && !cancelling && !(deal.returns && deal.returns.length > 0) && (
           <button type="button" onClick={() => setCancelling(true)} className="px-3.5 py-2 rounded-xl text-[11px] font-black bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer" data-invoice-cancel>
             {pending ? 'انصراف از صدور' : 'ابطال فاکتور'}
           </button>
         )}
       </div>
+      {!pending && !cancelled && <InvoiceReturnBlock deal={deal} customer={customer} />}
       {cancelling && (
         <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-3 space-y-2">
           <label className="block text-[11px] font-black text-rose-800">دلیل ابطال (لازم است)</label>

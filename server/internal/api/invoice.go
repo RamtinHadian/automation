@@ -73,6 +73,10 @@ func enforceInvoiceOpt(w http.ResponseWriter, r *http.Request, me auth.User, bef
 				httpx.Error(w, http.StatusForbidden, "ابطال فاکتور به شما اجازه داده نشده است.")
 				return false, false
 			}
+			if len(jsonx.Arr(before, "returns")) > 0 {
+				httpx.Error(w, http.StatusConflict, "این فاکتور برگشت از فروش دارد و باطل نمی‌شود.")
+				return false, false
+			}
 			reason := strings.TrimSpace(jsonx.Str(inc, "cancelReason"))
 			if reason == "" {
 				httpx.Error(w, http.StatusBadRequest, "دلیل ابطال فاکتور را بنویسید.")

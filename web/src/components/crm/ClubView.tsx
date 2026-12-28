@@ -4,7 +4,7 @@ import { Customer, Deal } from '../../types';
 import { api } from '../../lib/api';
 import { askConfirm } from '../../lib/confirmDialog';
 import { useAppContext } from '../../context/AppContext';
-import { canSeeSalesTotals } from '../../lib/permissions';
+import { canSeeSalesTotals, isTopManager } from '../../lib/permissions';
 import { birthMonthDay, buildMembers, ClubConfig, ClubTier, DEFAULT_CLUB, Member, normalizeClub, TIER_TONES } from '../../lib/club';
 import { formatMoney, formatNumber, fromDisplay, toDisplay, unitName } from '../../lib/money';
 import { toPersianDigits } from '../../lib/jalali';
@@ -28,6 +28,36 @@ export const ClubView: React.FC<{ customers: Customer[]; deals: Deal[]; isAdmin:
   const [draft, setDraft] = useState<ClubConfig | null>(null);
   const [tierFilter, setTierFilter] = useState<string>('');
   const [sms, setSms] = useState<Customer | null>(null);
+  const [credit, setCredit] = useState<Record<string, number>>({});
+  const mayUseCredit = isTopManager(currentUser) || currentUser.canReturnInvoice === true;
+  const loadCredit = () => { api.clubCredit().then((r) => setCredit(r.balances || {})).catch(() => {}); };
+  useEffect(loadCredit, []);
+  // «کسر از اعتبار»: the credit given by a sales return was used on a purchase
+  const useCredit = async (c: Customer) => {
+    const bal = credit[c.id] || 0;
+    const a = window.prompt(`اعتبار «${c.name}»: ${formatMoney(bal)} ${unitName()}\nچه مبلغی کسر شود؟ (عدد)`, '');
+    const amount = Math.floor(Number(String(a || '').replace(/[,٬\s]/g, '').replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))));
+    if (!amount || amount <= 0) return;
+    const note = window.prompt('اعتبار برای چه استفاده شد؟ (مثلاً شمارهٔ فاکتور خرید)', '');
+    if (!note || !note.trim()) return;
+    try {
+      await api.clubCreditUse(c.id, amount, note.trim());
+      showToast('از اعتبار کسر شد.');
+      loadCredit();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'کسر نشد.');
+    }
+  };
+  const creditCell = (c: Customer) => {
+    const bal = credit[c.id] || 0;
+    if (bal <= 0) return <span className="text-[#B8A39C]">—</span>;
+    return (
+      <span className="inline-flex items-center gap-1.5 flex-wrap" data-club-credit>
+        <span className="font-black text-emerald-700">{formatMoney(bal)} {unitName()}</span>
+        {mayUseCredit && <button type="button" onClick={(e) => { e.stopPropagation(); void useCredit(c); }} className="text-[10px] font-black text-rose-700 underline cursor-pointer">کسر</button>}
+      </span>
+    );
+  };
 
   useEffect(() => {
     api.clubGet().then((r) => setCfg(normalizeClub(r as Partial<ClubConfig>))).catch(() => {});
@@ -164,6 +194,7 @@ export const ClubView: React.FC<{ customers: Customer[]; deals: Deal[]; isAdmin:
                   <th className="px-3 py-2">مشتری</th>
                   <th className="px-3 py-2">سطح</th>
                   <th className="px-3 py-2">امتیاز</th>
+                  <th className="px-3 py-2">اعتبار</th>
                   {canSeeSalesTotals(currentUser) && <th className="px-3 py-2">مجموع خرید</th>}
                   <th className="px-3 py-2">آخرین خرید</th>
                   <th className="px-3 py-2">پیشرفت</th>
@@ -178,6 +209,7 @@ export const ClubView: React.FC<{ customers: Customer[]; deals: Deal[]; isAdmin:
                       <TierBadge tier={m.tier} index={m.tierIndex} />
                     </td>
                     <td className="px-3 py-2 text-[11px] font-black text-violet-700">{fa(m.points)}</td>
+                    <td className="px-3 py-2 text-[11px]">{creditCell(m.customer)}</td>
                     {canSeeSalesTotals(currentUser) && <td className="px-3 py-2 text-[11px] font-bold text-[#5A4640]">
                       {formatMoney(m.total)} {unitName()}
                     </td>}
@@ -203,6 +235,7 @@ export const ClubView: React.FC<{ customers: Customer[]; deals: Deal[]; isAdmin:
                       {formatMoney(m.total)} {unitName()}
                     </span>}
                   </div>
+                  {(credit[m.customer.id] || 0) > 0 && <div className="text-[11px] font-bold text-[#5A4640]">اعتبار: {creditCell(m.customer)}</div>}
                   <div className="flex items-end justify-between gap-2">
                     {progress(m)}
                     {smsBtn(m.customer)}

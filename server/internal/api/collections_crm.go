@@ -241,6 +241,12 @@ func putDeal(w http.ResponseWriter, r *http.Request, me auth.User, id string, da
 	stage := jsonx.Str(doc, "stage")
 	enforceProformaAmount(doc)
 	healDealAmount(doc)
+	// the returns of the invoice are written only by the return endpoint: a saved deal keeps what is there and cannot add or remove one
+	if v, ok := before["returns"]; ok {
+		doc["returns"] = v
+	} else {
+		delete(doc, "returns")
+	}
 	if jsonx.Bool(before, "standalone") {
 		doc["standalone"] = true
 	} else {

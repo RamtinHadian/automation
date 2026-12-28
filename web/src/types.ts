@@ -70,6 +70,8 @@ export interface User {
   /** the secretariat of the contracts: registers a contract (gives it its number in the register) and moves it between the later statuses */
   /** may work with contracts (write, circulate, comment); without it only the CEO and administrators see the contracts menu */
   canUseContracts?: boolean;
+  /** may make a sales-return invoice and take club credit away (the top managers always may) */
+  canReturnInvoice?: boolean;
   canRegisterContracts?: boolean;
   /** keeps the register of incoming letters («نامه‌های وارده»): registers them and refers them to colleagues */
   canRegisterIncoming?: boolean;
@@ -361,6 +363,8 @@ export interface Deal {
   proformaAt?: string;
   /** Hoormand's own sales invoice (official or unofficial): a frozen copy of the proforma at the moment it was issued; written by the server, never edited, only cancelled. */
   invoice?: DealInvoice;
+  /** sales returns of the invoice (written by the server only; see server/internal/api/invoice_return.go) */
+  returns?: DealReturn[];
   /** Texts typed in by hand when the proforma was made (override the defaults from settings and the customer). */
   proformaFields?: ProformaFields;
   validUntil?: string;
@@ -450,6 +454,19 @@ export interface ProformaItem {
 
 export type ProformaSectionId = 'meta' | 'parties' | 'items' | 'totals' | 'terms' | 'signatures';
 export type ProformaHeaderItem = 'logo' | 'company' | 'title';
+
+/** «فاکتور برگشت از فروش»: goods taken back from an issued invoice; frozen. */
+export interface DealReturn {
+  id: string;
+  number: string;
+  at: string;
+  byName?: string;
+  reason: string;
+  lines: { i: number; title: string; unit?: string; qty: number; unitPrice: number; amount: number }[];
+  amount: number;
+  invoiceNumber?: string;
+  toClub?: boolean;
+}
 
 /** The invoice of a deal (made from its proforma; see server/internal/api/invoice.go). */
 export interface DealInvoice {

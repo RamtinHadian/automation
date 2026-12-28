@@ -64,7 +64,7 @@ export const buildMembers = (customers: Customer[], deals: Deal[], cfg: ClubConf
   for (const d of deals) {
     if (d.stage !== 'WON') continue;
     const r = won.get(d.customerId) || { total: 0, count: 0, last: '' };
-    r.total += d.amount || 0;
+    r.total += (d.amount || 0) - (d.returns || []).reduce((a, x) => a + (x.amount || 0), 0); // goods taken back are not a purchase
     r.count++;
     const t = d.closedAt || d.updatedAt || '';
     if (t > r.last) r.last = t;

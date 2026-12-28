@@ -859,6 +859,11 @@ func portalClub(ctx context.Context, customerID string) jsonx.M {
 		switch jsonx.Str(d, "stage") {
 		case "WON":
 			total += amount
+			for _, rv := range jsonx.Arr(d, "returns") { // goods taken back no longer count as a purchase
+				if rm, ok := rv.(map[string]any); ok {
+					total -= jsonx.Num(rm["amount"])
+				}
+			}
 			if len(purchases) < 10 {
 				purchases = append(purchases, jsonx.M{"title": jsonx.Str(d, "title"), "at": jsonx.Str(d, "closedAt"), "amount": amount})
 			}
