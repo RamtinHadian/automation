@@ -17,8 +17,10 @@ import (
 // The admin, the maker and the unit manager see every person's visits; a person who only works on the task sees their own.
 
 func registerTaskViews(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/task-views/{id}", auth.Require(taskVisit))
-	mux.HandleFunc("GET /api/task-views/{id}", auth.Require(taskVisitsGet))
+	mux.HandleFunc("POST /api/task-views/{id}", auth.Require(func(w http.ResponseWriter, r *http.Request) { viewVisit(w, r, "taskViews:", taskViewAccess) }))
+	mux.HandleFunc("GET /api/task-views/{id}", auth.Require(func(w http.ResponseWriter, r *http.Request) { viewVisitsGet(w, r, "taskViews:", taskViewAccess) }))
+	mux.HandleFunc("POST /api/letter-views/{id}", auth.Require(func(w http.ResponseWriter, r *http.Request) { viewVisit(w, r, "letterViews:", letterViewAccess) }))
+	mux.HandleFunc("GET /api/letter-views/{id}", auth.Require(func(w http.ResponseWriter, r *http.Request) { viewVisitsGet(w, r, "letterViews:", letterViewAccess) }))
 }
 
 // taskViewAccess: may this person open the task at all, and may they see everybody's visits?
@@ -43,10 +45,24 @@ func taskViewAccess(r *http.Request, me auth.User, id string) (open, all bool) {
 	return all || jsonx.Contains(people, me.ID()), all
 }
 
-func taskVisit(w http.ResponseWriter, r *http.Request) {
+type viewAccessFn func(r *http.Request, me auth.User, id string) (open, all bool)
+
+// letterViewAccess: the maker, the receivers and the top admin may open a letter; the maker, the admin and the CEO see everybody's visits.
+func letterViewAccess(r *http.Request, me auth.User, id string) (open, all bool) {
+	var sender string
+	var recipients []string
+	if err := store.Pool.QueryRow(r.Context(), `SELECT COALESCE(sender_id, ''), recipient_ids FROM transfers WHERE id = $1`, id).Scan(&sender, &recipients); err != nil {
+		return false, false
+	}
+	all = me.IsAdmin() || sender == me.ID() || jsonx.Bool(me.M, "canSignOfficialLetters")
+	return all || jsonx.Contains(recipients, me.ID()), all
+}
+
+// viewVisit: one window = one session (the same session id is updated, not added).
+func viewVisit(w http.ResponseWriter, r *http.Request, prefix string, access viewAccessFn) {
 	me := auth.Current(r)
 	id := r.PathValue("id")
-	open, _ := taskViewAccess(r, me, id)
+	open, _ := access(r, me, id)
 	if !open {
 		httpx.Forbidden(w)
 		return
@@ -61,7 +77,7 @@ func taskVisit(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "اطلاعات بازدید نامعتبر است.")
 		return
 	}
-	key := "taskViews:" + id
+	key := prefix + id
 	tx, err := store.Pool.Begin(r.Context())
 	if err != nil {
 		internalError(w)
@@ -100,16 +116,16 @@ func taskVisit(w http.ResponseWriter, r *http.Request) {
 	httpx.OK(w)
 }
 
-func taskVisitsGet(w http.ResponseWriter, r *http.Request) {
+func viewVisitsGet(w http.ResponseWriter, r *http.Request, prefix string, access viewAccessFn) {
 	me := auth.Current(r)
 	id := r.PathValue("id")
-	open, all := taskViewAccess(r, me, id)
+	open, all := access(r, me, id)
 	if !open {
 		httpx.Forbidden(w)
 		return
 	}
 	out := []any{}
-	for _, x := range jsonx.Arr(settingDoc(r.Context(), "taskViews:"+id), "sessions") {
+	for _, x := range jsonx.Arr(settingDoc(r.Context(), prefix+id), "sessions") {
 		if m, ok := x.(map[string]any); ok && (all || strings.EqualFold(jsonx.Str(m, "userId"), me.ID())) {
 			out = append(out, m)
 		}

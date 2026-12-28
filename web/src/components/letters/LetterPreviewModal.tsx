@@ -81,6 +81,7 @@ import { LetterDownloadMenu } from './LetterExportButtons';
 import { ArchiveButton } from './ArchiveView';
 import { PersonPicker, staffItems } from '../common/PersonPicker';
 import { PageGuides } from './PageGuides';
+import { ViewHistory, useViewTracker } from '../common/ViewHistory';
 import { usePrintBreaks } from './usePrintBreaks';
 import { RichExtras, TableTools, useLetterBodyEditing } from './tableEditor';
 
@@ -511,6 +512,7 @@ export const LetterPreviewModal: React.FC<LetterPreviewModalProps> = ({
   const stampImg = showStamp ? letter?.companyStampImageUrl || settings?.companyStampUrl : undefined;
 
   const attachment = useAttachment(isOpen ? letter : null, currentUser?.id);
+  useViewTracker('letter', letter?.id || '', isOpen && !!letter && !letter.id.startsWith('new'));
 
   const [actionTab, setActionTab] = useState<'NONE' | 'SIGN' | 'REFER' | 'REJECT'>('NONE');
   // phones: the signing options and the bottom tools sit behind a small arrow and fold away after one choice, so the letter stays visible
@@ -1598,6 +1600,11 @@ export const LetterPreviewModal: React.FC<LetterPreviewModalProps> = ({
         )}
 
         {/* Expandable Action Box for Sign / Refer / Reject */}
+        {isOpen && letter && !letter.id.startsWith('new') && (
+          <div className="px-3 sm:px-6 py-2 bg-[#FAF5F1] border-b border-[#EBDBCE]" data-letter-views>
+            <ViewHistory kind="letter" id={letter.id} />
+          </div>
+        )}
         {actionTab === 'SIGN' && canSign && signPanel(false)}
 
         {actionTab === 'REFER' && (
