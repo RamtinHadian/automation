@@ -60,7 +60,7 @@ export const SocialLogo: React.FC<{ id: string; size?: number }> = ({ id, size =
           <path d="M12 5.2a6.8 6.8 0 0 0-5.8 10.3L5.3 18.7l3.3-.9A6.8 6.8 0 1 0 12 5.2z" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" />
           {id === 'whatsapp'
             ? <path d="M9.6 9c.2-.5.6-.4.8 0l.5 1.1c.1.3-.4.9-.5 1.1.5 1 1.3 1.7 2.3 2.1.2-.2.7-.8 1-.7l1.1.5c.4.2.4.6 0 .9-.8.7-1.7.7-2.8.1a6 6 0 0 1-2.6-2.5c-.5-1-.4-1.8.2-2.6z" fill="#fff" />
-            : <text x="12" y="15.4" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#fff" fontFamily="Arial, sans-serif">B</text>}
+            : <text x="12" y="15.4" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#fff" fontFamily="inherit">B</text>}
         </svg>
       );
     case 'website':

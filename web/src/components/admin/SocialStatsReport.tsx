@@ -6,6 +6,7 @@ import { toPersianDigits } from '../../lib/jalali';
 import { downloadBlob } from '../../lib/proformaFile';
 import { Modal } from '../crm/crmUi';
 import { NETWORKS, SocialLogo, showAccount } from '../crm/SocialNetworks';
+import { fontCss } from '../../lib/labelFont';
 
 interface Person {
   id: string;
@@ -54,7 +55,7 @@ const printRows = (title: string, rows: Row[]) => {
     )
     .join('');
   w.document.write(
-    `<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Tahoma,sans-serif;padding:24px;color:#3A241F}h1{font-size:16px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #D9CCC4;padding:6px 8px;text-align:right}th{background:#FAF5F1}</style></head><body><h1>${esc(title)}</h1><p style="font-size:11px;color:#8C6F66">تعداد ردیف: ${toPersianDigits(rows.length)}</p><table><thead><tr><th>مشتری</th><th>نوع</th><th>مسئول</th><th>شبکه</th><th>شناسه یا شماره</th><th>تعداد تعامل</th></tr></thead><tbody>${body}</tbody></table><script>window.onload=function(){window.print()}</script></body></html>`,
+    `<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${fontCss()}body{font-family:'Vazirmatn',Tahoma,sans-serif;padding:24px;color:#3A241F}h1{font-size:16px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #D9CCC4;padding:6px 8px;text-align:right}th{background:#FAF5F1}</style></head><body><h1>${esc(title)}</h1><p style="font-size:11px;color:#8C6F66">تعداد ردیف: ${toPersianDigits(rows.length)}</p><table><thead><tr><th>مشتری</th><th>نوع</th><th>مسئول</th><th>شبکه</th><th>شناسه یا شماره</th><th>تعداد تعامل</th></tr></thead><tbody>${body}</tbody></table><script>window.onload=function(){window.print()}</script></body></html>`,
   );
   w.document.close();
 };

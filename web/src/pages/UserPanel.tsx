@@ -124,6 +124,7 @@ import { LetterEditorModal } from '../components/letters/LetterEditorModal';
 import { LetterThumbnail } from '../components/letters/LetterThumbnail';
 import { LetterPreviewModal } from '../components/letters/LetterPreviewModal';
 import { PersonPicker, PersonPickerMulti } from '../components/common/PersonPicker';
+import { fontCss } from '../lib/labelFont';
 
 const renderCategoryIcon = (category: FileCategory) => {
   switch (category) {
@@ -801,6 +802,7 @@ export default function UserPanel() {
   <meta charset="UTF-8">
   <title>${letterData.title}</title>
   <style>
+    ${fontCss()}
     body { font-family: 'Vazirmatn', Tahoma, sans-serif; direction: rtl; padding: 40px; color: #3A241F; line-height: 1.8; }
     .header { border-bottom: 2px solid #3A241F; padding-bottom: 20px; margin-bottom: 30px; display: flex; justify-content: space-between; }
     .title { font-size: 16px; font-weight: bold; color: #6E1B1B; text-align: center; }

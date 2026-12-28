@@ -8,6 +8,7 @@ import { toPersianDigits } from '../../lib/jalali';
 import { formatTaskDate } from '../../lib/taskDates';
 import { formatMoney, unitName } from '../../lib/money';
 import { isTopManager } from '../../lib/permissions';
+import { fontCss } from '../../lib/labelFont';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] || c);
 
@@ -16,7 +17,7 @@ const printReturn = (deal: Deal, customer: Customer | undefined, r: DealReturn) 
   const w = window.open('', '_blank');
   if (!w) return;
   const rows = r.lines.map((l, n) => `<tr><td>${toPersianDigits(n + 1)}</td><td>${esc(l.title)}</td><td>${toPersianDigits(l.qty)} ${esc(l.unit || '')}</td><td>${formatMoney(l.unitPrice)}</td><td>${formatMoney(l.amount)}</td></tr>`).join('');
-  w.document.write(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${esc(toPersianDigits(r.number))}</title><style>body{font-family:Vazirmatn,Tahoma,sans-serif;padding:24px;color:#222}h1{font-size:18px}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}td,th{border:1px solid #999;padding:6px 8px;text-align:right}.m{margin:4px 0;font-size:13px}</style></head><body>
+  w.document.write(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${esc(toPersianDigits(r.number))}</title><style>${fontCss()}body{font-family:'Vazirmatn',Tahoma,sans-serif;padding:24px;color:#222}h1{font-size:18px}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}td,th{border:1px solid #999;padding:6px 8px;text-align:right}.m{margin:4px 0;font-size:13px}</style></head><body>
 <h1>فاکتور برگشت از فروش</h1>
 <div class="m">شمارهٔ برگشت: <b>${esc(toPersianDigits(r.number))}</b> · از فاکتور شمارهٔ <b>${esc(toPersianDigits(r.invoiceNumber || ''))}</b></div>
 <div class="m">تاریخ: ${esc(formatTaskDate(r.at.slice(0, 10)))} · مشتری: <b>${esc(customer?.name || deal.customerName || '')}</b></div>
