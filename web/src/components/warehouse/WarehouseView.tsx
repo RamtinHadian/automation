@@ -83,7 +83,7 @@ const qtyOk = st.limits ? st.limits.qty : true;
 		['products', 'کالاها'],
 		['warehouses', 'انبارها'],
 			['weekly', 'گزارش هفتگی'],
-	] as [Tab, string][]).filter(([k]) => canSub(currentUser, 'warehouse.' + k) && (k === 'stock' ? qtyOk : k === 'docs' ? qtyOk && kindsOk.length > 0 && !sepidar : true));
+	] as [Tab, string][]).filter(([k]) => canSub(currentUser, 'warehouse.' + k) && (k === 'stock' ? qtyOk : k === 'docs' ? qtyOk && kindsOk.length > 0 : true));
   const shownTab: Tab | null = tabs.some(([k]) => k === tab) ? tab : tabs[0]?.[0] ?? null;
   const mayWrite = canSub(currentUser, 'warehouse.write');
 
