@@ -21,7 +21,7 @@ import { todayIso } from '../../lib/taskDates';
 import { Customer, Deal, DealCampaign, ProformaFields, ProformaIssuer, ProformaItem, SystemSettings } from '../../types';
 import { JalaliDateField } from '../tasks/TasksView';
 import { formatMoney, fromDisplay, toDisplay, unitName } from '../../lib/money';
-import { WarehousePicker, WarehouseProduct } from './WarehousePicker';
+import { WarehousePicker, WarehouseProduct, LineStockNote } from './WarehousePicker';
 import { DeliveryMinutesDialog } from '../minutes/DeliveryMinutesDialog';
 import { ProformaShareDialog } from './ProformaShare';
 import { fold, matchesQuery, titledName } from '../../lib/customerSearch';
@@ -618,7 +618,7 @@ export const ProformaModal: React.FC<{
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input className={field + (codeLocked(it.code, it.title) ? CODE_LOCK_CLASS : '')} dir="ltr" placeholder={official ? 'شناسه کالا / خدمت (لازم)' : 'شناسه / کد کالا (اختیاری)'} value={it.code || ''} readOnly={codeLocked(it.code, it.title)} title={codeLocked(it.code, it.title) ? CODE_LOCK_HINT : undefined} onChange={(e) => patchItem(i, { code: e.target.value })} />
-                  {it.warehouseTitle && <span className="block text-[10px] font-black text-violet-700 mt-1" data-line-warehouse>از انبار: {it.warehouseTitle}</span>}
+                  <LineStockNote product={catalog.find((x) => x.code && x.code === it.code)} qty={Number(it.qty) || 0} warehouseId={it.warehouseId} warehouseTitle={it.warehouseTitle} />
                   <input className={`${field} sm:col-span-2`} placeholder="توضیح بیشتر (اختیاری)" value={it.description || ''} onChange={(e) => patchItem(i, { description: e.target.value })} />
                 </div>
                 {(() => {

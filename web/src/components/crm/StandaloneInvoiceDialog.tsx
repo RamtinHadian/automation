@@ -11,7 +11,7 @@ import { useAppContext } from '../../context/AppContext';
 import { toPersianDigits } from '../../lib/jalali';
 import { fold, matchesQuery, titledName } from '../../lib/customerSearch';
 import { formatMoney, fromDisplay, toDisplay, unitName } from '../../lib/money';
-import { WarehousePicker, WarehouseProduct } from './WarehousePicker';
+import { WarehousePicker, WarehouseProduct, LineStockNote } from './WarehousePicker';
 import { issuerById, issuersOf, officialProblems } from '../../lib/proformaIssuer';
 import { proformaTotals } from '../../lib/proformaPdf';
 import { canIssueInvoice } from '../../lib/invoice';
@@ -202,7 +202,7 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_88px_80px_minmax(0,1.5fr)_minmax(0,1fr)] gap-2">
                   <input className={inp + (codeLocked(r.code, r.title) ? CODE_LOCK_CLASS : '')} value={r.code} readOnly={codeLocked(r.code, r.title)} title={codeLocked(r.code, r.title) ? CODE_LOCK_HINT : undefined} onChange={(e) => set(i, 'code', e.target.value)} placeholder={kind === 'OFFICIAL' ? 'شناسهٔ کالا *' : 'شناسهٔ کالا'} />
-                  {r.warehouseTitle && <span className="block text-[10px] font-black text-violet-700 mt-1" data-line-warehouse>از انبار: {r.warehouseTitle}</span>}
+                  <LineStockNote product={catalog.find((x) => x.code && x.code === r.code)} qty={num(r.qty) || 0} warehouseId={r.warehouseId} warehouseTitle={r.warehouseTitle} />
                   <input className={inp} value={r.unit} onChange={(e) => set(i, 'unit', e.target.value)} placeholder={kind === 'OFFICIAL' ? 'واحد *' : 'واحد'} />
                   <input className={inp} inputMode="numeric" value={r.qty} onChange={(e) => set(i, 'qty', digitsOf(e.target.value))} placeholder="تعداد" />
                   <PriceBox value={r.price} onChange={(d) => set(i, 'price', d)} placeholder={`قیمت واحد (${unitName()})`} className={inp} prices={catalog.find((x) => x.code && x.code === r.code.trim())?.prices || []} onPick={(a) => set(i, 'price', String(toDisplay(a)))} />

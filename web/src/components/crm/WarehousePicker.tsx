@@ -26,6 +26,32 @@ export interface WarehouseProduct {
 
 export interface PickedWarehouse { id: string; title: string }
 
+/** A note for the person only (never printed, never sent to the customer): from which warehouse(s) the quantity of a line will leave.
+ *  The chosen warehouse comes first; when it holds less than the quantity asked, the rest is taken from the warehouses with the most stock. */
+export const LineStockNote: React.FC<{ product?: WarehouseProduct; qty: number; warehouseId?: string; warehouseTitle?: string }> = ({ product, qty, warehouseId, warehouseTitle }) => {
+  const stocks = product?.stocks;
+  if (!product || product.kind === 'service' || !stocks || stocks.length === 0 || !(qty > 0)) {
+    return warehouseTitle ? <span className="block text-[10px] font-black text-violet-700 mt-1" data-line-warehouse>از انبار: {warehouseTitle}</span> : null;
+  }
+  const order = [...stocks].sort((a, b) => (a.id === warehouseId ? -1 : b.id === warehouseId ? 1 : b.qty - a.qty));
+  let left = qty;
+  const parts: { title: string; n: number }[] = [];
+  for (const w of order) {
+    if (left <= 0) break;
+    const n = Math.min(left, Math.max(0, w.qty));
+    if (n > 0) { parts.push({ title: w.title || 'انبار', n }); left -= n; }
+  }
+  if (parts.length === 0 && !warehouseTitle) return null;
+  const text = parts.length ? parts.map((x) => `${toPersianDigits(x.n)} ${product.unit || 'عدد'} از ${x.title}`).join(' + ') : `از انبار: ${warehouseTitle}`;
+  return (
+    <span className="block mt-1" data-line-warehouse>
+      <span className="block text-[10px] font-black text-violet-700">{parts.length > 1 ? 'خروج کالا: ' : 'از انبار: '}{text}</span>
+      {left > 0 && <span className="block text-[10px] font-black text-rose-600">موجودی همهٔ انبارها {toPersianDigits(left)} {product.unit || 'عدد'} کمتر از تعداد درخواستی است.</span>}
+      <span className="block text-[9px] font-bold text-[#8C6F66]">این یادداشت فقط برای شماست و در پیش‌فاکتور و فاکتور نوشته نمی‌شود.</span>
+    </span>
+  );
+};
+
 /** The warehouse list for the proforma: type a few letters of the name or code, tap a product, and it comes onto the invoice with its unit and price. */
 export const WarehousePicker: React.FC<{
   products: WarehouseProduct[];
