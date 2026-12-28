@@ -1534,6 +1534,7 @@ export const CrmView: React.FC = () => {
             customer={customerById.get(live.customerId)}
             settings={settings}
             issuerName={currentUser.fullName}
+            editLabel={live.proformaApproval?.status === 'PENDING' && canApproveProforma(currentUser, settings, live.proformaIssuerId, live) ? 'بازکردن برای تأیید یا ویرایش' : undefined}
             onClose={() => setViewProforma(null)}
             onEdit={() => {
               setViewProforma(null);

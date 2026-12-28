@@ -18,7 +18,9 @@ export const ProformaViewer: React.FC<{
   issuerName: string;
   onEdit: () => void;
   onClose: () => void;
-}> = ({ deal, customer, settings, issuerName, onEdit, onClose }) => {
+  /** the edit button's words (the person who has to approve it: «بازکردن برای تأیید یا ویرایش») */
+  editLabel?: string;
+}> = ({ deal, customer, settings, issuerName, onEdit, onClose, editLabel }) => {
   const html = useMemo(() => buildProformaHtml({ deal, customer, settings, issuerName }, 'preview'), [deal, customer, settings, issuerName]);
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -50,7 +52,7 @@ export const ProformaViewer: React.FC<{
           <span className="font-bold text-[#8C6F66]"> · {customer?.name || deal.customerName}</span>
         </div>
         <button type="button" onClick={() => openProformaPdf(deal, customer, settings, issuerName)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black border border-[#EBDBCE] bg-white text-[#3A241F] hover:border-[#C98B6A] cursor-pointer" data-proforma-print><Printer className="w-4 h-4" />چاپ / PDF</button>
-        <button type="button" onClick={onEdit} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-[#6E1B1B] hover:bg-[#561414] text-white cursor-pointer" data-proforma-edit><Pencil className="w-4 h-4" />ویرایش</button>
+        <button type="button" onClick={onEdit} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-[#6E1B1B] hover:bg-[#561414] text-white cursor-pointer" data-proforma-edit><Pencil className="w-4 h-4" />{editLabel || 'ویرایش'}</button>
       </div>
       <div ref={box} className={`${pageW > 900 ? 'max-w-[1240px]' : 'max-w-[900px]'} mx-auto p-3 sm:p-5`}>
         <div style={{ height: frameH * scale }} className="overflow-hidden rounded-xl shadow-md bg-white">

@@ -13,6 +13,8 @@ import { issuerOf } from '../../lib/proformaIssuer';
 import { downloadBlob, renderProformaJpeg } from '../../lib/proformaFile';
 import { askConfirm } from '../../lib/confirmDialog';
 import { InvoiceReturnBlock } from './InvoiceReturnBlock';
+import { ProformaViewer } from './ProformaViewer';
+import { ProformaModal } from './ProformaModal';
 import { InvoiceSepidarFields, InvoiceExtra, emptyInvoiceExtra } from './InvoiceSepidarFields';
 import { canIssueInvoice, hasInvoice, invoiceBlocker, invoiceRenderInput, invoiceTitle, openInvoicePdf } from '../../lib/invoice';
 
@@ -157,7 +159,7 @@ export const InvoiceBlock: React.FC<{ deal: Deal; customer?: Customer; onChanged
         <div><div className={small}>مبلغ</div><b>{payable ? `${formatMoney(payable)} ${unitName()}` : '—'}</b></div>
       </div>
       {!awaiting && <SepidarSend deal={deal} />}
-      {awaiting && <InvoiceApprovalBox deal={deal} />}
+      {awaiting && <InvoiceApprovalBox deal={deal} customer={customer} />}
       {cancelled && <p className="text-[11px] font-bold text-rose-800 leading-6">ابطال: {inv.cancelReason}{inv.cancelledByName ? ` (${inv.cancelledByName})` : ''}</p>}
       <div className="flex flex-wrap gap-2">
         {!pending && <button type="button" onClick={() => openInvoicePdf(deal, customer, settings, currentUser.fullName)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] font-black bg-white border border-emerald-200 text-emerald-800 hover:bg-emerald-50 cursor-pointer" data-invoice-print>
@@ -238,8 +240,10 @@ export const InvoiceBlock: React.FC<{ deal: Deal; customer?: Customer; onChanged
 
 
 /** An invoice that waits for approval: who may approve it, and (for them) the two buttons. Any one approver is enough. */
-const InvoiceApprovalBox: React.FC<{ deal: Deal }> = ({ deal }) => {
-  const { currentUser, staffList, showToast, reloadState } = useAppContext();
+const InvoiceApprovalBox: React.FC<{ deal: Deal; customer?: Customer }> = ({ deal, customer }) => {
+  const { currentUser, staffList, showToast, reloadState, settings, deals, setDeals } = useAppContext();
+  const [viewing, setViewing] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState('');
   const [rejecting, setRejecting] = useState(false);
@@ -250,6 +254,9 @@ const InvoiceApprovalBox: React.FC<{ deal: Deal }> = ({ deal }) => {
   const nameOf = (id: string) => staffList.find((u) => u.id === id)?.fullName || '—';
   const byWorkflow = !!inv.workflowId;
   const mayDecide = !byWorkflow && (currentUser.role === 'SUPER_ADMIN' || chain[step] === currentUser.id);
+  // what was sent for approval, and the way for the person who decides to change it: the invoice is made from the proforma at the moment it is approved,
+  // so a change made here (before «تأیید و صدور») is what the invoice becomes
+  const live = deals.find((x) => x.id === deal.id) || deal;
   const decide = async (decision: 'approve' | 'reject') => {
     if (decision === 'reject' && !reason.trim()) { showToast('دلیل رد را بنویسید.'); return; }
     setBusy(true);
@@ -269,6 +276,22 @@ const InvoiceApprovalBox: React.FC<{ deal: Deal }> = ({ deal }) => {
       <p className="text-[11.5px] font-bold text-amber-900 leading-6">
         این فاکتور منتظر تأیید است؛ تا همهٔ مرحله‌ها تأیید نکنند شماره نمی‌گیرد، به سپیدار نمی‌رود و چاپ نمی‌شود.
       </p>
+      <div className="rounded-lg bg-white border border-amber-200 overflow-hidden" data-approval-items>
+        <div className="px-2.5 py-1.5 text-[10.5px] font-black text-[#5A4640] bg-amber-100/60">آنچه برای تأیید فرستاده شده · فرستنده: {inv.issuedByName || '—'}</div>
+        {(inv.items || []).filter((it) => it.title).map((it, k) => (
+          <div key={k} className="flex items-center gap-2 px-2.5 py-1 text-[11px] font-bold border-t border-amber-100">
+            <span className="flex-1 min-w-0 truncate">{it.title}</span>
+            <span className="shrink-0 text-[#8C6F66]">{toPersianDigits(it.qty)} × {formatMoney(it.unitPrice)}</span>
+          </div>
+        ))}
+        <div className="px-2.5 py-1.5 text-[11px] font-black text-[#3A241F] border-t border-amber-200">مبلغ کل: {formatMoney(inv.amount ?? deal.amount)} {unitName()}{inv.note ? ` · توضیح: ${inv.note}` : ''}</div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setViewing(true)} className="px-3.5 py-2 rounded-xl text-[11px] font-black bg-white border border-amber-300 text-amber-900 cursor-pointer" data-approval-view>باز کردن و دیدن فاکتور</button>
+        {mayDecide && <button type="button" onClick={() => setEditing(true)} className="px-3.5 py-2 rounded-xl text-[11px] font-black bg-white border border-[#EBDBCE] text-[#6E1B1B] cursor-pointer" data-approval-edit>ویرایش پیش‌فاکتور / فاکتور</button>}
+      </div>
+      {viewing && <ProformaViewer deal={live} customer={customer} settings={settings} issuerName={currentUser.fullName} onClose={() => setViewing(false)} onEdit={() => { setViewing(false); if (mayDecide) setEditing(true); }} editLabel={mayDecide ? 'ویرایش' : undefined} />}
+      {editing && <ProformaModal deal={live} allDeals={deals} customer={customer} settings={settings} issuerName={currentUser.fullName} onClose={() => setEditing(false)} onSave={(d) => { setDeals((prev) => prev.map((x) => (x.id === d.id ? { ...x, ...d } : x))); showToast('تغییر ذخیره شد؛ فاکتور با همین مشخصات صادر می‌شود.'); reloadState(); }} />}
       {byWorkflow && <p className="text-[11.5px] font-black text-amber-950" data-invoice-by-workflow>با گردشکار «{inv.workflowName || 'تأیید فاکتور'}» پیش می‌رود؛ تأییدکننده در «امور اداری ← گردشکارها» تصمیم می‌گیرد و فاکتور بعد از «تأیید شد» خودکار صادر می‌شود.</p>}
       <ol className="space-y-1 text-[11px] font-bold" data-approval-chain>
         {chain.map((id, i) => (
