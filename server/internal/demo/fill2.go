@@ -13,14 +13,13 @@ import (
 	"time"
 
 	"automation/server/internal/jsonx"
-	"automation/server/internal/store"
 )
 
 type pair struct{ id, name string }
 
 // qpairs: two text columns of every row
 func qpairs(ctx context.Context, sql string) ([]pair, error) {
-	rs, err := store.Pool.Query(ctx, sql)
+	rs, err := db().Query(ctx, sql)
 	if err != nil {
 		return nil, err
 	}

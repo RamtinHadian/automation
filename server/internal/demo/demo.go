@@ -5,19 +5,21 @@
 package demo
 
 import (
-	"encoding/json"
-	"fmt"
-	"strconv"
 	"context"
 	_ "embed"
 	"encoding/base64"
+	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/crypto/bcrypt"
 
 	"automation/server/internal/httpx"
@@ -211,13 +213,67 @@ func userDoc(a account) jsonx.M {
 	}
 }
 
+// During a reset everything runs inside ONE transaction, so the people using the demo keep seeing the old data until the new data is
+// complete (they are never shown half-empty menus), and the switch happens in a single instant.
+var (
+	resetMu sync.Mutex
+	resetTx pgx.Tx
+)
+
+type runner interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+func db() runner {
+	if resetTx != nil {
+		return resetTx
+	}
+	return store.Pool
+}
+
 func exec(ctx context.Context, sql string, args ...any) error {
-	_, err := store.Pool.Exec(ctx, sql, args...)
+	// TRUNCATE would lock the tables against readers until the end; DELETE does not (the tables have no foreign keys)
+	if t := strings.TrimSpace(sql); strings.HasPrefix(t, "TRUNCATE ") {
+		for _, tb := range strings.Split(strings.TrimPrefix(t, "TRUNCATE "), ",") {
+			tb = strings.TrimSpace(tb)
+			stmt := "DELETE FROM " + tb
+			switch tb { // these have a delete-guard trigger that only TRUNCATE passes
+			case "minutes", "audit_logs", "contracts":
+				stmt = "TRUNCATE " + tb
+			}
+			if _, err := db().Exec(ctx, stmt); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	_, err := db().Exec(ctx, sql, args...)
 	return err
 }
 
 // Reset empties every table and fills it with the demo data.
 func Reset(ctx context.Context) error {
+	resetMu.Lock()
+	defer resetMu.Unlock()
+	tx, err := store.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	resetTx = tx
+	defer func() { resetTx = nil }()
+	if err := resetData(ctx); err != nil {
+		_ = tx.Rollback(ctx)
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	store.BackfillDealCreators(ctx) // the sample opportunities also say who made them
+	return nil
+}
+
+func resetData(ctx context.Context) error {
 	// whoever calls this, a database with real data (another server, a company's own) is never emptied
 	if !safeToWipe(ctx) {
 		return fmt.Errorf("demo: refusing to wipe a database that holds real data")
@@ -325,8 +381,8 @@ func Reset(ctx context.Context) error {
 	// ---- chat (the demo account is the CEO): some read, some not yet seen ----
 	for i, m := range []struct {
 		id, from, to, text string
-		ago               time.Duration
-		read              bool
+		ago                time.Duration
+		read               bool
 	}{
 		{"demo-m1", "demo-sales", "demo-ceo", "گزارش فروش این هفته آماده است.", 5 * time.Hour, true},
 		{"demo-m2", "demo-ceo", "demo-sales", "عالی، لطفاً پیش‌فاکتور شرکت تدبیر صنعت را هم برایم بفرستید.", 4*time.Hour + 30*time.Minute, true},
@@ -548,6 +604,5 @@ func Reset(ctx context.Context) error {
 	if err := addFill(ctx, now, by); err != nil { // letters, orders, group chats, contracts, exams, recruitment, campaigns
 		return err
 	}
-	store.BackfillDealCreators(ctx) // the sample opportunities also say who made them
 	return nil
 }

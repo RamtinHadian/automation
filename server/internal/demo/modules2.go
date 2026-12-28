@@ -6,11 +6,10 @@ import (
 	"time"
 
 	"automation/server/internal/jsonx"
-	"automation/server/internal/store"
 )
 
 func queryRowsStore(ctx context.Context, sql string) ([]custRow, error) {
-	rs, err := store.Pool.Query(ctx, sql)
+	rs, err := db().Query(ctx, sql)
 	if err != nil {
 		return nil, err
 	}
