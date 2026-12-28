@@ -541,7 +541,13 @@ async function readInventories(sp, cfg, stocks = []) {
 }
 
 /** The groups of the goods: a function that gives the group name (with its parents, «پدر / فرزند») of an item. Nothing is guessed: no answer = no group. */
-async function readItemGroups(sp, items) {
+async function readItemGroups(sp, items, cfg) {
+  // 1) the item itself may carry the name of its group (a title field next to the group number): that is exactly what Sepidar shows
+  const titleField = items[0] ? Object.keys(items[0]).find((k) => /(Category|Group|Grouping)(Title|Name)$/i.test(k) && !/Customer|Supplier|Tax|Price|Sale|Intermediary/i.test(k)) : null;
+  if (titleField && items.some((i) => String(i[titleField] || '').trim())) {
+    log(`  گروه کالا: نام گروه از خود کالا خوانده شد (فیلد ${titleField}).`);
+    return (item) => String(item[titleField] || '').trim();
+  }
   const field = items[0] ? Object.keys(items[0]).find((k) => /(Category|Group|Grouping)(Ref|ID|Id)$/i.test(k) && !/Customer|Supplier|Tax|Price|Sale|Intermediary/i.test(k)) : null;
   if (!field) {
     log('  گروه کالا: فیلد گروه در آیتم‌ها پیدا نشد.');
@@ -569,6 +575,12 @@ async function readItemGroups(sp, items) {
     }
   }
   log(`  گروه کالا: فهرست نام گروه‌ها پیدا نشد (فیلد کالا: ${field}); کالاها فعلاً با شمارهٔ گروه جدا می‌شوند.`);
+  // 2) names typed once in config.json: "itemGroups": { "12": "لوازم یدکی", "13": "روغن" } (the number is the one written after «گروه شمارهٔ» in Hoormand)
+  const typed = (cfg && cfg.sync && cfg.sync.itemGroups) || {};
+  const counts = new Map();
+  items.forEach((i) => { if (i[field] != null && i[field] !== '') counts.set(String(i[field]), (counts.get(String(i[field])) || 0) + 1); });
+  log('  شمارهٔ گروه‌های کالا (تعداد کالا): ' + [...counts].map(([g, c]) => `${g}${typed[g] ? '=' + typed[g] : ''} (${c})`).join('، '));
+  if (Object.keys(typed).length) return (item) => (item[field] != null && item[field] !== '' ? (typed[String(item[field])] || `گروه شمارهٔ ${item[field]}`) : '');
   await discoverEndpoints(sp, /coding|group|categor/i);
   // the names are not available: the products are at least kept apart, by the number of their group
   return (item) => (item[field] != null && item[field] !== '' ? `گروه شمارهٔ ${item[field]}` : '');
@@ -634,7 +646,7 @@ async function cmdStock(cfg) {
   const [stocks, items, units] = await Promise.all([sp.get('/api/Stocks'), sp.get('/api/Items'), sp.get('/api/Units')]);
   const { rows: inventories } = await readInventories(sp, cfg, stocks);
   if (!inventories.length) await discoverEndpoints(sp);
-  const groupOf = await readItemGroups(sp, items);
+  const groupOf = await readItemGroups(sp, items, cfg);
   const pay = stockPayload(stocks, items, units, inventories, groupOf);
   // no stock rows read (an address that does not exist in this Sepidar, or nothing matched): never tell Hoormand that every product has none
   if (!pay.stock.length) {
