@@ -1027,6 +1027,7 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
     if (!res.ok) throw new Error(j.error || 'عکس گذاشته نشد.');
   },
   whProductImageDelete: (id: string, n = 0) => request<{ ok: true }>('DELETE', `/api/warehouse/products/${encodeURIComponent(id)}/image?n=${n}`),
+  sepidarInvoicesImport: (rows: Record<string, string | number>[]) => request<{ added: number; updated: number }>('POST', '/api/sepidar/invoices-import', { rows }),
   whSepidarDocsImport: (type: 'issue' | 'issueReturn', rows: Record<string, string>[]) => request<{ added: number; updated: number; total: number }>('POST', '/api/warehouse/sepidar-docs', { type, rows }),
   whDocCreate: (b: Record<string, unknown>) => request<WhDoc>('POST', '/api/warehouse/docs', b),
   whDocVoid: (id: string, reason: string) => request<{ ok: true }>('POST', `/api/warehouse/docs/${encodeURIComponent(id)}/void`, { reason }),

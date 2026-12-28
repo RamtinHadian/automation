@@ -1,6 +1,9 @@
 import { CODE_LOCK_CLASS, CODE_LOCK_HINT, useWarehouseCodeLock } from '../../lib/warehouseCodes';
 import { matchesScan } from '../../lib/productLabels';
-import { ScanBarcode } from 'lucide-react';
+import { ScanBarcode, Receipt } from 'lucide-react';
+import { InvoiceBlock } from './InvoiceBlock';
+import { canIssueInvoice } from '../../lib/invoice';
+import { hasPendingWrites } from '../../lib/useServerSync';
 import { PriceBox } from '../common/PriceBox';
 import { enterNextKeyDown } from '../../lib/enterNext';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -404,6 +407,17 @@ export const ProformaModal: React.FC<{
   const [deliveryDeal, setDeliveryDeal] = useState<Deal | null>(null);
   // after approval (and on demand) the proforma is offered for sending on every network of the customer
   const [shareDeal, setShareDeal] = useState<Deal | null>(null);
+  // «تبدیل به فاکتور»: the proforma is saved first (the server issues the invoice from the saved copy), then the invoice window opens on it
+  const [invoiceDeal, setInvoiceDeal] = useState<{ deal: Deal; ready: boolean } | null>(null);
+  const toInvoice = () => {
+    if (problems.length) { showToast('اطلاعات پیش‌فاکتور رسمی کامل نیست: ' + problems.join('، ')); return; }
+    const next = build();
+    onSave(next);
+    setInvoiceDeal({ deal: next, ready: false });
+    const started = Date.now();
+    const wait = () => (Date.now() - started > 8000 || (Date.now() - started > 900 && !hasPendingWrites()) ? setInvoiceDeal((x) => (x ? { ...x, ready: true } : x)) : window.setTimeout(wait, 250));
+    window.setTimeout(wait, 250);
+  };
   const saveJpg = async () => {
     if (!okItems.length || jpgBusy) return;
     if (problems.length) {
@@ -794,6 +808,7 @@ export const ProformaModal: React.FC<{
               )
             ) : (
               <>
+              {canIssueInvoice(currentUser) && !deal.invoice && <button type="button" disabled={!okItems.length} onClick={toInvoice} className="px-4 py-2 rounded-xl text-xs font-black text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 cursor-pointer max-sm:px-3 max-sm:h-11 flex items-center justify-center gap-1.5" title="ذخیره و تبدیل به فاکتور" aria-label="تبدیل به فاکتور" data-modal-to-invoice><Receipt className="w-4 h-4 sm:hidden" /><span className="max-sm:sr-only">تبدیل به فاکتور</span></button>}
               <button type="button" disabled={!okItems.length} onClick={() => save(true)} title="ذخیره و ساخت PDF" aria-label="ذخیره و ساخت PDF" className="px-5 py-2 rounded-xl text-xs font-black text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 cursor-pointer max-sm:px-3 max-sm:h-11 flex items-center justify-center gap-1.5"><FileDown className="w-4 h-4 sm:hidden" /><span className="max-sm:sr-only">ذخیره و ساخت PDF</span></button>
               <button type="button" disabled={!okItems.length} onClick={() => { const next = build(); onSave(next); setDeliveryDeal(next); }} className="px-4 py-2 rounded-xl text-xs font-black text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 disabled:opacity-50 cursor-pointer max-sm:px-3 max-sm:h-11 flex items-center justify-center gap-1.5" title="صورتجلسه تحویل" aria-label="صورتجلسه تحویل" data-delivery-minutes><ClipboardCheck className="w-4 h-4 sm:hidden" /><span className="max-sm:sr-only">صورتجلسه تحویل</span></button>
               {customer && <button type="button" disabled={!okItems.length} onClick={() => { if (problems.length) { showToast('اطلاعات پیش‌فاکتور رسمی کامل نیست: ' + problems.join('، ')); return; } const next = build(); onSave(next); setShareDeal(next); }} className="px-4 py-2 rounded-xl text-xs font-black text-violet-800 bg-violet-50 hover:bg-violet-100 border border-violet-200 disabled:opacity-50 cursor-pointer max-sm:px-3 max-sm:h-11 flex items-center justify-center gap-1.5" title="ارسال در شبکه‌های مشتری" aria-label="ارسال در شبکه‌های مشتری" data-share-open><Share2 className="w-4 h-4 sm:hidden" /><span className="max-sm:sr-only">ارسال در شبکه‌های مشتری</span></button>}
@@ -804,6 +819,15 @@ export const ProformaModal: React.FC<{
         </div>
       </div>
     </div>
+      {invoiceDeal && (
+        <div className="fixed inset-0 z-[2147483200] bg-black/40 flex items-center justify-center p-3" onClick={() => setInvoiceDeal(null)} dir="rtl" data-modal-invoice-window>
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="text-sm font-black text-[#3A241F]">{customer?.name || deal.customerName} · پیش‌فاکتور {toPersianDigits(invoiceDeal.deal.proformaNumber || '')}</div>
+            {invoiceDeal.ready ? <InvoiceBlock deal={invoiceDeal.deal} customer={customer} onChanged={() => { setInvoiceDeal(null); onClose(); }} /> : <div className="text-xs font-bold text-[#8C6F66] py-6 text-center">در حال ذخیرهٔ پیش‌فاکتور…</div>}
+            <button type="button" onClick={() => setInvoiceDeal(null)} className="px-4 py-2 rounded-xl bg-white border border-[#EBDBCE] text-[#6E1B1B] text-xs font-black cursor-pointer">بستن</button>
+          </div>
+        </div>
+      )}
       {shareDeal && customer && <ProformaShareDialog deal={shareDeal} customer={customer} settings={settings} issuerName={issuerName} onClose={() => { setShareDeal(null); onClose(); }} />}
       {deliveryDeal && <DeliveryMinutesDialog deal={deliveryDeal} customer={customer} issuerName={issuerName} onClose={() => setDeliveryDeal(null)} />}
       {pickFor !== null && <WarehousePicker askWarehouse products={catalog} priceFor={priceFor} onPick={pickProduct} onClose={() => setPickFor(null)} />}

@@ -13,6 +13,7 @@ import { OPEN_VERSION_NOTICE } from './VersionNotice';
 import { canSeeSalesTotals } from '../../lib/permissions';
 import { BoxCard as Card, BoxGrid as List } from '../common/BoxCard';
 import { SubTabs } from '../common/SubTabs';
+import { SepidarInvoicesImport } from './SepidarInvoicesImport';
 
 interface Job {
   id: string;
@@ -175,7 +176,11 @@ export const SepidarView: React.FC = () => {
       ...lines.flatMap((l: any) => [l.code, l.title, String(l.qty ?? '')]),
     ].filter(Boolean) as string[];
   };
-  const invoiceRows = (st.cache?.invoices?.items || [])
+  const [importInv, setImportInv] = useState(false);
+  // the invoices read from Excel are shown with the ones from Sepidar (a number Sepidar already gave wins)
+  const fromSepidar: any[] = st.cache?.invoices?.items || [];
+  const sepNumbers = new Set(fromSepidar.map((x: any) => String(x.Number)));
+  const invoiceRows = [...fromSepidar, ...((st.cache?.invoicesExcel?.items || []) as any[]).filter((x: any) => !sepNumbers.has(String(x.Number)))]
     .filter((i: any) => matchesAll(i, q, invoiceCustomer(i), balances.get(i.CustomerRef)?.Title || '', invoiceWords(i)))
     .sort((a: any, b: any) => {
       const date = String(a.Date || '').localeCompare(String(b.Date || '')) || (Number(a.Number) || 0) - (Number(b.Number) || 0);
@@ -393,6 +398,8 @@ export const SepidarView: React.FC = () => {
       {cur === 'invoices' && (
         <>
           {canSeeSalesTotals(currentUser) && <InvoicesSummary rows={invoiceRows} />}
+          {(currentUser.role === 'SUPER_ADMIN' || currentUser.canSignOfficialLetters) && <div><button type="button" onClick={() => setImportInv(true)} className="px-3 py-2 rounded-xl border border-[#EBDBCE] bg-white text-[11px] font-black text-[#3A241F] cursor-pointer" data-sepidar-invoices-import>ورود فاکتورهای فروش از اکسل</button></div>}
+          {importInv && <SepidarInvoicesImport onClose={() => setImportInv(false)} onDone={() => { setImportInv(false); void load(); }} />}
           <div className="flex items-center gap-2 text-[11px] font-black text-[#503730]">
             <span>مرتب‌سازی:</span>
             <select value={invSort} onChange={(e) => setInvSort(e.target.value as typeof invSort)} className="px-3 py-2 rounded-xl border border-[#EBDBCE] bg-white text-xs font-bold" data-invoice-sort>

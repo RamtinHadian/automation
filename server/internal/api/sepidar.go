@@ -72,7 +72,7 @@ var sepidarJobs = map[string]struct{ Perm, Title string }{
 }
 
 // what the program may store as a copy of Sepidar's data
-var sepidarCaches = map[string]bool{"sepidarCustomers": true, "invoices": true, "banks": true, "bankAccounts": true, "priceNotes": true, "saleTypes": true, "currencies": true, "customerGroups": true, "balances": true, "quotations": true, "toolReport": true, "saleDocs": true, "stockDocs": true}
+var sepidarCaches = map[string]bool{"sepidarCustomers": true, "invoices": true, "banks": true, "bankAccounts": true, "priceNotes": true, "saleTypes": true, "currencies": true, "customerGroups": true, "balances": true, "quotations": true, "toolReport": true, "saleDocs": true, "stockDocs": true, "invoicesExcel": true}
 
 func sepidarCan(me auth.User, perm string) bool {
 	if me.IsAdmin() {
@@ -93,7 +93,7 @@ func sepidarCan(me auth.User, perm string) bool {
 // which right shows which copy of Sepidar's data (the rest are lists the forms need: banks, accounts, sale types…)
 func sepidarCanSeeCache(me auth.User, key string) bool {
 	switch key {
-	case "invoices", "quotations", "saleDocs":
+	case "invoices", "invoicesExcel", "quotations", "saleDocs":
 		return sepidarCan(me, "viewInvoices") || sepidarCan(me, "receipt") || sepidarCan(me, "invoice")
 	case "priceNotes":
 		return sepidarCan(me, "viewPrices")
@@ -1292,6 +1292,7 @@ func registerSepidar(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/sepidar/pair", auth.Require(sepidarPairCreate))
 	mux.HandleFunc("POST /api/ext/v1/pair", extPair)
 	mux.HandleFunc("GET /api/sepidar", auth.Require(sepidarState))
+	mux.HandleFunc("POST /api/sepidar/invoices-import", auth.Require(sepidarInvoicesImport))
 	mux.HandleFunc("POST /api/sepidar/jobs", auth.Require(sepidarJobCreate))
 	mux.HandleFunc("POST /api/sepidar/jobs/{id}/cancel", auth.Require(sepidarJobCancel))
 	mux.HandleFunc("GET /api/ext/v1/sepidar/jobs", extAuth("sepidar.connect", extSepidarJobs))
