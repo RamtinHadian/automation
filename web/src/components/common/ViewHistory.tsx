@@ -14,12 +14,13 @@ export const useViewTracker = (kind: ViewKind, id: string, on: boolean) => {
     let secs = 0;
     const send = () => { void api.viewVisit(kind, id, sid, secs).catch(() => undefined); };
     send();
+    // counted second by second (only while the page is in front) and sent every 10 seconds, so the history is exact to the second
     const tick = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        secs += 15;
-        if (secs % 30 === 0) send();
+        secs += 1;
+        if (secs % 10 === 0) send();
       }
-    }, 15000);
+    }, 1000);
     return () => {
       window.clearInterval(tick);
       if (secs > 0) send();
@@ -36,10 +37,16 @@ export const ViewHistory: React.FC<{ kind: ViewKind; id: string; noun?: string }
   useEffect(() => {
     if (!open) return;
     let live = true;
-    api.viewVisits(kind, taskId).then((d) => live && setData(d)).catch(() => live && setFailed(true));
-    return () => { live = false; };
+    const read = () => api.viewVisits(kind, taskId).then((d) => live && setData(d)).catch(() => live && setFailed(true));
+    void read();
+    const again = window.setInterval(read, 10000); // the time of a window that is open now keeps growing
+    return () => { live = false; window.clearInterval(again); };
   }, [open, taskId]);
-  const mins = (s: number) => (s < 60 ? 'کمتر از ۱ دقیقه' : `${toPersianDigits(Math.round(s / 60))} دقیقه`);
+  const mins = (s: number) => {
+    const m = Math.floor(s / 60);
+    const r = Math.round(s % 60);
+    return m === 0 ? `${toPersianDigits(r)} ثانیه` : r === 0 ? `${toPersianDigits(m)} دقیقه` : `${toPersianDigits(m)} دقیقه و ${toPersianDigits(r)} ثانیه`;
+  };
   const people = useMemo(() => {
     const m = new Map<string, { id: string; name: string; count: number; secs: number; last: string; list: NonNullable<typeof data>['sessions'] }>();
     (data?.sessions || []).forEach((v) => {
