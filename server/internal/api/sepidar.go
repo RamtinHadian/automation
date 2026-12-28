@@ -1179,6 +1179,9 @@ func extSepidarPush(w http.ResponseWriter, r *http.Request, k extKey, user auth.
 			internalError(w)
 			return
 		}
+		if name == "priceNotes" { // a price changed in Sepidar changes in the warehouse products at once
+			go func() { _, _, _ = whPricesCore(context.Background(), true, false, 0) }()
+		}
 	}
 	for _, x := range jsonx.Arr(body, "links") {
 		m, _ := x.(map[string]any)

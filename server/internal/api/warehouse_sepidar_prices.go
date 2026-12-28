@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"math"
 	"net/http"
 	"sort"
@@ -30,15 +31,20 @@ func whPricesFromSepidar(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ctx := r.Context()
-	apply := jsonx.Bool(body, "apply")
-	replace := jsonx.Str(body, "mode") == "replace"
-	notes, _ := cacheItems(ctx, "priceNotes")
-	if len(notes) == 0 {
-		httpx.Error(w, http.StatusConflict, "هنوز لیست قیمت سپیدار به هورمند نرسیده است؛ ابزار سپیدار را روشن نگه دارید یا «بروزرسانی و اجرا» را بزنید.")
+	res, status, msg := whPricesCore(r.Context(), jsonx.Bool(body, "apply"), jsonx.Str(body, "mode") == "replace", func() float64 { d, _ := whNum(body, "divisor"); return d }())
+	if msg != "" {
+		httpx.Error(w, status, msg)
 		return
 	}
-	divisor, _ := whNum(body, "divisor")
+	httpx.JSON(w, http.StatusOK, res)
+}
+
+// whPricesCore: the work of the endpoint above; also run by itself every time the tool sends a new price list, so a price changed in Sepidar changes here at once.
+func whPricesCore(ctx context.Context, apply, replace bool, divisor float64) (jsonx.M, int, string) {
+	notes, _ := cacheItems(ctx, "priceNotes")
+	if len(notes) == 0 {
+		return nil, http.StatusConflict, "هنوز لیست قیمت سپیدار به هورمند نرسیده است؛ ابزار سپیدار را روشن نگه دارید یا «بروزرسانی و اجرا» را بزنید."
+	}
 	if divisor <= 0 {
 		divisor = 1
 		curs, _ := cacheItems(ctx, "currencies")
@@ -78,8 +84,7 @@ func whPricesFromSepidar(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := store.Pool.Query(ctx, `SELECT id, code, data FROM wh_products`)
 	if err != nil {
-		internalError(w)
-		return
+		return nil, http.StatusInternalServerError, "خطای داخلی"
 	}
 	type upd struct {
 		id     string
@@ -122,6 +127,9 @@ func whPricesFromSepidar(w http.ResponseWriter, r *http.Request) {
 				added++
 			}
 		}
+		if string(jsonx.Encode(cur)) == string(jsonx.Encode(jsonx.Arr(doc, "prices"))) { // already the same: nothing to write
+			continue
+		}
 		todo = append(todo, upd{id, cur})
 		if len(examples) < 8 {
 			examples = append(examples, jsonx.M{"code": code, "title": jsonx.Str(doc, "title"), "before": before, "after": len(cur), "prices": cur})
@@ -146,7 +154,7 @@ func whPricesFromSepidar(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	httpx.JSON(w, http.StatusOK, jsonx.M{"applied": apply, "mode": map[bool]string{true: "replace", false: "add"}[replace], "divisor": divisor, "matched": matched, "updated": updated, "added": added, "notFound": len(byCode) - len(seenCodes), "notFoundCodes": missing, "examples": examples})
+	return jsonx.M{"applied": apply, "mode": map[bool]string{true: "replace", false: "add"}[replace], "divisor": divisor, "matched": matched, "updated": updated, "added": added, "notFound": len(byCode) - len(seenCodes), "notFoundCodes": missing, "examples": examples}, http.StatusOK, ""
 }
 
 func numAny(v any) float64 {
