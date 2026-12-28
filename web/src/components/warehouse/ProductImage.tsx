@@ -61,7 +61,7 @@ export const ProductGallery: React.FC<{ id: string; at: number; count: number; t
   }, [count]);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   return createPortal(
-    <div className="fixed inset-0 z-[400] bg-black/85 backdrop-blur-sm flex flex-col" dir="rtl" onMouseDown={onClose} onClick={stop} data-product-gallery>
+    <div className="fixed inset-0 z-[2147483200] bg-black/85 backdrop-blur-sm flex flex-col" dir="rtl" onMouseDown={(e) => { e.stopPropagation(); onClose(); }} onClick={stop} data-product-gallery>
       <div className="flex items-center justify-between gap-3 px-4 py-3 text-white" onMouseDown={stop}>
         <div className="min-w-0"><div className="font-black text-sm truncate">{title}</div><div className="text-[11px] font-bold opacity-75">{toPersianDigits(i + 1)} از {toPersianDigits(count)}</div></div>
         <button type="button" onClick={onClose} className="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 cursor-pointer" aria-label="بستن"><X className="w-5 h-5" /></button>
