@@ -1158,7 +1158,7 @@ const jobHandlers = {
     let madeQuotation = null;
     try {
       const qrows = q.body.Items.map((x) => ({ ...x, StockRef: stockOf(x.ItemRef) }));
-      madeQuotation = await sp.post('/api/Quotations', { ...q.body, GUID: guidFrom('invq:' + deal.id + ':' + job.id), Date: when, Items: qrows });
+      madeQuotation = await sp.post('/api/Quotations', { ...q.body, GUID: guidFrom('invq:' + deal.id + ':' + job.id), Date: when, Description: head.Description, Items: qrows });
       r = await invoiceFromQuotation(sp, madeQuotation.ID);
     } catch (e) {
       log('  راه اول (فاکتور از روی پیش‌فاکتور) نشد؛ فاکتور مستقیم ساخته می‌شود:', e && e.message);
@@ -1194,7 +1194,13 @@ const jobHandlers = {
     // how Sepidar kept it (state, warehouse of the lines): goes to the log, to see why the stock did or did not move
     try {
       const full = await sp.get('/api/Invoices/' + id);
-      log('  [فاکتور ساخته‌شده در سپیدار]', JSON.stringify({ State: full.State, SettlementType: full.SettlementType, Number: full.Number, Items: (full.InvoiceItems || []).map((x) => ({ ItemRef: x.ItemRef, Quantity: x.Quantity, StockRef: x.StockRef ?? null })) }));
+      // an invoice made from a quotation does not always carry the description: if it came back empty, the text is written onto it (best effort, never stops the invoice)
+      if (!String(full.Description || '').trim() && head.Description) {
+        for (const method of ['PUT', 'PATCH']) {
+          try { await sp.call(method, '/api/Invoices/' + id, { ...full, Description: head.Description }); log('  توضیح فاکتور با ' + method + ' نوشته شد.'); break; } catch (e) { log('  نوشتن توضیح فاکتور با ' + method + ' نشد:', e && e.message); }
+        }
+      }
+      log('  [فاکتور ساخته‌شده در سپیدار]', JSON.stringify({ Description: full.Description, State: full.State, SettlementType: full.SettlementType, Number: full.Number, Items: (full.InvoiceItems || []).map((x) => ({ ItemRef: x.ItemRef, Quantity: x.Quantity, StockRef: x.StockRef ?? null })) }));
     } catch { /* only a help */ }
     if (id == null || number == null) throw new Error('سپیدار فاکتور را پذیرفت ولی شمارهٔ آن را برنگرداند؛ در «سپیدار ← فاکتورها» ببینید ساخته شده است (شمارهٔ هورمند عوض نمی‌شود).');
     stockDirty = true;

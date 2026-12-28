@@ -1018,6 +1018,8 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   whProductDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/warehouse/products/${encodeURIComponent(id)}`),
   whWarehouseSave: (id: string, b: Record<string, unknown>) => request<{ ok: true }>('PUT', `/api/warehouse/warehouses/${encodeURIComponent(id)}`, b),
   whWarehouseDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/warehouse/warehouses/${encodeURIComponent(id)}`),
+  taskVisit: (id: string, sid: string, seconds: number) => request<{ ok: true }>('POST', `/api/task-views/${encodeURIComponent(id)}`, { sid, seconds }),
+  taskVisits: (id: string) => request<{ sessions: { sid: string; userId: string; userName: string; at: string; last: string; seconds: number }[]; all: boolean }>('GET', `/api/task-views/${encodeURIComponent(id)}`),
   whPricesFromSepidar: (b: { apply: boolean; mode: 'add' | 'replace'; divisor?: number }) => request<{ applied: boolean; mode: string; divisor: number; matched: number; updated: number; added: number; notFound: number; notFoundCodes: string[]; examples: { code: string; title: string; before: number; after: number; prices: { title: string; amount: number }[] }[] }>('POST', '/api/warehouse/prices-from-sepidar', b),
   whProductImagePut: async (id: string, blob: Blob, n = 0) => {
     const res = await fetch(`/api/warehouse/products/${encodeURIComponent(id)}/image?n=${n}`, { method: 'PUT', headers: { 'Content-Type': blob.type || 'image/jpeg', Authorization: `Bearer ${getToken() || ''}` }, body: blob });
