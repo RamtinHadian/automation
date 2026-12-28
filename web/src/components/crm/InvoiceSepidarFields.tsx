@@ -28,7 +28,7 @@ export const InvoiceSepidarFields: React.FC<{ value: InvoiceExtra; onChange: (v:
   return (
     <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3 space-y-2" data-sepidar-invoice-fields>
       <div className="text-[11px] font-black text-sky-900">مشخصات فاکتور در سپیدار</div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div>
           <label className={lbl}>نوع تسویه</label>
           <select className={sel} value={value.settlement} onChange={(e) => onChange({ ...value, settlement: e.target.value === 'CASH' ? 'CASH' : 'CREDIT' })}>
@@ -36,16 +36,16 @@ export const InvoiceSepidarFields: React.FC<{ value: InvoiceExtra; onChange: (v:
             <option value="CASH">نقدی</option>
           </select>
         </div>
-        <div>
-          <label className={lbl}>تاریخ تسویه</label>
-          <JalaliDateField value={value.dueDate || undefined} onChange={(iso) => onChange({ ...value, dueDate: iso || '' })} />
-        </div>
-        <div>
+        <div className="min-w-0">
           <label className={lbl}>انبار خروج کالا</label>
-          <select className={sel} value={value.stockCode} onChange={(e) => onChange({ ...value, stockCode: e.target.value })} data-invoice-stock>
-            <option value="">هر کالا از انباری که بیشترین موجودی را دارد</option>
+          <select className={sel + ' truncate'} value={value.stockCode} onChange={(e) => onChange({ ...value, stockCode: e.target.value })} data-invoice-stock>
+            <option value="">انبار با بیشترین موجودی (خودکار)</option>
             {wh.map((w) => <option key={w.id} value={w.code}>{w.title}</option>)}
           </select>
+        </div>
+        <div className="sm:col-span-2">
+          <label className={lbl}>تاریخ تسویه</label>
+          <JalaliDateField value={value.dueDate || undefined} onChange={(iso) => onChange({ ...value, dueDate: iso || '' })} />
         </div>
       </div>
     </div>

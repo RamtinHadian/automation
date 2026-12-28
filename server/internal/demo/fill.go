@@ -302,5 +302,8 @@ func addFill(ctx context.Context, now time.Time, by map[string]account) error {
 		}
 	}
 	_ = strings.TrimSpace
-	return addFill2(ctx, now, by)
+	if err := addFill2(ctx, now, by); err != nil {
+		return err
+	}
+	return addFill3(ctx, now, by)
 }
