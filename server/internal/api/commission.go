@@ -302,4 +302,48 @@ func registerCommission(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/crm/commission/rules", auth.Require(commissionRulesPut))
 	mux.HandleFunc("POST /api/crm/commission/payments", auth.Require(commissionPay))
 	mux.HandleFunc("DELETE /api/crm/commission/payments/{id}", auth.Require(commissionPayDelete))
+	mux.HandleFunc("POST /api/crm/commission/deal", auth.Require(commissionDealSet))
+}
+
+// POST /api/crm/commission/deal {dealId, type: "percent" | "amount" | "" (clear), value, note}: the commission of ONE sale (invoice), chosen by a manager.
+// It is kept in the deal as «commissionOverride» and replaces the general rule for that sale; a normal save of the deal can neither set nor remove it.
+func commissionDealSet(w http.ResponseWriter, r *http.Request) {
+	me := auth.Current(r)
+	if !commissionManager(me) {
+		httpx.Forbidden(w)
+		return
+	}
+	body, ok := httpx.ReadBody(w, r)
+	if !ok {
+		return
+	}
+	id := strings.TrimSpace(jsonx.Str(body, "dealId"))
+	var raw []byte
+	if store.Pool.QueryRow(r.Context(), `SELECT data FROM crm_deals WHERE id = $1`, id).Scan(&raw) != nil {
+		httpx.Error(w, http.StatusNotFound, "فروش پیدا نشد.")
+		return
+	}
+	doc := jsonx.Decode(raw)
+	typ := strings.TrimSpace(jsonx.Str(body, "type"))
+	switch typ {
+	case "":
+		delete(doc, "commissionOverride")
+	case "percent", "amount":
+		hi := 1e15
+		if typ == "percent" {
+			hi = 100
+		}
+		v := clubNum(body["value"], 0, hi)
+		doc["commissionOverride"] = jsonx.M{"type": typ, "value": v, "note": clip(jsonx.Str(body, "note"), 200), "byName": me.Name(), "at": now()}
+	default:
+		httpx.Error(w, http.StatusBadRequest, "نوع پورسانت درست نیست.")
+		return
+	}
+	doc["updatedAt"] = now()
+	if _, err := store.Pool.Exec(r.Context(), `UPDATE crm_deals SET data = $2::jsonb WHERE id = $1`, id, jsonx.Encode(doc)); err != nil {
+		internalError(w)
+		return
+	}
+	auditLine(r, me, "WARNING", "پورسانت یک فروش جدا تعیین شد: "+jsonx.Str(doc, "title"))
+	httpx.OK(w)
 }

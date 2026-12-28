@@ -4,7 +4,8 @@ import { enterNextKeyDown } from '../../lib/enterNext';
 import React, { useEffect, useMemo, useState } from 'react';
 import { CampaignPick, joinCampaign, useCampaignDiscount, useJoinableCampaigns } from '../../lib/campaignDiscount';
 import { CampaignChoice } from './CampaignChoice';
-import { PackageSearch, Plus, Receipt, X } from 'lucide-react';
+import { PackageSearch, Plus, Receipt, ScanBarcode, X } from 'lucide-react';
+import { matchesScan } from '../../lib/productLabels';
 import { api } from '../../lib/api';
 import { useAppContext } from '../../context/AppContext';
 import { toPersianDigits } from '../../lib/jalali';
@@ -71,6 +72,21 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
       return last && !last.title.trim() && !last.code && !last.price ? [...cur.slice(0, -1), lineOf(p)] : [...cur, lineOf(p)];
     });
     setPickFor(null);
+  };
+  // a bar code scanner types the code and presses Enter: the product is added as a line (the same product again makes its count one more), as in the proforma
+  const [scanText, setScanText] = useState('');
+  const scanAdd = () => {
+    const text = scanText.trim();
+    if (!text) return;
+    setScanText('');
+    const p = catalog.find((x) => matchesScan(x, text));
+    if (!p) { showToast(`کالایی با کد یا بارکد «${text}» پیدا نشد.`); return; }
+    setRows((cur) => {
+      const at = cur.findIndex((x) => x.code && x.code === p.code);
+      if (at >= 0) return cur.map((x, j) => (j === at ? { ...x, qty: String((Number(x.qty) || 0) + 1) } : x));
+      const last = cur[cur.length - 1];
+      return last && !last.title.trim() && !last.code && !last.price ? [...cur.slice(0, -1), lineOf(p)] : [...cur, lineOf(p)];
+    });
   };
   // a «services only» campaign: each service row (a product the warehouse marks as a service) gets the campaign percent as its own row discount, until the person types one of his own
   const svcPercent = campaign?.servicesOnly ? campaign.percent : undefined;
@@ -193,6 +209,10 @@ export const StandaloneInvoiceDialog: React.FC<{ onClose: () => void; onIssued: 
                 </div>
               </div>
             ))}
+          </div>
+          <div className="relative mt-2 mb-1 max-w-xs" data-invoice-scan>
+            <ScanBarcode className="w-4 h-4 text-violet-700 absolute right-3 top-1/2 -translate-y-1/2" />
+            <input value={scanText} onChange={(e) => setScanText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); scanAdd(); } }} className={`${inp} pr-9`} dir="ltr" placeholder="اسکن بارکد کالا (Enter)" autoComplete="off" />
           </div>
           <button type="button" onClick={() => setPickFor('new')} className="mt-2 ml-2 px-3 py-1.5 rounded-xl bg-violet-600 text-white text-[11px] font-black cursor-pointer" data-pick-product><PackageSearch className="w-3.5 h-3.5 inline ml-1" />انتخاب کالا از انبار</button>
           <button type="button" onClick={() => setRows((p) => [...p, blank()])} className="mt-2 px-3 py-1.5 rounded-xl border border-dashed border-[#C98B6A] text-[11px] font-black text-[#6E1B1B] cursor-pointer"><Plus className="w-3.5 h-3.5 inline ml-1" />ردیف تازه</button>

@@ -363,6 +363,8 @@ export interface Deal {
   proformaAt?: string;
   /** Hoormand's own sales invoice (official or unofficial): a frozen copy of the proforma at the moment it was issued; written by the server, never edited, only cancelled. */
   invoice?: DealInvoice;
+  /** the commission of THIS sale, chosen by a manager: a percent of its amount or a fixed amount; it replaces the general rule for this sale (written by the server only) */
+  commissionOverride?: { type: 'percent' | 'amount'; value: number; note?: string; byName?: string; at?: string };
   /** sales returns of the invoice (written by the server only; see server/internal/api/invoice_return.go) */
   returns?: DealReturn[];
   /** Texts typed in by hand when the proforma was made (override the defaults from settings and the customer). */

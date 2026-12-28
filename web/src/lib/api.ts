@@ -938,6 +938,7 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   commissionGet: () => request<{ rules: Record<string, unknown>; payments: Record<string, unknown>[]; manager: boolean; eligible: boolean }>('GET', '/api/crm/commission'),
   commissionSaveRules: (b: unknown) => request<{ ok: true }>('PUT', '/api/crm/commission/rules', b),
   commissionPay: (b: { userId: string; period: string; amount: number; note?: string }) => request<{ ok: true; item: Record<string, unknown> }>('POST', '/api/crm/commission/payments', b),
+  commissionDeal: (dealId: string, type: '' | 'percent' | 'amount', value = 0, note = '') => request<{ ok: true }>('POST', '/api/crm/commission/deal', { dealId, type, value, note }),
   commissionPayDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/crm/commission/payments/${encodeURIComponent(id)}`),
   campaignList: () => request<{ campaigns: import('../types').Campaign[] }>('GET', '/api/campaigns'),
   campaignSave: (c: import('../types').Campaign) => request<{ ok: true }>('PUT', `/api/campaigns/${encodeURIComponent(c.id)}`, c),

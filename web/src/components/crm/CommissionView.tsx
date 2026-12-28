@@ -6,9 +6,10 @@ import { useAppContext } from '../../context/AppContext';
 import { toPersianDigits, formatCurrentJalaliDateTime } from '../../lib/jalali';
 import { formatMoney, fromDisplay, toDisplay, unitName } from '../../lib/money';
 import { JALALI_MONTHS, isoToJalaliParts, todayIso, formatTaskDate } from '../../lib/taskDates';
-import { CommissionGroup, CommissionPayment, CommissionRule, CommissionRules, commissionOf, periodKey, percentFor, ruleMode, ruleOf } from '../../lib/commission';
+import { CommissionGroup, CommissionPayment, CommissionRule, CommissionRules, commissionOf, overrideOf, periodKey, percentFor, ruleMode, ruleOf } from '../../lib/commission';
 import { MoneyInput } from '../common/MoneyInput';
 import { OrderComposeModal } from '../orders/OrderComposeModal';
+import { CommissionRange } from './CommissionRange';
 import { Deal, User } from '../../types';
 
 const field = 'w-full p-2.5 bg-[#FAF5F1] border border-[#EBDBCE] rounded-xl text-xs font-bold text-[#3A241F] focus:border-violet-500 focus:outline-none';
@@ -121,7 +122,7 @@ const RuleEditor: React.FC<{ rule: CommissionRule; onChange: (r: CommissionRule)
 };
 
 export const CommissionView: React.FC<{ deals: Deal[]; staff: User[]; currentUser: User }> = ({ deals, staff, currentUser }) => {
-  const { showToast, staffList } = useAppContext();
+  const { showToast, staffList, reloadState } = useAppContext();
   // the finance manager and the people an order goes to can be anybody in the company, not only those who work in the CRM
   const everyone = staffList.filter((u) => u.isActive);
   const [rules, setRules] = useState<CommissionRules>(EMPTY_RULES);
@@ -138,6 +139,18 @@ export const CommissionView: React.FC<{ deals: Deal[]; staff: User[]; currentUse
   const [payFor, setPayFor] = useState<{ userId: string; amount: string; note: string } | null>(null);
   const [addUser, setAddUser] = useState('');
   const [busy, setBusy] = useState(false);
+  // the commission of ONE sale (invoice), set by a manager: a percent of it or an amount
+  const [ovEdit, setOvEdit] = useState<{ id: string; type: 'percent' | 'amount'; value: string } | null>(null);
+  const saveOverride = async (dealId: string, type: '' | 'percent' | 'amount', value = 0) => {
+    try {
+      await api.commissionDeal(dealId, type, value);
+      setOvEdit(null);
+      reloadState();
+      showToast(type ? 'پورسانت این فروش ثبت شد.' : 'پورسانت این فروش به قانون عمومی برگشت.');
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'ثبت نشد.');
+    }
+  };
   // the page of the administrative order that opens after a payment is recorded: the commission of that person is written in it, ready to send
   const [order, setOrder] = useState<{ userId: string; subject: string; body: string; amount: number } | null>(null);
 
@@ -343,6 +356,8 @@ export const CommissionView: React.FC<{ deals: Deal[]; staff: User[]; currentUse
         {tile(Wallet, 'مانده (پرداخت‌نشده)', `${formatMoney(Math.max(0, totals.commission - totals.paid))} ${unitName()}`, totals.commission - totals.paid > 0 ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900')}
       </div>
 
+      {loaded && (manager || eligible) && <CommissionRange deals={deals} rules={rules} payments={payments} manager={manager} meId={currentUser.id} nameOf={nameOf} />}
+
       {loaded && !manager && !eligible ? (
         <div className="rounded-2xl border border-dashed border-[#EBDBCE] p-10 text-center text-xs font-bold text-[#8C6F66] leading-7" data-commission-not-eligible>شما در فهرست دریافت‌کنندگان پورسانت نیستید. اگر باید پورسانت بگیرید، با مدیرعامل صحبت کنید.</div>
       ) : manager && loaded && rules.recipients.length === 0 && rules.groups.length === 0 ? (
@@ -390,7 +405,27 @@ export const CommissionView: React.FC<{ deals: Deal[]; staff: User[]; currentUse
                               <td className="py-2 px-4">{d.title}</td><td className="py-2">{d.customerName}</td>
                               <td className="py-2 whitespace-nowrap">{formatTaskDate((d.closedAt || d.updatedAt || '').slice(0, 10))}</td>
                               <td className="py-2 text-left">{formatMoney(d.amount)}</td>
-                              <td className="py-2 px-4 text-left text-violet-800">{formatMoney(Math.round(((d.amount || 0) * r.percent) / 100) + (r.fixedEach || 0))}</td>
+                              <td className="py-2 px-4 text-left text-violet-800" data-deal-commission>
+                                {ovEdit?.id === d.id ? (
+                                  <span className="inline-flex flex-wrap items-center gap-1 justify-end">
+                                    <select value={ovEdit.type} onChange={(e) => setOvEdit({ ...ovEdit, type: e.target.value as 'percent' | 'amount' })} className="px-1.5 py-1 rounded-lg border border-[#EBDBCE] text-[11px] font-black bg-white"><option value="percent">درصد</option><option value="amount">مبلغ</option></select>
+                                    <input value={ovEdit.value} onChange={(e) => setOvEdit({ ...ovEdit, value: e.target.value.replace(/[^0-9.]/g, '') })} className="w-24 px-2 py-1 rounded-lg border border-[#EBDBCE] text-[11px] font-black text-center" dir="ltr" placeholder={ovEdit.type === 'percent' ? '۵' : '۱۰۰۰۰۰۰'} autoFocus />
+                                    <button type="button" onClick={() => void saveOverride(d.id, ovEdit.type, ovEdit.type === 'percent' ? Number(ovEdit.value) || 0 : fromDisplay(Number(ovEdit.value) || 0))} className="px-2 py-1 rounded-lg bg-violet-600 text-white text-[10.5px] font-black cursor-pointer">ثبت</button>
+                                    <button type="button" onClick={() => setOvEdit(null)} className="px-2 py-1 rounded-lg border border-[#EBDBCE] text-[10.5px] font-black cursor-pointer text-[#3A241F]">×</button>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5 justify-end">
+                                    {overrideOf(d) !== null ? (
+                                      <>
+                                        <b>{formatMoney(overrideOf(d) || 0)}</b>
+                                        <span className="rounded-full bg-violet-100 border border-violet-200 text-violet-800 px-1.5 py-px text-[9.5px] font-black" title="پورسانت اختصاصی این فروش">{d.commissionOverride?.type === 'percent' ? `${toPersianDigits(d.commissionOverride.value)}٪` : 'مبلغ ثابت'}</span>
+                                      </>
+                                    ) : formatMoney(Math.round(((d.amount || 0) * r.percent) / 100) + (r.fixedEach || 0))}
+                                    {manager && <button type="button" onClick={() => setOvEdit({ id: d.id, type: d.commissionOverride?.type || 'percent', value: d.commissionOverride ? String(d.commissionOverride.type === 'amount' ? toDisplay(d.commissionOverride.value) : d.commissionOverride.value) : '' })} className="text-[10px] font-black underline text-[#6E1B1B] cursor-pointer" data-deal-commission-edit>تعیین</button>}
+                                    {manager && d.commissionOverride && <button type="button" onClick={() => void saveOverride(d.id, '')} className="text-[10px] font-black underline text-rose-600 cursor-pointer">برگرداندن</button>}
+                                  </span>
+                                )}
+                              </td>
                             </tr>
                           ))}
                         </tbody>

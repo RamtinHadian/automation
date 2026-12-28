@@ -241,6 +241,12 @@ func putDeal(w http.ResponseWriter, r *http.Request, me auth.User, id string, da
 	stage := jsonx.Str(doc, "stage")
 	enforceProformaAmount(doc)
 	healDealAmount(doc)
+	// the commission chosen for this sale belongs to the managers (see commissionDealSet): a normal save keeps what is there
+	if v, ok := before["commissionOverride"]; ok {
+		doc["commissionOverride"] = v
+	} else {
+		delete(doc, "commissionOverride")
+	}
 	// the returns of the invoice are written only by the return endpoint: a saved deal keeps what is there and cannot add or remove one
 	if v, ok := before["returns"]; ok {
 		doc["returns"] = v

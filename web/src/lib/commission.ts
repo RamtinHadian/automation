@@ -54,7 +54,16 @@ export function workOut(rule: CommissionRule, sales: number, dealCount: number) 
   return { percent, percentPart, fixed, fixedEach: rule.fixedPer === 'deal' ? each : 0, total: percentPart + fixed };
 }
 
+/** What a manager fixed for one sale (null: the general rule decides). */
+export const overrideOf = (d: Deal): number | null => {
+  const o = d.commissionOverride;
+  if (!o || !(o.value >= 0) || (o.type !== 'percent' && o.type !== 'amount')) return null;
+  return o.type === 'percent' ? Math.round(((d.amount || 0) * Math.min(100, o.value)) / 100) : Math.round(o.value);
+};
+
 export interface CommissionRow {
+  /** the part of the commission that comes from sales with their own commission (chosen by a manager), already inside `commission` */
+  fixedByDeal?: number;
   /** the fixed part of the commission (0 when the rule is only a percent) and, when it is paid per sale, the amount of each sale */
   fixed?: number;
   fixedEach?: number;
@@ -82,7 +91,11 @@ export function commissionOf(deals: Deal[], rules: CommissionRules, period: stri
     if (d.stage !== 'WON' || d.mergedInto || saleMonth(d) !== period || !d.ownerId || !allowed.has(d.ownerId)) continue;
     (by.get(d.ownerId) || by.set(d.ownerId, []).get(d.ownerId)!).push(d);
   }
-  const salesOf = (id: string) => (by.get(id) || []).reduce((s, d) => s + (d.amount || 0), 0);
+  // a sale with its own commission is paid exactly that and is left out of the month's rule (it does not count for the steps either)
+  const plain = (id: string) => (by.get(id) || []).filter((d) => overrideOf(d) === null);
+  const ownExtra = (id: string) => (by.get(id) || []).reduce((s, d) => s + (overrideOf(d) ?? 0), 0);
+  const salesOf = (id: string) => plain(id).reduce((s, d) => s + (d.amount || 0), 0);
+  const allSales = (id: string) => (by.get(id) || []).reduce((s, d) => s + (d.amount || 0), 0);
   const teamOf = new Map<string, CommissionGroup>();
   for (const g of rules.groups || []) for (const m of g.memberIds) if (!teamOf.has(m)) teamOf.set(m, g);
   const rows: CommissionRow[] = [];
@@ -91,8 +104,9 @@ export function commissionOf(deals: Deal[], rules: CommissionRules, period: stri
     const g = teamOf.get(userId);
     const sales = salesOf(userId);
     if (!g) {
-      const w = workOut(ruleOf(rules, userId), sales, list.length);
-      rows.push({ userId, deals: list, sales, percent: w.percent, fixed: w.fixed, fixedEach: w.fixedEach, commission: w.total });
+      const w = workOut(ruleOf(rules, userId), sales, plain(userId).length);
+      const extra = ownExtra(userId);
+      rows.push({ userId, deals: list, sales: allSales(userId), percent: w.percent, fixed: w.fixed, fixedEach: w.fixedEach, commission: w.total + extra, fixedByDeal: extra });
       continue;
     }
     // a team's members are all added when the first of them is met (members of the team without a sale also get their share)
@@ -100,15 +114,53 @@ export function commissionOf(deals: Deal[], rules: CommissionRules, period: stri
     doneTeams.add(g.id);
     const members = g.memberIds.filter((m) => teamOf.get(m)?.id === g.id);
     const pooled = members.reduce((s, m) => s + salesOf(m), 0);
-    const pooledDeals = members.reduce((s, m) => s + (by.get(m) || []).length, 0);
+    const pooledDeals = members.reduce((s, m) => s + plain(m).length, 0);
     const w = workOut(g.rule, pooled, pooledDeals);
     const percent = w.percent;
     const total = w.total;
     for (const m of members) {
       const own = salesOf(m);
       const share = g.split === 'sales' ? (pooled > 0 ? Math.round((total * own) / pooled) : 0) : Math.round(total / Math.max(1, members.length));
-      rows.push({ userId: m, deals: by.get(m) || [], sales: own, percent, fixed: total ? Math.round((w.fixed * share) / total) : 0, commission: share, groupName: g.name, groupSales: pooled });
+      const extra = ownExtra(m);
+      rows.push({ userId: m, deals: by.get(m) || [], sales: allSales(m), percent, fixed: total ? Math.round((w.fixed * share) / total) : 0, commission: share + extra, fixedByDeal: extra, groupName: g.name, groupSales: pooled });
     }
   }
   return rows;
+}
+
+/** The day a sale counts on (the day it became «فروش موفق»). */
+export const saleDay = (d: Deal): string => (d.closedAt || d.updatedAt || '').slice(0, 10);
+
+export interface RangeRow {
+  userId: string;
+  deals: Deal[];
+  sales: number;
+  commission: number;
+  /** month by month: [period, sales, commission, number of sales] */
+  months: { period: string; sales: number; commission: number; count: number }[];
+}
+
+/**
+ * The commission of every person between two days (ISO dates, both included). The steps of a rule are monthly, so the range is cut into Persian months:
+ * each month is worked out by the rules on the sales of that month inside the range, and the months are added. A month that the range cuts in the middle
+ * is worked out from the part that is inside it.
+ */
+export function commissionRange(deals: Deal[], rules: CommissionRules, from: string, to: string): RangeRow[] {
+  const inside = deals.filter((d) => d.stage === 'WON' && !d.mergedInto && saleDay(d) >= from && saleDay(d) <= to);
+  const periods = [...new Set(inside.map((d) => saleMonth(d)).filter((x): x is string => !!x))].sort((a, b) => {
+    const [ay, am] = a.split('-').map(Number), [by, bm] = b.split('-').map(Number);
+    return ay - by || am - bm;
+  });
+  const acc = new Map<string, RangeRow>();
+  for (const per of periods) {
+    for (const r of commissionOf(inside, rules, per)) {
+      const row = acc.get(r.userId) || { userId: r.userId, deals: [], sales: 0, commission: 0, months: [] };
+      row.deals.push(...r.deals);
+      row.sales += r.sales;
+      row.commission += r.commission;
+      row.months.push({ period: per, sales: r.sales, commission: r.commission, count: r.deals.length });
+      acc.set(r.userId, row);
+    }
+  }
+  return [...acc.values()].sort((a, b) => b.commission - a.commission);
 }
