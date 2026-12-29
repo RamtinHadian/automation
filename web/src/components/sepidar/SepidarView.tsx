@@ -78,6 +78,7 @@ export const SepidarView: React.FC = () => {
   const [invFilter, setInvFilter] = useState<'all' | 'sepidar' | 'hoormand'>('all');
   const [standalone, setStandalone] = useState<import('../../types').Deal[]>([]);
   useEffect(() => { api.standaloneInvoices().then(setStandalone).catch(() => setStandalone([])); }, []);
+  const [importInv, setImportInv] = useState(false); // must stay with the other hooks, ABOVE the early returns below (a hook after them crashed the page: React error 310)
   const [invSort, setInvSort] = useState<'dateDesc' | 'dateAsc' | 'numDesc' | 'numAsc' | 'amountDesc' | 'amountAsc'>('dateDesc');
   const { currentUser } = useAppContext();
   const isAdmin = currentUser.role === 'SUPER_ADMIN';
@@ -177,7 +178,6 @@ export const SepidarView: React.FC = () => {
       ...lines.flatMap((l: any) => [l.code, l.title, String(l.qty ?? '')]),
     ].filter(Boolean) as string[];
   };
-  const [importInv, setImportInv] = useState(false);
   // the invoices read from Excel are shown with the ones from Sepidar (a number Sepidar already gave wins)
   const fromSepidar: any[] = st.cache?.invoices?.items || [];
   const sepNumbers = new Set(fromSepidar.map((x: any) => String(x.Number)));
