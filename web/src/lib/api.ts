@@ -135,6 +135,10 @@ export interface IncomingLetter {
 export interface ArchiveFolder { id: string; parentId: string; name: string }
 export interface ArchiveItem { id: string; folderId: string; kind: 'incoming' | 'internal' | 'official'; refId: string; number?: string; subject?: string; party?: string; date?: string; note?: string; byName?: string; byId: string; at: string; mine: boolean }
 
+export interface TaskFormField { id: string; label: string; type: 'text' | 'longtext' | 'number' | 'date' | 'select'; required?: boolean; options?: string[] }
+export interface TaskForm { id: string; name: string; description?: string; assigneeId?: string; approverId?: string; priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'; dueDays: number; fields: TaskFormField[] }
+export interface TaskAutoEvent { on: boolean; assigneeId?: string; dueDays: number }
+
 export interface InternalLetter {
   id: string;
   /** set when the letter was put into circulation from the register of incoming letters */
@@ -888,6 +892,11 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   invoiceNumberingSave: (b: unknown) => request<{ ok: boolean }>('PUT', '/api/invoice-numbering', b),
   taskPrefs: () => request<{ columns: import('./taskKit').TaskColumn[]; stars: string[]; templates: import('./taskKit').TaskTemplate[]; mayShare: boolean }>('GET', '/api/task-prefs'),
   taskColumnsSave: (columns: import('./taskKit').TaskColumn[]) => request<{ ok: boolean; columns: import('./taskKit').TaskColumn[] }>('PUT', '/api/task-columns', { columns }),
+  taskForms: () => request<{ forms: TaskForm[]; canSetup: boolean }>('GET', '/api/task-forms'),
+  taskFormsSave: (forms: TaskForm[]) => request<{ ok: boolean; forms: TaskForm[] }>('PUT', '/api/task-forms', { forms }),
+  taskFormSubmit: (id: string, answers: Record<string, string>) => request<{ ok: boolean; id: string }>('POST', '/api/task-forms/' + encodeURIComponent(id) + '/submit', { answers }),
+  taskAuto: () => request<{ events: Record<string, TaskAutoEvent> }>('GET', '/api/task-auto'),
+  taskAutoSave: (events: Record<string, TaskAutoEvent>) => request<{ ok: boolean }>('PUT', '/api/task-auto', { events }),
   taskPrefsSave: (stars: string[], templates: import('./taskKit').TaskTemplate[]) => request<unknown>('PUT', '/api/task-prefs', { stars, templates }),
   standaloneInvoices: () => request<import('../types').Deal[]>('GET', '/api/invoice/standalone'),
   invoiceStandalone: (b: unknown) => request<{ ok: boolean; id: string; number: string }>('POST', '/api/invoice/standalone', b),

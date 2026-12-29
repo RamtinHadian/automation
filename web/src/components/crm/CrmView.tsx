@@ -3,6 +3,7 @@ const DEAL_CODE_HINT = 'کد کالا فقط از انبار می‌آید؛ ن�
 import { ProductTitleInput } from './ProductTitleInput';
 import { CommissionView } from './CommissionView';
 import { CustomerCalls } from './CustomerCalls';
+import { CustomerTasks } from './CustomerTasks';
 import { matchesAll } from '../../lib/searchAll';
 import { isCustomerRecord } from '../../lib/contactTypes';
 import { placeCall } from '../../lib/callFrom';
@@ -2528,6 +2529,7 @@ const CustomerDetail: React.FC<{
           <CustomerNotesInline customer={c} me={me} onSave={onNotes} />
         </div>
       )}
+      <CustomerTasks customerId={c.id} />
       {calls.length > 0 && (
         <CustomerCalls
           calls={calls}

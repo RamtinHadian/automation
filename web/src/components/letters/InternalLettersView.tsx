@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Archive, ArchiveRestore, FileDown, Printer, ArrowRight, CheckCircle2, Share2, UserCheck, CornerUpLeft, Eye, FilePlus2, History, Inbox, Network, Reply, Send, Undo2, X } from 'lucide-react';
+import { ListChecks, Search, Archive, ArchiveRestore, FileDown, Printer, ArrowRight, CheckCircle2, Share2, UserCheck, CornerUpLeft, Eye, FilePlus2, History, Inbox, Network, Reply, Send, Undo2, X } from 'lucide-react';
 import { api, ChainPerson, InternalLetter, InternalLetterEvent } from '../../lib/api';
 import { PersonPickerMulti, staffItems } from '../common/PersonPicker';
 import { SignaturePadDialog } from '../common/SignaturePad';
@@ -18,6 +18,7 @@ import { useAppContext } from '../../context/AppContext';
 import { formatCurrentJalaliDateTime, toPersianDigits } from '../../lib/jalali';
 import { PersonPicker } from '../common/PersonPicker';
 import { IncomingRefPicker } from './IncomingRefPicker';
+import { QuickTaskDialog } from '../tasks/QuickTaskDialog';
 import { ArchiveButton } from './ArchiveView';
 
 const field = 'w-full px-3.5 py-2.5 bg-[#FAF5F1] border border-[#EBDBCE] rounded-xl text-xs font-semibold text-[#3A241F] focus:ring-2 focus:ring-[#D34A32]/20 focus:border-[#D34A32] focus:outline-none';
@@ -248,6 +249,7 @@ export const InternalLettersView: React.FC<{ onUnread?: (n: number) => void }> =
 const Detail: React.FC<{ letter: InternalLetter; onClose: () => void; onChanged: () => void; onEdit: () => void; onLeave: () => void }> = ({ letter, onClose, onChanged, onEdit, onLeave }) => {
   const { currentUser, settings } = useAppContext();
   const holder = letter.holderId === currentUser.id;
+  const [taskOpen, setTaskOpen] = useState(false);
   const [fwd, setFwd] = useState<ChainPerson[]>([]);
   const [to, setTo] = useState('');
   const [note, setNote] = useState('');
@@ -358,6 +360,10 @@ const Detail: React.FC<{ letter: InternalLetter; onClose: () => void; onChanged:
           <div className="flex flex-wrap items-center gap-2" data-ic-toolbar>
             <button type="button" onClick={() => openAndDownloadPdfLetter(transfer, settings)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-white border border-[#EBDBCE] text-[#3A241F] hover:border-[#C98B6A] cursor-pointer" data-ic-print><Printer className="w-3.5 h-3.5" />چاپ نامه</button>
             <button type="button" disabled={pdfBusy} onClick={exportPdf} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-white border border-[#EBDBCE] text-[#3A241F] hover:border-[#C98B6A] disabled:opacity-60 cursor-pointer" data-ic-pdf><FileDown className="w-3.5 h-3.5" />{pdfBusy ? 'در حال ساخت…' : 'خروجی PDF'}</button>
+            {currentUser.canUseTasks !== false && (
+              <button type="button" onClick={() => setTaskOpen(true)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-white border border-sky-300 text-sky-800 hover:bg-sky-50 cursor-pointer" data-ic-make-task><ListChecks className="w-3.5 h-3.5" />ساخت وظیفه</button>
+            )}
+            {taskOpen && <QuickTaskDialog source={{ kind: 'icorr', id: letter.id, title: `نامهٔ ${letter.number || ''} — ${letter.subject}`.trim() }} defaultTitle={`پیگیری نامه: ${letter.subject}`} defaultBody={letter.body} onClose={() => setTaskOpen(false)} />}
             {head && (
               <label className="flex items-center gap-1.5 text-[11px] font-black text-[#3A241F] cursor-pointer mr-auto">
                 <input type="checkbox" className="w-4 h-4 accent-[#6E1B1B] cursor-pointer" checked={withHead} onChange={(e) => setWithHead(e.target.checked)} />

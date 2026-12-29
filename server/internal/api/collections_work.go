@@ -155,7 +155,7 @@ func putTask(w http.ResponseWriter, r *http.Request, me auth.User, id string, da
 	case jsonx.Contains(assignees, me.ID()):
 		// Assignees may move the task along, tick the checklist and comment; nothing else.
 		doc = jsonx.Copy(before)
-		for _, k := range []string{"status", "checklist", "comments", "archived", "reviewerIds", "attachments", "columnId"} {
+		for _, k := range []string{"status", "checklist", "comments", "archived", "reviewerIds", "attachments", "columnId", "progress"} {
 			if v, ok := data[k]; ok && v != nil {
 				doc[k] = v
 			}

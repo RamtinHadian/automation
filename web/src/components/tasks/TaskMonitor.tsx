@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Task, User } from '../../types';
 import { toPersianDigits } from '../../lib/jalali';
 import { isOverdue, jalaliizeText, todayIso } from '../../lib/taskDates';
-import { addDays, isOpen, localDayOf, taskProgress, TaskColumn } from '../../lib/taskKit';
+import { addDays, isOpen, localDayOf, weightedProgress, TaskColumn } from '../../lib/taskKit';
 
 /** The manager's view: created / finished per day, delays, and how each person and each project is doing. (The server already hands a unit manager only the tasks of the unit.) */
 export const TaskMonitor: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskColumn[]; onOpen: (t: Task) => void }> = ({ tasks, staff, columns, onOpen }) => {
@@ -65,7 +65,7 @@ export const TaskMonitor: React.FC<{ tasks: Task[]; staff: User[]; columns: Task
         total: list.length,
         open: list.filter(isOpen).length,
         late: list.filter((t) => isOpen(t) && isOverdue(t.dueDate, false)).length,
-        progress: Math.round(list.reduce((s, t) => s + taskProgress(t, columns), 0) / Math.max(1, list.length)),
+        progress: weightedProgress(list, columns),
       }))
       .sort((a, b) => b.open - a.open);
   }, [live, columns]);

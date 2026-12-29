@@ -30,6 +30,9 @@ import {
   Trash2,
   ArrowUp,
   ArrowDown,
+  GanttChart,
+  ClipboardList,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { DailyReportsView } from './DailyReportsView';
@@ -38,6 +41,9 @@ import { TaskCalendar } from './TaskCalendar';
 import { TaskDashboard } from './TaskDashboard';
 import { TaskDoneTimeline } from './TaskDoneTimeline';
 import { TaskMonitor } from './TaskMonitor';
+import { TaskGantt } from './TaskGantt';
+import { TaskForms } from './TaskForms';
+import { TaskImportModal } from './TaskImportModal';
 import { Task, TaskPriority, TaskStatus, User } from '../../types';
 import { toPersianDigits } from '../../lib/jalali';
 import { dragStartCard, droppedCard, moveAllowed } from '../../lib/dragGuard';
@@ -111,7 +117,7 @@ const emptyTask = (me: User): Task => ({
   updatedAt: nowIso(),
 });
 
-type Mode = 'tasks' | 'cartable' | 'follow' | 'calendar' | 'dashboard' | 'done' | 'monitor';
+type Mode = 'tasks' | 'cartable' | 'follow' | 'calendar' | 'dashboard' | 'done' | 'monitor' | 'gantt' | 'requests';
 type SortKey = 'updated' | 'created' | 'due';
 interface Filters {
   status: 'ALL' | 'OPEN' | 'LATE' | TaskStatus;
@@ -133,6 +139,8 @@ const TITLES: Record<Mode, [string, string]> = {
   dashboard: ['داشبورد', 'کارهای امروز، تأخیردار و قابل پیگیری و پرکارترین همکاران.'],
   done: ['انجام‌شده‌های روزانه', 'چه کسی، چه ساعتی، چه کاری را تمام کرد.'],
   monitor: ['مانیتورینگ مدیر', 'ایجادشده و انجام‌شده، تأخیر و عملکرد هر نفر و هر پروژه.'],
+  gantt: ['گانت', 'زمان‌بندی وظیفه‌ها روی تقویم، با پیکان پیش‌نیازها.'],
+  requests: ['درخواست‌ها', 'درخواست از همکاران با فرم آماده؛ خودش به وظیفه برای فرد درست تبدیل می‌شود.'],
 };
 
 const TasksBoard: React.FC<{ mode: Mode; goTab: (t: string) => void }> = ({ mode, goTab }) => {
@@ -591,7 +599,15 @@ const TasksBoard: React.FC<{ mode: Mode; goTab: (t: string) => void }> = ({ mode
 
   const sel = 'px-3 py-2 bg-white border border-[#EBDBCE] rounded-xl text-[11px] font-black text-[#3A241F] outline-hidden cursor-pointer min-w-0';
   const lab = 'block text-[10px] font-black text-[#8C6F66] mb-1';
+  const [importing, setImporting] = useState(false);
   const newButton = (
+    <div className="flex items-center gap-2">
+    {mode === 'tasks' && (
+      <button type="button" onClick={() => setImporting(true)} className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl border border-[#EBDBCE] bg-white text-[#3A241F] text-xs font-black hover:bg-[#FAF5F1] cursor-pointer" data-task-import-open>
+        <FileSpreadsheet className="w-4 h-4" />
+        <span>از اکسل</span>
+      </button>
+    )}
     <button
       onClick={() => setEditing({ task: emptyTask(currentUser), isNew: true })}
       className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black shadow-md shadow-sky-600/25 transition-all active:scale-95 cursor-pointer"
@@ -600,6 +616,7 @@ const TasksBoard: React.FC<{ mode: Mode; goTab: (t: string) => void }> = ({ mode
       <Plus className="w-4 h-4" />
       <span>وظیفه جدید</span>
     </button>
+    </div>
   );
 
   return (
@@ -786,10 +803,13 @@ const TasksBoard: React.FC<{ mode: Mode; goTab: (t: string) => void }> = ({ mode
         </div>
       )}
 
+      {importing && <TaskImportModal onClose={() => setImporting(false)} />}
       {/* ---------- phase 2 pages ---------- */}
       {mode === 'calendar' && <TaskCalendar tasks={tasks} staff={staffList.filter((u) => u.isActive)} me={currentUser} onOpen={openTask} onNew={(iso) => setEditing({ task: { ...emptyTask(currentUser), dueDate: iso }, isNew: true })} />}
       {mode === 'dashboard' && <TaskDashboard tasks={tasks} staff={staffList} me={currentUser} onOpen={openTask} goTab={goTab} />}
       {mode === 'done' && <TaskDoneTimeline tasks={tasks} staff={staffList} me={currentUser} onOpen={openTask} />}
+      {mode === 'gantt' && <TaskGantt tasks={tasks} staff={staffList} columns={columns} onOpen={openTask} />}
+      {mode === 'requests' && <TaskForms tasks={tasks} staff={staffList} me={currentUser} onOpen={openTask} />}
       {mode === 'monitor' && <TaskMonitor tasks={tasks} staff={staffList} columns={columns} onOpen={openTask} />}
 
       {/* ---------- the cartable ---------- */}
@@ -1023,7 +1043,7 @@ const TasksBoard: React.FC<{ mode: Mode; goTab: (t: string) => void }> = ({ mode
   );
 };
 
-type TabId = 'dashboard' | 'tasks' | 'cartable' | 'follow' | 'calendar' | 'done' | 'monitor' | 'reports';
+type TabId = 'dashboard' | 'tasks' | 'cartable' | 'follow' | 'calendar' | 'gantt' | 'requests' | 'done' | 'monitor' | 'reports';
 
 /** Tasks area: the task board, the cartable, the follow-up page and the daily report system, switched by tabs. */
 export const TasksView: React.FC = () => {
@@ -1062,6 +1082,8 @@ export const TasksView: React.FC = () => {
     ['cartable', 'کارتابل', Inbox, 'tasks.cartable'],
     ['follow', 'پیگیری', UserCheck, 'tasks.follow'],
     ['calendar', 'تقویم', CalendarDays, 'tasks.calendar'],
+    ['gantt', 'گانت', GanttChart, 'tasks.gantt'],
+    ['requests', 'درخواست‌ها', ClipboardList, 'tasks.requests'],
     ['done', 'انجام‌شده‌ها', CheckCheck, 'tasks.done'],
     ['monitor', 'مانیتورینگ', BarChart3, 'tasks.monitor'],
     ['reports', 'گزارش روزانه', FileText, 'tasks.reports'],

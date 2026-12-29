@@ -49,7 +49,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   initial, isNew, staff, me, fullEdit, canMove, canDelete, canArchive, starred, templates, mayShareTemplate, knownTags, knownProjects,
   onStar, onCopy, onCopyForPeople, onSaveTemplate, onArchive, onClose, onSave, onDelete,
 }) => {
-  const { customers, showToast } = useAppContext();
+  const { customers, showToast, tasks: allTasks } = useAppContext();
   const [t, setT] = useState<Task>(initial);
   const [newItem, setNewItem] = useState('');
   const [tagText, setTagText] = useState('');
@@ -413,6 +413,61 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <datalist id="task-tags">{knownTags.map((g) => <option key={g} value={g} />)}</datalist>
             </div>
           </div>
+
+          <div className={box} data-task-progress>
+            <div className="text-xs font-black text-[#3A241F]">پیشرفت، وزن و پیش‌نیاز</div>
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
+              <div>
+                <label className={label}>درصد پیشرفت: {toPersianDigits(t.status === 'DONE' ? 100 : t.progress ?? 0)}٪</label>
+                <input type="range" min={0} max={100} step={5} disabled={!canMove || t.status === 'DONE'} value={t.status === 'DONE' ? 100 : t.progress ?? 0} onChange={(e) => patch({ progress: Number(e.target.value) })} className="w-full accent-sky-600" />
+              </div>
+              <div className="w-full sm:w-32">
+                <label className={label}>وزن (۱ تا ۱۰)</label>
+                <input type="number" min={1} max={10} className={field} disabled={!fullEdit} value={t.weight ?? 1} onChange={(e) => patch({ weight: Math.max(1, Math.min(10, Number(e.target.value) || 1)) })} />
+              </div>
+            </div>
+            <div>
+              <label className={label}>پیش‌نیازها (باید اول تمام شوند)</label>
+              <div className="flex flex-wrap gap-1.5 mb-1.5">
+                {(t.dependsOn || []).map((d) => {
+                  const dt = allTasks.find((x) => x.id === d);
+                  return (
+                    <span key={d} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black border ${dt?.status === 'DONE' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                      {dt ? dt.title : 'وظیفهٔ حذف‌شده'}{dt?.status === 'DONE' ? ' ✓' : ''}
+                      {fullEdit && <button type="button" onClick={() => patch({ dependsOn: (t.dependsOn || []).filter((x) => x !== d) })} className="cursor-pointer" aria-label="حذف پیش‌نیاز"><X className="w-3 h-3" /></button>}
+                    </span>
+                  );
+                })}
+                {(t.dependsOn || []).length === 0 && <span className="text-[11px] font-bold text-gray-400">بدون پیش‌نیاز</span>}
+              </div>
+              {fullEdit && (
+                <select className={field} value="" onChange={(e) => e.target.value && patch({ dependsOn: [...(t.dependsOn || []), e.target.value].slice(0, 10) })}>
+                  <option value="">افزودن پیش‌نیاز…</option>
+                  {allTasks.filter((x) => x.id !== t.id && !x.archived && x.status !== 'DONE' && !(t.dependsOn || []).includes(x.id)).slice(0, 200).map((x) => (
+                    <option key={x.id} value={x.id}>{x.title}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+            {t.source && (
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#EBDBCE]/60" data-task-source>
+                <span className="text-[11px] font-black text-[#8C6F66]">ساخته‌شده از:</span>
+                <span className="text-[11px] font-black text-[#3A241F]">{t.source.title}</span>
+                <button type="button" onClick={() => { window.dispatchEvent(new CustomEvent('open-ref', { detail: { type: t.source!.kind, id: t.source!.id } })); onClose(); }} className="px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-black cursor-pointer">باز کردن مبدأ</button>
+              </div>
+            )}
+          </div>
+
+          {t.form && (
+            <div className={box} data-task-form-answers>
+              <div className="text-xs font-black text-[#3A241F]">پاسخ‌های فرم «{t.form.name}»</div>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-[12px]">
+                {t.form.answers.map((a, i) => (
+                  <div key={i}><dt className="text-[10px] font-black text-[#8C6F66]">{a.label}</dt><dd className="font-bold text-[#3A241F] whitespace-pre-wrap">{a.value}</dd></div>
+                ))}
+              </dl>
+            </div>
+          )}
 
           <div>
             <label className={label}>

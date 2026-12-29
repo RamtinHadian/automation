@@ -230,6 +230,55 @@ func taskSanitize(ctx context.Context, doc jsonx.M) string {
 	if jsonx.Str(doc, "customerId") == "" {
 		delete(doc, "customerName")
 	}
+	// how far along (0–100) and how much it weighs (1–10, for the progress of a project)
+	if v, ok := doc["progress"]; ok && v != nil {
+		p := int(jsonx.Num(v))
+		if p < 0 {
+			p = 0
+		}
+		if p > 100 {
+			p = 100
+		}
+		doc["progress"] = p
+	} else {
+		delete(doc, "progress")
+	}
+	if v, ok := doc["weight"]; ok && v != nil {
+		wt := int(jsonx.Num(v))
+		if wt < 1 {
+			wt = 1
+		}
+		if wt > 10 {
+			wt = 10
+		}
+		doc["weight"] = wt
+	} else {
+		delete(doc, "weight")
+	}
+	// prerequisites: other tasks that must be finished first (never itself)
+	var deps []any
+	for _, d := range jsonx.Strings(doc, "dependsOn") {
+		if d = clean(d, 80); d != "" && d != jsonx.Str(doc, "id") && len(deps) < 10 {
+			deps = append(deps, d)
+		}
+	}
+	if len(deps) > 0 {
+		doc["dependsOn"] = deps
+	} else {
+		delete(doc, "dependsOn")
+	}
+	// where the task came from (a letter, a chat message …): a short note with a way back to it
+	if src, ok := doc["source"].(map[string]any); ok {
+		kind := jsonx.Str(src, "kind")
+		switch kind {
+		case "letter", "icorr", "chat", "minutes", "warranty", "deal", "customer":
+			doc["source"] = jsonx.M{"kind": kind, "id": clean(jsonx.Str(src, "id"), 80), "title": clean(jsonx.Str(src, "title"), 150)}
+		default:
+			delete(doc, "source")
+		}
+	} else {
+		delete(doc, "source")
+	}
 	if a := jsonx.Str(doc, "approverId"); a != "" {
 		if len(inactiveAmong(ctx, []string{a})) > 0 {
 			return "تأییدکنندهٔ انتخاب‌شده غیرفعال است."
@@ -378,7 +427,7 @@ func taskApply(ctx context.Context, me auth.User, exists bool, before, data, doc
 	}
 
 	// ---- the fields the server keeps for itself ----
-	for _, k := range []string{"nextTaskId", "sourceTaskId"} {
+	for _, k := range []string{"nextTaskId", "sourceTaskId", "form", "autoKey"} {
 		if v, ok := before[k]; ok {
 			doc[k] = v
 		} else {
@@ -548,6 +597,7 @@ func taskAfterSave(ctx context.Context, me auth.User, exists bool, before, doc j
 	// the next turn of a repeating task is made when this one is finished
 	if finished && jsonx.Str(before, "status") != "DONE" && exists {
 		taskSpawnNext(ctx, me, doc)
+		taskPrereqDone(ctx, me, id, jsonx.Str(doc, "title"))
 	}
 }
 

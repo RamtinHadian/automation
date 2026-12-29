@@ -561,6 +561,17 @@ export default function UserPanel() {
     if (!canAccessTasksMenu && mainMenuTab === 'tasks') setMainMenuTab('files');
   }, [canAccessTasksMenu, mainMenuTab]);
 
+  // a link from inside a task back to where it came from (a letter, a chat message, a sale …)
+  useEffect(() => {
+    const go = (e: Event) => {
+      const d = (e as CustomEvent<{ type: string; id: string }>).detail;
+      if (d?.type) openNotification({ ref: { type: d.type, id: d.id } } as unknown as AppNotification);
+    };
+    window.addEventListener('open-ref', go);
+    return () => window.removeEventListener('open-ref', go);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canAccessCrmMenu, canAccessLettersMenu, canAccessWarrantyMenu, canAccessTasksMenu]);
+
   // a link to one task (…?task=ID) opens the tasks menu on that task
   useEffect(() => {
     if (!canAccessTasksMenu) return;

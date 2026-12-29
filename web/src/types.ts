@@ -669,6 +669,15 @@ export interface Task {
   nextTaskId?: string;
   /** the board column the card sits in (custom columns; the status is never changed by moving a card) */
   columnId?: string;
+  /** how far along (0–100, set by hand) and how much it weighs in the progress of its project (1–10) */
+  progress?: number;
+  weight?: number;
+  /** other tasks that must be finished first */
+  dependsOn?: string[];
+  /** where it came from: a letter, a chat message, a warranty request … */
+  source?: { kind: string; id: string; title: string };
+  /** made from a request form (the answers) */
+  form?: { id: string; name: string; answers: { label: string; value: string }[] };
   /** who finished it (set by the server) */
   completedById?: string;
   completedByName?: string;

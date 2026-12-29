@@ -340,6 +340,7 @@ export const DONE_COLUMN = '__done';
 /** how far along a task is: finished = 100; otherwise what its board column says (if the board has columns), else the ticked part of its checklist */
 export function taskProgress(t: Task, columns: TaskColumn[] = []): number {
   if (t.status === 'DONE') return 100;
+  if (typeof t.progress === 'number') return t.progress;
   const col = columns.find((c) => c.id === t.columnId);
   if (col) return col.percent;
   if (t.checklist.length > 0) return Math.round((t.checklist.filter((c) => c.done).length / t.checklist.length) * 100);
@@ -375,3 +376,10 @@ export const localTimeOf = (iso: string): string => {
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
+
+/** the progress of a group of tasks: each task counts as much as its weight */
+export function weightedProgress(list: Task[], columns: TaskColumn[] = []): number {
+  const total = list.reduce((s, t) => s + (t.weight || 1), 0);
+  if (!total) return 0;
+  return Math.round(list.reduce((s, t) => s + (t.weight || 1) * taskProgress(t, columns), 0) / total);
+}

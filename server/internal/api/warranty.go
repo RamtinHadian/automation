@@ -487,6 +487,8 @@ func claimCreate(w http.ResponseWriter, r *http.Request) {
 	notify.Notify(ctx, claimAudience(ctx, doc), notify.Note{
 		Kind: "task", Label: "درخواست گارانتی", Title: "درخواست گارانتی تازه " + jsonx.Str(doc, "claimNo"), Body: body2, Ref: ref("warranty", id), Repeat: true,
 	}, me.ID())
+	autoTask(ctx, autoTaskIn{Event: "warranty.new", Key: id, Actor: me, Owner: me.ID(), Title: "پیگیری درخواست گارانتی " + jsonx.Str(doc, "claimNo"), Body: body2,
+		CustomerID: jsonx.Str(doc, "customerId"), CustomerName: jsonx.Str(doc, "customerName"), SourceKind: "warranty", SourceID: id})
 	httpx.JSON(w, http.StatusOK, doc)
 }
 

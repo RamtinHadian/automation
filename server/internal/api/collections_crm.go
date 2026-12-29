@@ -394,6 +394,14 @@ func putDeal(w http.ResponseWriter, r *http.Request, me auth.User, id string, da
 			}, me.ID())
 		}
 	}
+	if exists && jsonx.Str(before, "stage") != stage {
+		autoTask(r.Context(), autoTaskIn{Event: "deal.stage", Key: id + ":" + stage, Actor: me, Owner: jsonx.Str(doc, "ownerId"), Title: "پیگیری فرصت «" + jsonx.Str(doc, "title") + "»: " + dealStage(stage),
+			Body: dealStage(jsonx.Str(before, "stage")) + " ← " + dealStage(stage), CustomerID: jsonx.Str(doc, "customerId"), CustomerName: jsonx.Str(doc, "customerName"), SourceKind: "deal", SourceID: id})
+	}
+	if exists && jsonx.Str(before, "proformaNumber") == "" && jsonx.Str(doc, "proformaNumber") != "" {
+		autoTask(r.Context(), autoTaskIn{Event: "proforma.issue", Key: id, Actor: me, Owner: jsonx.Str(doc, "ownerId"), Title: "پیگیری پیش‌فاکتور " + jsonx.Str(doc, "proformaNumber") + " — " + jsonx.Str(doc, "title"),
+			Body: "پیش‌فاکتور برای مشتری صادر شد؛ نتیجه را پیگیری کنید.", CustomerID: jsonx.Str(doc, "customerId"), CustomerName: jsonx.Str(doc, "customerName"), SourceKind: "deal", SourceID: id})
+	}
 	if exists && stage == "WON" && jsonx.Str(before, "stage") != "WON" {
 		// Good news goes to the admins.
 		rows, err := store.Pool.Query(r.Context(), `SELECT id FROM users WHERE data->>'role' IN ('SUPER_ADMIN')`)

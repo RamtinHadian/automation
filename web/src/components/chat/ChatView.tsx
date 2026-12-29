@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, CheckCheck, MessageCircle, Search, Send, Settings2, Users } from 'lucide-react';
+import { ArrowRight, Check, CheckCheck, ListChecks, MessageCircle, Search, Send, Settings2, Users } from 'lucide-react';
 import { api, ChatConversation, ChatGroup, ChatMessage } from '../../lib/api';
 import { ChatGroupsDialog } from './ChatGroupsDialog';
 import { useAppContext } from '../../context/AppContext';
+import { QuickTaskDialog } from '../tasks/QuickTaskDialog';
 import { toPersianDigits } from '../../lib/jalali';
 import { isoToJalaliParts, JALALI_MONTHS } from '../../lib/taskDates';
 import { isoDay } from '../../lib/adminStats';
@@ -35,6 +36,7 @@ export const ChatView: React.FC<{ initialPeer?: string; onPeerChange?: (id: stri
   const [groupsOpen, setGroupsOpen] = useState(false);
   const isManager = currentUser.role === 'SUPER_ADMIN' || currentUser.canSignOfficialLetters === true;
   const [peer, setPeer] = useState(initialPeer);
+  const [taskFrom, setTaskFrom] = useState<{ id: string; text: string; from: string } | null>(null);
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
@@ -280,6 +282,9 @@ export const ChatView: React.FC<{ initialPeer?: string; onPeerChange?: (id: stri
                         {isGroupPeer && !mine && <div className="text-[11px] font-black text-[#6E1B1B] mb-0.5">{nameOf(m.from)}</div>}
                         <div className="text-[13px] leading-6 whitespace-pre-wrap break-words">{toPersianDigits(m.text)}</div>
                         <div className="flex items-center justify-end gap-1 mt-0.5 text-[10px] text-[#8C6F66]">
+                          {currentUser.canUseTasks !== false && (
+                            <button type="button" onClick={() => setTaskFrom({ id: m.id, text: m.text, from: nameOf(m.from) })} title="ساخت وظیفه از این پیام" aria-label="ساخت وظیفه از این پیام" className="ml-auto text-[#8C6F66] hover:text-sky-700 cursor-pointer" data-chat-make-task><ListChecks className="w-3.5 h-3.5" /></button>
+                          )}
                           <span>{timeOf(m.at)}</span>
                           {mine && <Ticks read={m.read} />}
                         </div>
@@ -289,6 +294,7 @@ export const ChatView: React.FC<{ initialPeer?: string; onPeerChange?: (id: stri
                 );
               })}
               <div ref={endRef} />
+              {taskFrom && <QuickTaskDialog source={{ kind: 'chat', id: peer, title: `پیام ${taskFrom.from} در گفتگو` }} defaultTitle={taskFrom.text.replace(/\s+/g, ' ')} defaultBody={`پیام از ${taskFrom.from}:\n${taskFrom.text}`} onClose={() => setTaskFrom(null)} />}
             </div>
             <div className="h-[68px] shrink-0" aria-hidden />
             <div
