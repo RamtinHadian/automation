@@ -15,6 +15,7 @@ import (
 func registerTaskPrefs(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/task-prefs", auth.Require(taskPrefsGet))
 	mux.HandleFunc("PUT /api/task-prefs", auth.Require(taskPrefsPut))
+	mux.HandleFunc("PUT /api/task-columns", auth.Require(taskColumnsPut))
 }
 
 func taskPrefsGet(w http.ResponseWriter, r *http.Request) {
@@ -38,7 +39,11 @@ func taskPrefsGet(w http.ResponseWriter, r *http.Request) {
 			templates = append(templates, m)
 		}
 	}
-	httpx.JSON(w, http.StatusOK, jsonx.M{"stars": stars, "templates": templates, "mayShare": me.IsAdmin() || jsonx.Bool(me.M, "canSignOfficialLetters")})
+	columns := jsonx.Arr(settingDoc(ctx, "taskColumns"), "items")
+	if columns == nil {
+		columns = []any{}
+	}
+	httpx.JSON(w, http.StatusOK, jsonx.M{"columns": columns, "stars": stars, "templates": templates, "mayShare": me.IsAdmin() || jsonx.Bool(me.M, "canSignOfficialLetters")})
 }
 
 // taskTemplateClean keeps only what a template may hold.
@@ -146,4 +151,41 @@ func taskPrefsPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.OK(w)
+}
+
+// The columns of the task board. Empty list = the four ready-made ones (by status). A column only sorts the cards: moving a card into
+// one never finishes the task. Only an administrator or the CEO sets them; they are the same for everybody (settings key «taskColumns»).
+func taskColumnsPut(w http.ResponseWriter, r *http.Request) {
+	me := auth.Current(r)
+	if !(me.IsAdmin() || jsonx.Bool(me.M, "canSignOfficialLetters")) {
+		httpx.Forbidden(w)
+		return
+	}
+	body, ok := httpx.ReadBody(w, r)
+	if !ok {
+		return
+	}
+	items := []any{}
+	seen := map[string]bool{}
+	for _, v := range jsonx.Arr(body, "columns") {
+		m, good := v.(map[string]any)
+		if !good || len(items) >= 12 {
+			continue
+		}
+		id, name := clean(jsonx.Str(m, "id"), 40), clean(jsonx.Str(m, "name"), 40)
+		if id == "" || name == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		pct := int(jsonx.Num(m["percent"]))
+		if pct < 0 {
+			pct = 0
+		}
+		if pct > 100 {
+			pct = 100
+		}
+		items = append(items, jsonx.M{"id": id, "name": name, "percent": pct, "color": clean(jsonx.Str(m, "color"), 20)})
+	}
+	saveSettingDoc(r.Context(), "taskColumns", jsonx.M{"items": items})
+	httpx.JSON(w, http.StatusOK, jsonx.M{"ok": true, "columns": items})
 }

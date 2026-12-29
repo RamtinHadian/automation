@@ -237,6 +237,11 @@ func fireReminders(ctx context.Context) {
 		if body == "" {
 			body = "زمان یادآور شما رسیده است."
 		}
+		if strings.HasPrefix(d.id, "rmtk-") { // the reminder of a task: a click opens the task itself, and the administrator may switch its SMS on
+			tid := strings.TrimSuffix(strings.TrimPrefix(d.id, "rmtk-"), "-"+d.user)
+			notify.Notify(ctx, []string{d.user}, notify.Note{Kind: "task", Label: "یادآور وظیفه", Title: d.title, Body: body, Ref: ref("task", tid), From: "یادآور", Repeat: true}, "")
+			continue
+		}
 		notify.Notify(ctx, []string{d.user}, notify.Note{Kind: "alert", Label: "یادآور", Title: d.title, Body: body, Ref: ref("reminder", d.id), From: "یادآور", Repeat: true}, "")
 	}
 }

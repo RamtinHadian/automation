@@ -667,6 +667,11 @@ export interface Task {
   /** the task this one was repeated from / the one made after it */
   sourceTaskId?: string;
   nextTaskId?: string;
+  /** the board column the card sits in (custom columns; the status is never changed by moving a card) */
+  columnId?: string;
+  /** who finished it (set by the server) */
+  completedById?: string;
+  completedByName?: string;
 }
 
 export interface LetterReferral {

@@ -41,6 +41,7 @@ export const EVENTS: { label: string; kind: NotificationKind; group: string }[] 
   { label: 'نظر جدید', kind: 'task', group: 'وظایف' },
   { label: 'موعد امروز', kind: 'task', group: 'وظایف' },
   { label: 'موعد گذشته', kind: 'task', group: 'وظایف' },
+  { label: 'یادآور وظیفه', kind: 'task', group: 'وظایف' },
   { label: 'گزارش روزانه', kind: 'task', group: 'وظایف' },
   { label: 'پیگیری جدید', kind: 'task', group: 'مشتریان' },
   { label: 'پیگیری امروز', kind: 'task', group: 'مشتریان' },

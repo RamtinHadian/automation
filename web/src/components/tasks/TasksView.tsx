@@ -23,10 +23,21 @@ import {
   Star,
   Repeat,
   ArrowDownUp,
+  LayoutDashboard,
+  BarChart3,
+  CheckCheck,
+  Columns3,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { DailyReportsView } from './DailyReportsView';
 import { TaskModal } from './TaskModal';
+import { TaskCalendar } from './TaskCalendar';
+import { TaskDashboard } from './TaskDashboard';
+import { TaskDoneTimeline } from './TaskDoneTimeline';
+import { TaskMonitor } from './TaskMonitor';
 import { Task, TaskPriority, TaskStatus, User } from '../../types';
 import { toPersianDigits } from '../../lib/jalali';
 import { dragStartCard, droppedCard, moveAllowed } from '../../lib/dragGuard';
@@ -37,8 +48,10 @@ import { formatTaskDate, isOverdue, todayIso } from '../../lib/taskDates';
 import {
   CARTABLE,
   CartableKey,
+  DONE_COLUMN,
   PRIORITY_LABEL,
   STATUS_LABEL,
+  TaskColumn,
   TaskTemplate,
   approvesIt,
   cartableGroup,
@@ -48,6 +61,7 @@ import {
   markSeen,
   printTaskList,
   recurrenceText,
+  taskProgress,
   whenText,
 } from '../../lib/taskKit';
 
@@ -97,7 +111,7 @@ const emptyTask = (me: User): Task => ({
   updatedAt: nowIso(),
 });
 
-type Mode = 'tasks' | 'cartable' | 'follow';
+type Mode = 'tasks' | 'cartable' | 'follow' | 'calendar' | 'dashboard' | 'done' | 'monitor';
 type SortKey = 'updated' | 'created' | 'due';
 interface Filters {
   status: 'ALL' | 'OPEN' | 'LATE' | TaskStatus;
@@ -111,7 +125,17 @@ interface Filters {
 }
 const NO_FILTERS: Filters = { status: 'ALL', assignee: '', creator: '', tag: '', project: '', customer: '' };
 
-const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
+const TITLES: Record<Mode, [string, string]> = {
+  tasks: ['مدیریت وظایف', 'تعریف وظیفه، واگذاری به همکاران و پیگیری وضعیت انجام کار'],
+  cartable: ['کارتابل من', 'کارهای شما، خودکار گروه‌بندی‌شده: چه چیزی تازه است، چه چیزی منتظر شماست و چه چیزی دیر شده.'],
+  follow: ['پیگیری از دیگران', 'کارهایی که شما سپرده‌اید یا باید تأیید کنید، به تفکیک هر همکار.'],
+  calendar: ['تقویم وظایف', 'وظایف هر روز در تقویم شمسی؛ روی یک روز بزنید تا برایش وظیفه بسازید.'],
+  dashboard: ['داشبورد', 'کارهای امروز، تأخیردار و قابل پیگیری و پرکارترین همکاران.'],
+  done: ['انجام‌شده‌های روزانه', 'چه کسی، چه ساعتی، چه کاری را تمام کرد.'],
+  monitor: ['مانیتورینگ مدیر', 'ایجادشده و انجام‌شده، تأخیر و عملکرد هر نفر و هر پروژه.'],
+};
+
+const TasksBoard: React.FC<{ mode: Mode; goTab: (t: string) => void }> = ({ mode, goTab }) => {
   const { tasks, setTasks, staffList, currentUser, showToast, departments, customers } = useAppContext();
   const isAdmin = currentUser.role === 'SUPER_ADMIN';
   // a unit manager manages the tasks of the unit's people like their creator
@@ -134,9 +158,11 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
   const [stars, setStars] = useState<string[]>([]);
   const [templates, setTemplates] = useState<TaskTemplate[]>([]);
   const [mayShare, setMayShare] = useState(false);
+  const [columns, setColumns] = useState<TaskColumn[]>([]);
+  const [editColumns, setEditColumns] = useState<TaskColumn[] | null>(null);
   useEffect(() => {
     let alive = true;
-    api.taskPrefs().then((p) => { if (alive) { setStars(p.stars || []); setTemplates(p.templates || []); setMayShare(!!p.mayShare); } }).catch(() => undefined);
+    api.taskPrefs().then((p) => { if (alive) { setStars(p.stars || []); setTemplates(p.templates || []); setMayShare(!!p.mayShare); setColumns(p.columns || []); } }).catch(() => undefined);
     return () => { alive = false; };
   }, []);
   const savePrefs = (nextStars: string[], nextTemplates: TaskTemplate[]) => {
@@ -178,8 +204,22 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks]);
   const [dragId, setDragId] = useState<string | null>(null);
-  const [dragOver, setDragOver] = useState<TaskStatus | null>(null);
-  const [mobileCol, setMobileCol] = useState<TaskStatus>('TODO');
+  const [dragOver, setDragOver] = useState<string | null>(null);
+  const [mobileCol, setMobileCol] = useState<string>('TODO');
+  const custom = columns.length > 0;
+  /** the columns of the board: the ones the administrator made (plus a fixed «done» one) or the four ready-made ones */
+  const cols = useMemo(
+    () =>
+      custom
+        ? [
+            ...columns.map((c) => ({ id: c.id, label: c.name, dot: 'bg-sky-500', head: 'text-sky-700', hint: 'کارت‌هایی که در این مرحله‌اند؛ جابه‌جایی کارت وضعیت وظیفه را عوض نمی‌کند.', percent: c.percent as number | undefined })),
+            { id: DONE_COLUMN, label: 'انجام شده', dot: 'bg-emerald-500', head: 'text-emerald-700', hint: STATUS_HINT.DONE, percent: 100 as number | undefined },
+          ]
+        : STATUSES.map((c) => ({ ...c, hint: STATUS_HINT[c.id], percent: undefined as number | undefined })),
+    [columns, custom]
+  );
+  const columnOf = (t: Task): string => (custom ? (t.status === 'DONE' ? DONE_COLUMN : columns.some((c) => c.id === t.columnId) ? (t.columnId as string) : columns[0].id) : t.status);
+  const activeMobile = cols.some((c) => c.id === mobileCol) ? mobileCol : cols[0].id;
 
   const userById = useMemo(() => new Map(staffList.map((u) => [u.id, u])), [staffList]);
   const nameOf = (id: string) => userById.get(id)?.fullName || '';
@@ -304,6 +344,33 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
     saveTask({ ...t, status });
   };
 
+  /** a card dropped on a column: it never finishes the task by itself (finishing is asked) */
+  const dropOn = async (id: string, colId: string) => {
+    const t = tasks.find((x) => x.id === id);
+    if (!t) return;
+    if (!canMove(t)) {
+      showToast('فقط سازندهٔ وظیفه یا مسئول انجام آن می‌تواند وضعیت را تغییر دهد.');
+      return;
+    }
+    if (colId === 'DONE' || colId === DONE_COLUMN) {
+      if (t.status === 'DONE') return;
+      if (!(await askConfirm(`وظیفهٔ «${t.title}» تمام شده است؟`))) return;
+      moveTask(id, 'DONE');
+      return;
+    }
+    if (!custom) {
+      moveTask(id, colId as TaskStatus);
+      return;
+    }
+    if (t.status === 'DONE') {
+      if (!(await askConfirm(`وظیفهٔ «${t.title}» دوباره باز شود؟`))) return;
+      saveTask({ ...t, status: 'TODO', columnId: colId });
+      return;
+    }
+    if (t.columnId === colId || (!t.columnId && columns[0]?.id === colId)) return;
+    saveTask({ ...t, columnId: colId });
+  };
+
   const archiveTask = (t: Task, archived: boolean) => {
     saveTask({ ...t, archived });
     setEditing(null);
@@ -408,7 +475,10 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
           <span className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full border ${p.cls}`}>{p.label}</span>
         </div>
         {t.description && <p className="text-[11px] text-[#8C6F66] leading-5 line-clamp-2">{t.description}</p>}
-        <div className="flex items-center flex-wrap gap-1.5">{chips(t)}</div>
+        <div className="flex items-center flex-wrap gap-1.5">
+          {custom && <span className={`px-1.5 py-0.5 rounded-md border text-[10px] font-black ${t.status === 'DONE' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : t.status === 'REVIEW' ? 'bg-amber-50 text-amber-800 border-amber-200' : t.status === 'IN_PROGRESS' ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-slate-50 text-slate-600 border-slate-200'}`}>{STATUS_LABEL[t.status]}</span>}
+          {chips(t)}
+        </div>
         <div className="flex items-center flex-wrap gap-2 text-[10px] font-bold text-[#8C6F66]">
           {t.dueDate && (
             <span className={`inline-flex items-center gap-1 ${overdue ? 'text-rose-600' : ''}`}>
@@ -536,9 +606,9 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-black text-lg text-[#3A241F]">{mode === 'cartable' ? 'کارتابل من' : mode === 'follow' ? 'پیگیری از دیگران' : 'مدیریت وظایف'}</h2>
+          <h2 className="font-black text-lg text-[#3A241F]">{TITLES[mode][0]}</h2>
           <p className="text-xs text-[#8C6F66] mt-0.5">
-            {mode === 'cartable' ? 'کارهای شما، خودکار گروه‌بندی‌شده: چه چیزی تازه است، چه چیزی منتظر شماست و چه چیزی دیر شده.' : mode === 'follow' ? 'کارهایی که شما سپرده‌اید یا باید تأیید کنید، به تفکیک هر همکار.' : 'تعریف وظیفه، واگذاری به همکاران و پیگیری وضعیت انجام کار'}
+            {TITLES[mode][1]}
           </p>
         </div>
         {newButton}
@@ -566,6 +636,7 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
       )}
 
       {/* Toolbar */}
+      {(mode === 'tasks' || mode === 'cartable' || mode === 'follow') && (
       <div className="flex flex-col lg:flex-row lg:items-center gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-[#8C6F66] absolute right-3.5 top-1/2 -translate-y-1/2" />
@@ -611,9 +682,15 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
             <button type="button" onClick={doPrint} title="چاپ فهرست (با همین فیلترها)" className={`${sel} inline-flex items-center gap-1.5`} data-task-print>
               <Printer className="w-3.5 h-3.5" /> چاپ
             </button>
+            {mayShare && (
+              <button type="button" onClick={() => setEditColumns(columns.length ? columns.map((c) => ({ ...c })) : [])} title="ستون‌های تابلو" className={`${sel} inline-flex items-center gap-1.5`} data-columns-edit>
+                <Columns3 className="w-3.5 h-3.5" /> ستون‌ها
+              </button>
+            )}
           </div>
         )}
       </div>
+      )}
 
       {mode === 'tasks' && showFilters && (
         <div className="bg-white border border-[#EBDBCE] rounded-3xl p-3.5 sm:p-4 space-y-3" data-filter-panel>
@@ -708,6 +785,12 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
         </div>
       )}
 
+      {/* ---------- phase 2 pages ---------- */}
+      {mode === 'calendar' && <TaskCalendar tasks={tasks} staff={staffList.filter((u) => u.isActive)} me={currentUser} onOpen={openTask} onNew={(iso) => setEditing({ task: { ...emptyTask(currentUser), dueDate: iso }, isNew: true })} />}
+      {mode === 'dashboard' && <TaskDashboard tasks={tasks} staff={staffList} me={currentUser} onOpen={openTask} goTab={goTab} />}
+      {mode === 'done' && <TaskDoneTimeline tasks={tasks} staff={staffList} me={currentUser} onOpen={openTask} />}
+      {mode === 'monitor' && <TaskMonitor tasks={tasks} staff={staffList} columns={columns} onOpen={openTask} />}
+
       {/* ---------- the cartable ---------- */}
       {mode === 'cartable' && (
         <div className="space-y-4" data-cartable>
@@ -763,15 +846,15 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
       {/* ---------- board / list ---------- */}
       {mode === 'tasks' && view === 'board' && (
         <div className="md:hidden flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
-          {STATUSES.map((c) => {
-            const n = visible.filter((t) => t.status === c.id).length;
+          {cols.map((c) => {
+            const n = visible.filter((t) => columnOf(t) === c.id).length;
             return (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => setMobileCol(c.id)}
                 className={`shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-2xl text-[11px] font-black border transition-all cursor-pointer ${
-                  mobileCol === c.id ? 'bg-white border-sky-300 text-sky-700 shadow-2xs' : 'bg-[#FAF5F1] border-[#EBDBCE] text-[#8C6F66]'
+                  activeMobile === c.id ? 'bg-white border-sky-300 text-sky-700 shadow-2xs' : 'bg-[#FAF5F1] border-[#EBDBCE] text-[#8C6F66]'
                 }`}
               >
                 <span className={`w-2 h-2 rounded-full ${c.dot}`} />
@@ -785,8 +868,8 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
 
       {mode === 'tasks' && view === 'board' && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch" data-kanban>
-          {STATUSES.map((col) => {
-            const items = visible.filter((t) => t.status === col.id);
+          {cols.map((col) => {
+            const items = visible.filter((t) => columnOf(t) === col.id);
             return (
               <div
                 key={col.id}
@@ -797,11 +880,11 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
                 onDragLeave={() => setDragOver((c) => (c === col.id ? null : c))}
                 onDrop={(e) => {
                   const id = droppedCard(e, dragId);
-                  if (id && moveAllowed(id)) moveTask(id, col.id);
+                  if (id && moveAllowed(id)) void dropOn(id, col.id);
                   setDragId(null);
                   setDragOver(null);
                 }}
-                className={`${col.id === mobileCol ? '' : 'hidden'} md:block rounded-3xl p-3 space-y-3 border transition-colors min-h-[120px] ${
+                className={`${col.id === activeMobile ? '' : 'hidden'} md:block rounded-3xl p-3 space-y-3 border transition-colors min-h-[120px] ${
                   dragOver === col.id ? 'bg-sky-50 border-sky-300' : 'bg-[#FAF5F1]/70 border-[#EBDBCE]/70'
                 }`}
               >
@@ -814,13 +897,19 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
                     {toPersianDigits(items.length)}
                   </span>
                 </div>
+                {col.percent !== undefined && (
+                  <div className="px-1" data-col-progress={col.id}>
+                    <div className="flex items-center justify-between text-[10px] font-black text-[#8C6F66] mb-1"><span>پیشرفت این مرحله</span><span>{toPersianDigits(col.percent)}٪</span></div>
+                    <div className="h-1.5 rounded-full bg-white border border-[#EBDBCE] overflow-hidden"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${col.percent}%` }} /></div>
+                  </div>
+                )}
                 {items.map((t) => (
                   <React.Fragment key={t.id}>{renderCard(t)}</React.Fragment>
                 ))}
                 {items.length === 0 && (
                   <div className="text-center py-6 px-3 border border-dashed border-[#EBDBCE] rounded-2xl space-y-1" data-empty-column={col.id}>
                     <div className="text-[11px] text-gray-500 font-black">{col.label}: وظیفه‌ای وجود ندارد</div>
-                    <div className="text-[10px] text-gray-400 font-bold leading-5">{STATUS_HINT[col.id]}</div>
+                    <div className="text-[10px] text-gray-400 font-bold leading-5">{col.hint}</div>
                   </div>
                 )}
               </div>
@@ -861,6 +950,44 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
         </div>
       )}
 
+      {editColumns && (
+        <div className="fixed inset-0 z-[80] bg-black/40 flex items-center justify-center p-3" onClick={() => setEditColumns(null)} data-columns-modal>
+          <div className="bg-white rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="font-black text-sm text-[#3A241F]">ستون‌های تابلو</div>
+            <p className="text-[11px] font-bold text-[#8C6F66] leading-6">ستون‌ها فقط کارت‌ها را دسته می‌کنند؛ جابه‌جایی کارت هیچ‌وقت وظیفه را «تمام‌شده» نمی‌کند. ستون «انجام شده» همیشه آخر است. «پیشرفت» یعنی وظیفه‌ای که در این ستون است چند درصد پیش رفته. اگر هیچ ستونی نسازید، چهار ستون آمادهٔ وضعیت‌ها نشان داده می‌شود.</p>
+            {editColumns.map((c, i) => (
+              <div key={c.id} className="flex items-center gap-2" data-column-row>
+                <input value={c.name} maxLength={40} onChange={(e) => setEditColumns(editColumns.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="نام ستون" className="flex-1 min-w-0 px-3 py-2 border border-[#EBDBCE] rounded-xl text-xs font-bold" />
+                <input type="number" min={0} max={100} value={c.percent} onChange={(e) => setEditColumns(editColumns.map((x, j) => (j === i ? { ...x, percent: Math.max(0, Math.min(100, Number(e.target.value) || 0)) } : x)))} className="w-16 px-2 py-2 border border-[#EBDBCE] rounded-xl text-xs font-bold text-center" title="درصد پیشرفت" />
+                <span className="text-[11px] font-black text-[#8C6F66]">٪</span>
+                <button type="button" disabled={i === 0} onClick={() => { const a = [...editColumns]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; setEditColumns(a); }} className="p-1.5 rounded-lg border border-[#EBDBCE] disabled:opacity-30 cursor-pointer"><ArrowUp className="w-3.5 h-3.5" /></button>
+                <button type="button" disabled={i === editColumns.length - 1} onClick={() => { const a = [...editColumns]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; setEditColumns(a); }} className="p-1.5 rounded-lg border border-[#EBDBCE] disabled:opacity-30 cursor-pointer"><ArrowDown className="w-3.5 h-3.5" /></button>
+                <button type="button" onClick={async () => { if (await askConfirm(`ستون «${c.name || 'بدون نام'}» حذف شود؟ کارت‌هایش به ستون اول می‌روند.`)) setEditColumns(editColumns.filter((_, j) => j !== i)); }} className="p-1.5 rounded-lg border border-rose-200 text-rose-600 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
+              </div>
+            ))}
+            <button type="button" disabled={editColumns.length >= 12} onClick={() => setEditColumns([...editColumns, { id: uid('col'), name: '', percent: Math.min(90, editColumns.length * 25) }])} className="w-full py-2 rounded-xl border border-dashed border-sky-300 text-sky-700 text-xs font-black cursor-pointer disabled:opacity-40">+ ستون تازه</button>
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <button type="button" onClick={() => setEditColumns(null)} className="px-4 py-2 rounded-xl border border-[#EBDBCE] text-xs font-black cursor-pointer">انصراف</button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const list = editColumns.filter((c) => c.name.trim()).map((c) => ({ ...c, name: c.name.trim() }));
+                  try {
+                    const r = await api.taskColumnsSave(list);
+                    setColumns(r.columns || []);
+                    setEditColumns(null);
+                    showToast(list.length ? 'ستون‌های تابلو ذخیره شد.' : 'ستون‌های آماده برگشت.');
+                  } catch {
+                    showToast('ذخیره نشد؛ دوباره امتحان کنید.');
+                  }
+                }}
+                className="px-5 py-2 rounded-xl bg-sky-600 text-white text-xs font-black cursor-pointer"
+              >ذخیره</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {editing && (
         <TaskModal
           key={editing.task.id}
@@ -895,11 +1022,11 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
   );
 };
 
-type TabId = 'tasks' | 'cartable' | 'follow' | 'reports';
+type TabId = 'dashboard' | 'tasks' | 'cartable' | 'follow' | 'calendar' | 'done' | 'monitor' | 'reports';
 
 /** Tasks area: the task board, the cartable, the follow-up page and the daily report system, switched by tabs. */
 export const TasksView: React.FC = () => {
-  const { currentUser: me } = useAppContext();
+  const { currentUser: me, departments } = useAppContext();
   const [tab, setTab] = useState<TabId>(() => {
     try {
       return sessionStorage.getItem('tasks_subtab') === 'reports' ? 'reports' : 'tasks';
@@ -929,12 +1056,18 @@ export const TasksView: React.FC = () => {
   }, []);
 
   const ALL: [TabId, string, React.ElementType, string][] = [
+    ['dashboard', 'داشبورد', LayoutDashboard, 'tasks.dashboard'],
     ['tasks', 'وظایف', ListChecks, 'tasks.list'],
     ['cartable', 'کارتابل', Inbox, 'tasks.cartable'],
     ['follow', 'پیگیری', UserCheck, 'tasks.follow'],
+    ['calendar', 'تقویم', CalendarDays, 'tasks.calendar'],
+    ['done', 'انجام‌شده‌ها', CheckCheck, 'tasks.done'],
+    ['monitor', 'مانیتورینگ', BarChart3, 'tasks.monitor'],
     ['reports', 'گزارش روزانه', FileText, 'tasks.reports'],
   ];
-  const allowed = ALL.filter(([, , , perm]) => canSub(me, perm));
+  // the manager's page is for administrators, the CEO and unit managers (and whoever the console gives the right to)
+  const isBoss = me.role === 'SUPER_ADMIN' || me.canSignOfficialLetters === true || departments.some((d) => d.managerId === me.id);
+  const allowed = ALL.filter(([id, , , perm]) => canSub(me, perm) && (id !== 'monitor' || isBoss));
   const current: TabId = allowed.some(([id]) => id === tab) ? tab : allowed[0]?.[0] ?? 'tasks';
 
   return (
@@ -947,7 +1080,7 @@ export const TasksView: React.FC = () => {
       ) : current === 'reports' ? (
         <DailyReportsView />
       ) : (
-        <TasksBoard key={current} mode={current} />
+        <TasksBoard key={current} mode={current} goTab={(t) => setTab(t as TabId)} />
       )}
     </div>
   );

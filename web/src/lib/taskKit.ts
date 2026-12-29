@@ -181,3 +181,54 @@ export function copyOfTask(src: Task, me: { id: string; fullName: string }, assi
     recurrence: src.recurrence ? { ...src.recurrence, n: undefined } : undefined,
   };
 }
+
+// ---------- phase 2: the board columns, the Jalali month, the progress of a task ----------
+
+/** A column of the task board set by the administrator. It only sorts cards; moving a card into it never finishes the task. */
+export interface TaskColumn {
+  id: string;
+  name: string;
+  /** how far along a task in this column is, 0–100 */
+  percent: number;
+  color?: string;
+}
+export const DONE_COLUMN = '__done';
+
+/** how far along a task is: finished = 100; otherwise what its board column says (if the board has columns), else the ticked part of its checklist */
+export function taskProgress(t: Task, columns: TaskColumn[] = []): number {
+  if (t.status === 'DONE') return 100;
+  const col = columns.find((c) => c.id === t.columnId);
+  if (col) return col.percent;
+  if (t.checklist.length > 0) return Math.round((t.checklist.filter((c) => c.done).length / t.checklist.length) * 100);
+  return 0;
+}
+
+/** the number of days of a Jalali month (the last month is 30 days in a leap year) */
+export function jalaliMonthDays(jy: number, jm: number): number {
+  const first = jalaliPartsToIso(jy, jm, 1);
+  const next = jm === 12 ? jalaliPartsToIso(jy + 1, 1, 1) : jalaliPartsToIso(jy, jm + 1, 1);
+  return Math.round((Date.parse(next) - Date.parse(first)) / 86400000);
+}
+
+/** the cells of a Jalali month, a week per row starting on Saturday; null = a day of the neighbouring month */
+export function jalaliMonthGrid(jy: number, jm: number): (string | null)[][] {
+  const days = jalaliMonthDays(jy, jm);
+  const first = jalaliPartsToIso(jy, jm, 1);
+  const lead = (new Date(first + 'T00:00:00Z').getUTCDay() + 1) % 7; // Saturday = 0
+  const cells: (string | null)[] = Array(lead).fill(null);
+  for (let d = 1; d <= days; d++) cells.push(jalaliPartsToIso(jy, jm, d));
+  while (cells.length % 7) cells.push(null);
+  const rows: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
+  return rows;
+}
+
+/** the local calendar day (yyyy-mm-dd) of a moment given as an ISO time */
+export const localDayOf = (iso: string): string => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+export const localTimeOf = (iso: string): string => {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};

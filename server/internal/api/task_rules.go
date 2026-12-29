@@ -220,7 +220,7 @@ func taskSanitize(ctx context.Context, doc jsonx.M) string {
 	} else {
 		delete(doc, "tags")
 	}
-	for k, n := range map[string]int{"project": 80, "customerId": 80, "customerName": 120} {
+	for k, n := range map[string]int{"project": 80, "customerId": 80, "customerName": 120, "columnId": 40} {
 		if v := clean(jsonx.Str(doc, k), n); v != "" {
 			doc[k] = v
 		} else {
@@ -363,8 +363,18 @@ func taskApply(ctx context.Context, me auth.User, exists bool, before, data, doc
 	}
 	if jsonx.Str(doc, "status") != "DONE" {
 		delete(doc, "completedAt")
-	} else if jsonx.Str(doc, "completedAt") == "" {
-		doc["completedAt"] = nowISO()
+		delete(doc, "completedById")
+		delete(doc, "completedByName")
+	} else {
+		if jsonx.Str(doc, "completedAt") == "" {
+			doc["completedAt"] = nowISO()
+		}
+		// who finished it (kept from the first time; the «done today» timeline shows it)
+		if jsonx.Str(before, "completedById") != "" && jsonx.Str(before, "status") == "DONE" {
+			doc["completedById"], doc["completedByName"] = before["completedById"], before["completedByName"]
+		} else {
+			doc["completedById"], doc["completedByName"] = me.ID(), me.Name()
+		}
 	}
 
 	// ---- the fields the server keeps for itself ----
@@ -556,7 +566,7 @@ func taskSpawnNext(ctx context.Context, me auth.User, doc jsonx.M) {
 		return
 	}
 	nd := jsonx.Copy(doc)
-	for _, k := range []string{"completedAt", "archived", "approval", "history", "comments", "attachments", "watcherIds", "nextTaskId", "bookmarkedBy"} {
+	for _, k := range []string{"completedAt", "archived", "approval", "history", "comments", "attachments", "watcherIds", "nextTaskId", "bookmarkedBy", "completedById", "completedByName"} {
 		delete(nd, k)
 	}
 	newID := "task-" + randomHex(6)
