@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Task, User } from '../../types';
 import { toPersianDigits } from '../../lib/jalali';
@@ -22,7 +22,16 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
   const [who, setWho] = useState('');
   const [openOnly, setOpenOnly] = useState(true);
   const wide = typeof window !== 'undefined' && window.matchMedia('(min-width: 640px)').matches;
-  const dayW = wide ? 24 : 18;
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [boxW, setBoxW] = useState(0);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBoxW(el.clientWidth));
+    ro.observe(el);
+    setBoxW(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
 
   const from = jalaliFirst(ym[0], ym[1]);
   const days = useMemo(() => {
@@ -37,6 +46,8 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
     return n;
   }, [ym, span]);
   const to = addDays(from, days - 1);
+  // on a wide screen the days stretch to fill the page (never narrower than the base width)
+  const dayW = Math.max(wide ? 24 : 18, boxW > 0 ? Math.floor(boxW / days) : 0);
   const totalW = days * dayW;
 
   const projects = useMemo(() => [...new Set(tasks.map((t) => t.project).filter(Boolean) as string[])].sort(), [tasks]);
@@ -154,7 +165,7 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
                 )
               )}
             </div>
-            <div className="flex-1 overflow-x-auto" data-gantt-scroll>
+            <div ref={boxRef} className="flex-1 min-w-0 overflow-x-auto" data-gantt-scroll>
               <div className="relative" style={{ width: totalW, height: 52 + rows.length * ROW }}>
                 <div className="flex h-[26px] border-b border-[#EBDBCE]">
                   {heads.map((h) => (<div key={h.label} className="shrink-0 text-center text-[10px] font-black text-[#3A241F] bg-[#FAF5F1] border-l border-[#EBDBCE] leading-[26px]" style={{ width: h.w }}>{h.label}</div>))}
