@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { JalaliDateField } from './JalaliDateField';
 import { Task, User } from '../../types';
 import { toPersianDigits } from '../../lib/jalali';
 import { JALALI_MONTHS, formatTaskDate, isoToJalaliParts, todayIso } from '../../lib/taskDates';
@@ -18,6 +19,9 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
   const tp = isoToJalaliParts(today) || [1405, 1, 1];
   const [ym, setYm] = useState<[number, number]>([tp[0], tp[1]]);
   const [span, setSpan] = useState(2); // months shown
+  const [rFrom, setRFrom] = useState<string | undefined>(undefined); // a range of the user's own (both ends needed)
+  const [rTo, setRTo] = useState<string | undefined>(undefined);
+  const custom = !!rFrom && !!rTo && rTo >= rFrom;
   const [project, setProject] = useState('');
   const [who, setWho] = useState('');
   const [openOnly, setOpenOnly] = useState(true);
@@ -33,8 +37,9 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
     return () => ro.disconnect();
   }, []);
 
-  const from = jalaliFirst(ym[0], ym[1]);
+  const from = custom ? (rFrom as string) : jalaliFirst(ym[0], ym[1]);
   const days = useMemo(() => {
+    if (custom) return Math.min(366, dayDiff(rFrom as string, rTo as string) + 1);
     let n = 0;
     let y = ym[0];
     let m = ym[1];
@@ -44,7 +49,7 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
       if (m > 12) { m = 1; y++; }
     }
     return n;
-  }, [ym, span]);
+  }, [ym, span, custom, rFrom, rTo]);
   const to = addDays(from, days - 1);
   // on a wide screen the days stretch to fill the page (never narrower than the base width)
   const dayW = Math.max(wide ? 24 : 18, boxW > 0 ? Math.floor(boxW / days) : 0);
@@ -95,7 +100,7 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
     if (boxRef.current) boxRef.current.scrollLeft = 0;
     const r = rootRef.current;
     if (r && r.getBoundingClientRect().top < 0) r.scrollIntoView({ block: 'start' });
-  }, [ym, span, project, who, openOnly]);
+  }, [ym, span, project, who, openOnly, rFrom, rTo]);
   const go = (n: number) => {
     let y = ym[0];
     let m = ym[1] + n;
@@ -107,18 +112,18 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
   const isLate = (t: Task) => !!t.dueDate && t.status !== 'DONE' && t.dueDate < today;
 
   // month and day headers
+  const dayCells = useMemo(() => Array.from({ length: days }, (_, i) => addDays(from, i)), [from, days]);
   const heads = useMemo(() => {
     const out: { label: string; w: number }[] = [];
-    let y = ym[0];
-    let m = ym[1];
-    for (let i = 0; i < span; i++) {
-      out.push({ label: `${JALALI_MONTHS[m - 1]} ${toPersianDigits(y)}`, w: jalaliMonthDays(y, m) * dayW });
-      m++;
-      if (m > 12) { m = 1; y++; }
-    }
+    dayCells.forEach((d) => {
+      const p = isoToJalaliParts(d);
+      const label = p ? `${JALALI_MONTHS[p[1] - 1]} ${toPersianDigits(p[0])}` : '';
+      const last = out[out.length - 1];
+      if (last && last.label === label) last.w += dayW;
+      else out.push({ label, w: dayW });
+    });
     return out;
-  }, [ym, span, dayW]);
-  const dayCells = useMemo(() => Array.from({ length: days }, (_, i) => addDays(from, i)), [from, days]);
+  }, [dayCells, dayW]);
   const sel = 'px-3 py-2 bg-white border border-[#EBDBCE] rounded-xl text-[11px] font-black text-[#3A241F] outline-hidden cursor-pointer min-w-0';
 
   return (
@@ -153,6 +158,12 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
         <label className="inline-flex items-center gap-1.5 text-[11px] font-black text-[#503730] cursor-pointer"><input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} /> فقط باز</label>
       </div>
 
+      <div className="flex flex-wrap items-end gap-2 bg-white border border-[#EBDBCE] rounded-2xl p-2.5" data-gantt-range>
+        <div className="min-w-[200px] flex-1"><div className="text-[10px] font-black text-[#8C6F66] mb-1">از تاریخ</div><JalaliDateField value={rFrom} onChange={setRFrom} /></div>
+        <div className="min-w-[200px] flex-1"><div className="text-[10px] font-black text-[#8C6F66] mb-1">تا تاریخ</div><JalaliDateField value={rTo} onChange={setRTo} /></div>
+        {(rFrom || rTo) && <button type="button" onClick={() => { setRFrom(undefined); setRTo(undefined); }} className="px-3 py-2 text-[11px] font-black text-rose-600 cursor-pointer">پاک‌کردن بازه</button>}
+        {(rFrom || rTo) && !custom && <span className="text-[10px] font-bold text-amber-700">هر دو تاریخ را بگذارید (پایان نباید پیش از شروع باشد).</span>}
+      </div>
       <div className="flex flex-wrap items-center gap-3 text-[10px] font-bold text-[#503730]">
         {[['#94a3b8', 'انجام نشده'], ['#0ea5e9', 'در حال انجام'], ['#f59e0b', 'در انتظار بررسی'], ['#10b981', 'انجام شده'], ['#e11d48', 'تأخیردار']].map(([c, l]) => (
           <span key={l} className="inline-flex items-center gap-1"><span className="w-3 h-3 rounded" style={{ background: c }} />{l}</span>
