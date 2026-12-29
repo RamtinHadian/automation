@@ -155,14 +155,15 @@ export const SepidarView: React.FC = () => {
 
   const dealRows = deals.filter((d: any) => d.proformaNumber && matchesAll(d, q));
   // the pre-invoices Sepidar itself holds and Hoormand did not send (typed in Sepidar, or sent from another place)
+  // these two maps must exist BEFORE the quotations are filtered below (they were declared after it: the page crashed to a blank screen when Sepidar had a quotation without a customer name)
+  const balances = new Map<number, any>((st.cache?.balances?.items || []).map((b) => [b.CustomerID, b]));
+  const customerOfSepidar = new Map<number, string>();
+  st.links.filter((l) => l.kind === 'customer').forEach((l) => customerOfSepidar.set(l.sepidarId, customers.find((c) => c.id === l.ref)?.name || ''));
   const tiedQuotations = new Set(st.links.filter((l) => l.kind === 'quotation').map((l) => l.sepidarId));
   const sepidarQuotes = (st.cache?.quotations?.items || []).filter((x: any) => !tiedQuotations.has(x.ID ?? x.QuotationID) && matchesAll(x, q, x.CustomerName || balances.get(x.CustomerRef)?.Title || customerOfSepidar.get(x.CustomerRef) || ''));
   const custRows = customers.filter((c) => matchesAll(c, q));
-  const balances = new Map<number, any>((st.cache?.balances?.items || []).map((b) => [b.CustomerID, b]));
   const accountName = new Map<number, string>((st.cache?.bankAccounts?.items || []).map((a) => [a.BankAccountID, a.DlTitle]));
   void accountName;
-  const customerOfSepidar = new Map<number, string>();
-  st.links.filter((l) => l.kind === 'customer').forEach((l) => customerOfSepidar.set(l.sepidarId, customers.find((c) => c.id === l.ref)?.name || ''));
   // the customer's name comes from every place that knows it: the invoice itself (the program sends it), the tied Hoormand customer, the balances
   const invoiceCustomer = (i: any): string => i.CustomerName || customerOfSepidar.get(i.CustomerRef) || balances.get(i.CustomerRef)?.Title || '';
   // what is written on an invoice, as the person sees it: the lines of the invoice (code, name, quantity), the date as «۲۸ مهر ۱۴۰۵», the amounts with separators

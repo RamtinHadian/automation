@@ -125,6 +125,7 @@ import { LetterThumbnail } from '../components/letters/LetterThumbnail';
 import { LetterPreviewModal } from '../components/letters/LetterPreviewModal';
 import { PersonPicker, PersonPickerMulti } from '../components/common/PersonPicker';
 import { fontCss } from '../lib/labelFont';
+import ErrorBoundary from '../components/common/ErrorBoundary';
 
 const renderCategoryIcon = (category: FileCategory) => {
   switch (category) {
@@ -1783,7 +1784,7 @@ export default function UserPanel() {
         {mainMenuTab === 'crm' && canAccessCrmMenu && <CrmView />}
         {mainMenuTab === 'warranty' && canAccessWarrantyMenu && canSub(currentUser, 'warranty.warranty') && <WarrantyView />}
         {mainMenuTab === 'warehouse' && canAccessWarehouseMenu && <WarehouseView />}
-        {mainMenuTab === 'sepidar' && canAccessSepidarMenu && <SepidarView />}
+        {mainMenuTab === 'sepidar' && canAccessSepidarMenu && <ErrorBoundary inline><SepidarView /></ErrorBoundary>}
         <VersionNotice enabled={canAccessSepidarMenu && (currentUser.role === 'SUPER_ADMIN' || !!currentUser.canSignOfficialLetters)} />
         {mainMenuTab === 'calls' && canAccessCallsMenu && <CompanyCalls />}
         {mainMenuTab === 'support' && canAccessWarrantyMenu && canSub(currentUser, 'warranty.support') && <SupportView />}

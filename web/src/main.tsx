@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from './lib/router';
 import App from './App';
+import ErrorBoundary from './components/common/ErrorBoundary';
 import 'vazirmatn/Vazirmatn-Variable-font-face.css'; // the font is bundled with the app (no dependency on Google Fonts)
 import './fa-digits.css'; // Latin digits shown with Persian shapes everywhere
 import './index.css';
@@ -18,7 +19,9 @@ applyDirectPrintParams(); // the desktop icon of «چاپ مستقیم» opens t
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <BrowserRouter>
-      <App />
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     </BrowserRouter>
   </React.StrictMode>
 );
