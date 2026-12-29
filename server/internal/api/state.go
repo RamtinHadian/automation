@@ -99,14 +99,14 @@ func state(w http.ResponseWriter, r *http.Request) {
 			if me.Role() == "SUPER_ADMIN" {
 				tasks, err = store.RawList(ctx, `SELECT data FROM tasks ORDER BY created_at DESC`)
 			} else { // the archive is seen by the top admin and by the people who had a part in the task only
-				tasks, err = store.RawList(ctx, `SELECT data FROM tasks WHERE COALESCE(data->>'archived', '') <> 'true' OR creator_id = $1 OR $1 = ANY(assignee_ids) ORDER BY created_at DESC`, id)
+				tasks, err = store.RawList(ctx, `SELECT data FROM tasks WHERE COALESCE(data->>'archived', '') <> 'true' OR creator_id = $1 OR $1 = ANY(assignee_ids) OR data->>'approverId' = $1 OR data->'watcherIds' ? $1 ORDER BY created_at DESC`, id)
 			}
 			if !fail(err) {
 				reports, err = store.RawList(ctx, `SELECT data FROM daily_reports ORDER BY report_date DESC LIMIT 1500`)
 			}
 		} else {
 			mgd := managedStaff(ctx, id)
-			tasks, err = store.RawList(ctx, `SELECT data FROM tasks WHERE creator_id = $1 OR $1 = ANY(assignee_ids) OR creator_id = ANY($2::text[]) OR assignee_ids && $2::text[] ORDER BY created_at DESC`, id, mgd)
+			tasks, err = store.RawList(ctx, `SELECT data FROM tasks WHERE creator_id = $1 OR $1 = ANY(assignee_ids) OR data->>'approverId' = $1 OR data->'watcherIds' ? $1 OR creator_id = ANY($2::text[]) OR assignee_ids && $2::text[] ORDER BY created_at DESC`, id, mgd)
 			if !fail(err) {
 				reports, err = store.RawList(ctx,
 					`SELECT data FROM daily_reports WHERE user_id = $1 OR $1 = ANY(recipient_ids) OR user_id = ANY($2::text[]) ORDER BY report_date DESC LIMIT 600`, id, mgd)

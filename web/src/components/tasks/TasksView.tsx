@@ -1,8 +1,6 @@
 import { managedStaffIds } from '../../lib/unit';
-import { PersonPickerMulti, staffItems } from '../common/PersonPicker';
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
-import { ViewHistory, useViewTracker } from '../common/ViewHistory';
 import { askConfirm } from '../../lib/confirmDialog';
 import { canSub } from '../../lib/permissions';
 import {
@@ -10,8 +8,6 @@ import {
   Search,
   LayoutGrid,
   List,
-  X,
-  Trash2,
   CalendarDays,
   CheckSquare,
   MessageSquare,
@@ -19,27 +15,43 @@ import {
   Clock,
   CheckCircle2,
   ListChecks,
-  User as UserIcon,
   FileText,
-  Archive,
+  Inbox,
+  UserCheck,
+  Filter,
+  Printer,
+  Star,
+  Repeat,
+  ArrowDownUp,
 } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { DailyReportsView } from './DailyReportsView';
-import { CustomerFiles } from '../crm/CustomerFiles';
+import { TaskModal } from './TaskModal';
 import { Task, TaskPriority, TaskStatus, User } from '../../types';
 import { toPersianDigits } from '../../lib/jalali';
 import { dragStartCard, droppedCard, moveAllowed } from '../../lib/dragGuard';
 import { matchesAll } from '../../lib/searchAll';
 import { SubTabs } from '../common/SubTabs';
-import { CalendarButton } from '../common/JalaliCalendar';
+import { JalaliDateField } from './JalaliDateField';
+import { formatTaskDate, isOverdue, todayIso } from '../../lib/taskDates';
 import {
-  JALALI_MONTHS,
-  formatTaskDate,
-  isOverdue,
-  isoToJalaliParts,
-  jalaliPartsToIso,
-  todayIso,
-} from '../../lib/taskDates';
+  CARTABLE,
+  CartableKey,
+  PRIORITY_LABEL,
+  STATUS_LABEL,
+  TaskTemplate,
+  approvesIt,
+  cartableGroup,
+  copyOfTask,
+  isOpen,
+  loadSeen,
+  markSeen,
+  printTaskList,
+  recurrenceText,
+  whenText,
+} from '../../lib/taskKit';
+
+export { JalaliDateField } from './JalaliDateField';
 
 const STATUSES: { id: TaskStatus; label: string; dot: string; head: string }[] = [
   { id: 'TODO', label: 'انجام نشده', dot: 'bg-slate-400', head: 'text-slate-700' },
@@ -52,7 +64,7 @@ const STATUSES: { id: TaskStatus; label: string; dot: string; head: string }[] =
 const STATUS_HINT: Record<TaskStatus, string> = {
   TODO: 'کارهایی که هنوز شروع نشده‌اند؛ تازه تعریف یا واگذار شده‌اند و منتظر شروع‌اند.',
   IN_PROGRESS: 'کارهایی که مسئول انجامشان همین حالا رویشان کار می‌کند.',
-  REVIEW: 'کار انجام شده و منتظر بررسی و تأیید سازندهٔ وظیفه (یا افراد انتخاب‌شده) است.',
+  REVIEW: 'کار انجام شده و منتظر بررسی و تأیید سازندهٔ وظیفه (یا تأییدکنندهٔ نهایی) است.',
   DONE: 'کارهای تمام‌شده؛ بعد از تأیید می‌توانید بایگانی‌شان کنید.',
 };
 
@@ -70,59 +82,6 @@ const nowIso = () => new Date().toISOString();
 /** No person has a picture anywhere in the system: names are always written in full. (Kept so the places that call it need no change.) */
 export const Avatar: React.FC<{ user?: User; size?: number }> = () => null;
 
-/** Jalali date picker (day / month / year selects) that stores a Gregorian yyyy-mm-dd string. */
-export const JalaliDateField: React.FC<{ value?: string; onChange: (iso: string | undefined) => void; disabled?: boolean; minYear?: number; maxYear?: number }> = ({
-  value,
-  onChange,
-  disabled,
-  minYear,
-  maxYear,
-}) => {
-  const parts = value ? isoToJalaliParts(value) : null;
-  const today = isoToJalaliParts(todayIso())!;
-  const [jy, jm, jd] = parts || [today[0], today[1], today[2]];
-  const set = (y: number, m: number, d: number) => onChange(jalaliPartsToIso(y, m, Math.min(d, m <= 6 ? 31 : m <= 11 ? 30 : 29)));
-  const sel = 'flex-1 min-w-[68px] px-2 py-2 bg-white border border-[#EBDBCE] rounded-xl text-xs font-bold text-[#3A241F] outline-hidden focus:ring-2 focus:ring-[#6E1B1B]/20 disabled:opacity-60';
-  // by default last year .. twelve years ahead (due dates); with minYear / maxYear (birth dates) the years run from the newest down to the oldest
-  let years: number[];
-  if (minYear !== undefined) {
-    const hi = Math.max(maxYear ?? today[0] + 10, parts ? jy : 0);
-    const lo = Math.min(minYear, parts ? jy : minYear);
-    years = Array.from({ length: hi - lo + 1 }, (_, i) => hi - i);
-  } else {
-    years = Array.from({ length: 14 }, (_, i) => today[0] - 1 + i);
-    if (parts && !years.includes(jy)) years = [...years, jy].sort((a, b) => a - b);
-  }
-  return (
-    <div className="flex items-center gap-1.5 flex-wrap">
-      <select disabled={disabled} className={sel} value={parts ? jd : ''} onChange={(e) => set(jy, jm, +e.target.value)}>
-        {!parts && <option value="">روز</option>}
-        {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
-          <option key={d} value={d}>{toPersianDigits(d)}</option>
-        ))}
-      </select>
-      <select disabled={disabled} className={sel} value={parts ? jm : ''} onChange={(e) => set(jy, +e.target.value, jd)}>
-        {!parts && <option value="">ماه</option>}
-        {JALALI_MONTHS.map((m, i) => (
-          <option key={m} value={i + 1}>{m}</option>
-        ))}
-      </select>
-      <select disabled={disabled} className={sel} value={parts ? jy : ''} onChange={(e) => set(+e.target.value, jm, jd)}>
-        {!parts && <option value="">سال</option>}
-        {years.map((y) => (
-          <option key={y} value={y}>{toPersianDigits(y)}</option>
-        ))}
-      </select>
-      <CalendarButton value={value} onPick={(iso) => onChange(iso)} disabled={disabled} />
-      {parts && !disabled && (
-        <button type="button" onClick={() => onChange(undefined)} className="basis-full sm:basis-auto text-right text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">
-          حذف تاریخ
-        </button>
-      )}
-    </div>
-  );
-};
-
 const emptyTask = (me: User): Task => ({
   id: uid('task'),
   title: '',
@@ -138,30 +97,80 @@ const emptyTask = (me: User): Task => ({
   updatedAt: nowIso(),
 });
 
-const TasksBoard: React.FC = () => {
-  const { tasks, setTasks, staffList, currentUser, showToast, departments } = useAppContext();
+type Mode = 'tasks' | 'cartable' | 'follow';
+type SortKey = 'updated' | 'created' | 'due';
+interface Filters {
+  status: 'ALL' | 'OPEN' | 'LATE' | TaskStatus;
+  assignee: string;
+  creator: string;
+  tag: string;
+  project: string;
+  customer: string;
+  from?: string;
+  to?: string;
+}
+const NO_FILTERS: Filters = { status: 'ALL', assignee: '', creator: '', tag: '', project: '', customer: '' };
+
+const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
+  const { tasks, setTasks, staffList, currentUser, showToast, departments, customers } = useAppContext();
   const isAdmin = currentUser.role === 'SUPER_ADMIN';
   // a unit manager manages the tasks of the unit's people like their creator
   const unitStaff = managedStaffIds(departments, staffList, currentUser.id);
   const isSuper = currentUser.role === 'SUPER_ADMIN'; // only the top admin deletes a task
 
   const [view, setView] = useState<'board' | 'list'>('board');
-  const [scope, setScope] = useState<'ALL' | 'MINE' | 'CREATED' | 'ARCHIVE'>('ALL');
+  const [scope, setScope] = useState<'ALL' | 'MINE' | 'CREATED' | 'STAR' | 'ARCHIVE'>('ALL');
   const [priorityFilter, setPriorityFilter] = useState<'ALL' | TaskPriority>('ALL');
   const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [showFilters, setShowFilters] = useState(false);
+  const [sort, setSort] = useState<SortKey>('updated');
+  const [desc, setDesc] = useState(true);
   const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null);
-  // a notification about a task opens that task (the menu may just have been opened, so look at once and again when told)
+  const [seenTick, setSeenTick] = useState(0);
+  const [followFilter, setFollowFilter] = useState<'all' | 'late' | 'waitMe'>('all');
+
+  // the stars and the templates of this person (kept on the server, apart from the tasks)
+  const [stars, setStars] = useState<string[]>([]);
+  const [templates, setTemplates] = useState<TaskTemplate[]>([]);
+  const [mayShare, setMayShare] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    api.taskPrefs().then((p) => { if (alive) { setStars(p.stars || []); setTemplates(p.templates || []); setMayShare(!!p.mayShare); } }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+  const savePrefs = (nextStars: string[], nextTemplates: TaskTemplate[]) => {
+    setStars(nextStars);
+    setTemplates(nextTemplates);
+    api.taskPrefsSave(nextStars, nextTemplates.filter((x) => !x.ownerId || x.ownerId === currentUser.id)).catch(() => showToast('ذخیره نشد؛ دوباره امتحان کنید.'));
+  };
+  const toggleStar = (id: string) => savePrefs(stars.includes(id) ? stars.filter((x) => x !== id) : [...stars, id], templates);
+
+  const openTask = (t: Task) => {
+    markSeen(currentUser.id, t.id);
+    setSeenTick((n) => n + 1);
+    setEditing({ task: t, isNew: false });
+  };
+
+  // a notification (or a direct link) about a task opens that task (the menu may just have been opened, so look at once and again when told)
   useEffect(() => {
     const go = () => {
       let id = '';
       try {
         id = sessionStorage.getItem('task_open') || '';
-        sessionStorage.removeItem('task_open');
       } catch {
         /* storage unavailable */
       }
       const t = id ? tasks.find((x) => x.id === id) : undefined;
-      if (t) setEditing({ task: t, isNew: false });
+      if (t) {
+        try {
+          sessionStorage.removeItem('task_open');
+        } catch {
+          /* storage unavailable */
+        }
+        markSeen(currentUser.id, t.id);
+        setEditing({ task: t, isNew: false });
+      }
     };
     go();
     window.addEventListener('open-task-item', go);
@@ -173,25 +182,65 @@ const TasksBoard: React.FC = () => {
   const [mobileCol, setMobileCol] = useState<TaskStatus>('TODO');
 
   const userById = useMemo(() => new Map(staffList.map((u) => [u.id, u])), [staffList]);
+  const nameOf = (id: string) => userById.get(id)?.fullName || '';
 
   const isCreatorOrAdmin = (t: Task) => isAdmin || t.creatorId === currentUser.id || unitStaff.includes(t.creatorId) || t.assigneeIds.some((a) => unitStaff.includes(a));
   const isAssignee = (t: Task) => t.assigneeIds.includes(currentUser.id);
-  const canMove = (t: Task) => isCreatorOrAdmin(t) || isAssignee(t);
+  const isApproverOf = (t: Task) => !!t.approverId && t.approverId === currentUser.id;
+  const canMove = (t: Task) => isCreatorOrAdmin(t) || isAssignee(t) || isApproverOf(t);
+
+  // what the filters can offer: the tags, projects and customers that exist on the tasks
+  const known = useMemo(() => {
+    const tags = new Set<string>();
+    const projects = new Set<string>();
+    const custs = new Map<string, string>();
+    tasks.forEach((t) => {
+      (t.tags || []).forEach((g) => tags.add(g));
+      if (t.project) projects.add(t.project);
+      if (t.customerId) custs.set(t.customerId, t.customerName || customers.find((c) => c.id === t.customerId)?.name || '');
+    });
+    return { tags: [...tags].sort(), projects: [...projects].sort(), customers: [...custs.entries()].sort((a, b) => a[1].localeCompare(b[1], 'fa')) };
+  }, [tasks, customers]);
+
+  const activeFilterCount = (filters.status !== 'ALL' ? 1 : 0) + (filters.assignee ? 1 : 0) + (filters.creator ? 1 : 0) + (filters.tag ? 1 : 0) + (filters.project ? 1 : 0) + (filters.customer ? 1 : 0) + (filters.from ? 1 : 0) + (filters.to ? 1 : 0) + (priorityFilter !== 'ALL' ? 1 : 0);
 
   const visible = useMemo(() => {
     const q = search.trim();
-    return tasks.filter((t) => {
+    const list = tasks.filter((t) => {
       if (scope === 'ARCHIVE' ? !t.archived : t.archived) return false;
       if (scope === 'MINE' && !t.assigneeIds.includes(currentUser.id)) return false;
       if (scope === 'CREATED' && t.creatorId !== currentUser.id) return false;
+      if (scope === 'STAR' && !stars.includes(t.id)) return false;
       if (priorityFilter !== 'ALL' && t.priority !== priorityFilter) return false;
+      if (filters.status === 'OPEN' && t.status === 'DONE') return false;
+      if (filters.status === 'LATE' && !isOverdue(t.dueDate, t.status === 'DONE')) return false;
+      if (filters.status !== 'ALL' && filters.status !== 'OPEN' && filters.status !== 'LATE' && t.status !== filters.status) return false;
+      if (filters.assignee && !t.assigneeIds.includes(filters.assignee)) return false;
+      if (filters.creator && t.creatorId !== filters.creator) return false;
+      if (filters.tag && !(t.tags || []).includes(filters.tag)) return false;
+      if (filters.project && t.project !== filters.project) return false;
+      if (filters.customer && t.customerId !== filters.customer) return false;
+      if (filters.from && (!t.dueDate || t.dueDate < filters.from)) return false;
+      if (filters.to && (!t.dueDate || t.dueDate > filters.to)) return false;
       if (q) {
         const names = t.assigneeIds.map((id) => userById.get(id)?.fullName || '').join(' ');
-        if (!matchesAll(t, q, names)) return false;
+        if (!matchesAll(t, q, names, t.project || '', (t.tags || []).join(' '), t.customerName || '')) return false;
       }
       return true;
     });
-  }, [tasks, scope, priorityFilter, search, currentUser.id, userById]);
+    const sign = desc ? -1 : 1;
+    return [...list].sort((a, b) => {
+      if (sort === 'due') {
+        // a task without a deadline goes last whichever way the list runs
+        if (!a.dueDate && !b.dueDate) return 0;
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return sign * (a.dueDate + (a.dueTime || '')).localeCompare(b.dueDate + (b.dueTime || ''));
+      }
+      const k = sort === 'created' ? 'createdAt' : 'updatedAt';
+      return sign * String(a[k]).localeCompare(String(b[k]));
+    });
+  }, [tasks, scope, priorityFilter, search, filters, sort, desc, stars, currentUser.id, userById]);
 
   const stats = useMemo(() => {
     const live = tasks.filter((t) => !t.archived);
@@ -220,7 +269,7 @@ const TasksBoard: React.FC = () => {
     let dir = 0;
     const onOver = (e: DragEvent) => {
       const edge = 90;
-      dir = e.clientY < 150 ? -1 : e.clientY > window.innerHeight - edge ? 1 : 0; 
+      dir = e.clientY < 150 ? -1 : e.clientY > window.innerHeight - edge ? 1 : 0;
     };
     const timer = window.setInterval(() => {
       if (!dir) return;
@@ -242,6 +291,16 @@ const TasksBoard: React.FC = () => {
       showToast('فقط سازندهٔ وظیفه یا مسئول انجام آن می‌تواند وضعیت را تغییر دهد.');
       return;
     }
+    if (status === 'DONE' && t.approverId && !isApproverOf(t) && !isAdmin) {
+      // with a final approver the others can only send it for approval
+      saveTask({ ...t, status: 'REVIEW' });
+      showToast('این وظیفه تأییدکنندهٔ نهایی دارد؛ برای تأیید فرستاده شد.');
+      return;
+    }
+    if (t.status === 'REVIEW' && t.approverId && (status === 'TODO' || status === 'IN_PROGRESS') && (isApproverOf(t) || isAdmin)) {
+      showToast('برای برگرداندن، وظیفه را باز کنید و «برگرداندن با دلیل» را بزنید.');
+      return;
+    }
     saveTask({ ...t, status });
   };
 
@@ -259,7 +318,67 @@ const TasksBoard: React.FC = () => {
     showToast('وظیفه حذف شد.');
   };
 
+  // ---- quick actions ----
+  const copyTask = (t: Task) => setEditing({ task: copyOfTask(t, currentUser), isNew: true });
+  const copyForPeople = (t: Task, ids: string[]) => {
+    const made = ids.map((id) => copyOfTask(t, currentUser, [id]));
+    setTasks((prev) => [...made, ...prev]);
+    setEditing(null);
+    showToast(`${toPersianDigits(made.length)} وظیفهٔ جدا ساخته شد (یکی برای هر نفر).`);
+  };
+  const saveTemplate = (name: string, shared: boolean, t: Task) => {
+    const tpl: TaskTemplate = {
+      id: uid('tpl'),
+      name,
+      ownerId: currentUser.id,
+      shared,
+      task: {
+        title: t.title,
+        description: t.description,
+        priority: t.priority,
+        tags: t.tags,
+        project: t.project,
+        assigneeIds: t.assigneeIds,
+        approverId: t.approverId,
+        recurrence: t.recurrence,
+        checklist: t.checklist.map((c) => c.text),
+        dueInDays: t.dueDate ? Math.max(1, Math.round((new Date(t.dueDate).getTime() - new Date(todayIso()).getTime()) / 86400000)) : undefined,
+      },
+    };
+    savePrefs(stars, [...templates, tpl]);
+    showToast('الگو ذخیره شد؛ هنگام ساخت وظیفهٔ تازه از «شروع از الگو» انتخابش کنید.');
+  };
+
   const createdStamp = (iso: string) => `${formatTaskDate(iso.slice(0, 10))} – ${toPersianDigits(new Date(iso).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }))}`;
+
+  const doPrint = () => {
+    const note = `${toPersianDigits(visible.length)} وظیفه — چاپ شده در ${formatTaskDate(todayIso())} توسط ${currentUser.fullName}${activeFilterCount ? ' (با فیلتر)' : ''}`;
+    printTaskList(
+      'فهرست وظایف',
+      visible.map((t) => ({
+        title: t.title,
+        assignees: t.assigneeIds.map(nameOf).filter(Boolean).join('، '),
+        creator: t.creatorName,
+        status: STATUS_LABEL[t.status],
+        priority: PRIORITY_LABEL[t.priority],
+        due: whenText(t.dueDate, t.dueTime),
+        project: t.project || '',
+        customer: t.customerName || '',
+      })),
+      note
+    );
+  };
+
+  const chips = (t: Task) => (
+    <>
+      {t.project && <span className="px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-black">{t.project}</span>}
+      {(t.tags || []).slice(0, 3).map((g) => (
+        <span key={g} className="px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200 text-[10px] font-black">{g}</span>
+      ))}
+      {(t.tags || []).length > 3 && <span className="text-[10px] font-bold text-[#8C6F66]">+{toPersianDigits((t.tags || []).length - 3)}</span>}
+      {t.customerName && <span className="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-black">{t.customerName}</span>}
+    </>
+  );
 
   const renderCard = (t: Task) => {
     const p = prio(t.priority);
@@ -276,22 +395,32 @@ const TasksBoard: React.FC = () => {
           setDragId(null);
           setDragOver(null);
         }}
-        onClick={() => setEditing({ task: t, isNew: false })}
+        onClick={() => openTask(t)}
         className={`bg-white rounded-2xl border p-3.5 space-y-2.5 text-right shadow-2xs hover:shadow-md transition-all cursor-pointer ${
           dragId === t.id ? 'opacity-40' : ''
         } ${overdue ? 'border-rose-300' : 'border-[#EBDBCE]'}`}
       >
         <div className="flex items-start justify-between gap-2">
-          <h4 className="font-black text-[13px] text-[#3A241F] leading-6">{t.title}</h4>
+          <h4 className="font-black text-[13px] text-[#3A241F] leading-6">
+            {stars.includes(t.id) && <Star className="w-3 h-3 inline ml-1 text-amber-500" fill="currentColor" />}
+            {t.title}
+          </h4>
           <span className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full border ${p.cls}`}>{p.label}</span>
         </div>
         {t.description && <p className="text-[11px] text-[#8C6F66] leading-5 line-clamp-2">{t.description}</p>}
+        <div className="flex items-center flex-wrap gap-1.5">{chips(t)}</div>
         <div className="flex items-center flex-wrap gap-2 text-[10px] font-bold text-[#8C6F66]">
           {t.dueDate && (
             <span className={`inline-flex items-center gap-1 ${overdue ? 'text-rose-600' : ''}`}>
               <CalendarDays className="w-3 h-3" />
-              {formatTaskDate(t.dueDate)}
+              {whenText(t.dueDate, t.dueTime)}
               {overdue && ' (گذشته)'}
+            </span>
+          )}
+          {t.startDate && t.startDate > todayIso() && <span className="text-indigo-700">شروع: {formatTaskDate(t.startDate)}</span>}
+          {t.recurrence && (
+            <span className="inline-flex items-center gap-1 text-sky-700" title={recurrenceText(t.recurrence)}>
+              <Repeat className="w-3 h-3" /> تکراری
             </span>
           )}
           {t.checklist.length > 0 && (
@@ -306,14 +435,15 @@ const TasksBoard: React.FC = () => {
               {toPersianDigits(t.comments.length)}
             </span>
           )}
+          {t.status === 'REVIEW' && t.approverId && <span className="text-amber-700">منتظر تأیید {nameOf(t.approverId)}</span>}
         </div>
         <div className="flex items-center justify-between">
           <div className="min-w-0 text-[10px] font-bold text-[#503730] leading-5">
             {t.assigneeIds.length === 0 ? (
               <span className="text-gray-400">بدون مسئول</span>
             ) : (
-              <span title={t.assigneeIds.map((id) => userById.get(id)?.fullName || '').join('، ')}>
-                مسئول: {t.assigneeIds.slice(0, 3).map((id) => userById.get(id)?.fullName || '').filter(Boolean).join('، ')}
+              <span title={t.assigneeIds.map(nameOf).join('، ')}>
+                مسئول: {t.assigneeIds.slice(0, 3).map(nameOf).filter(Boolean).join('، ')}
                 {t.assigneeIds.length > 3 && ` و ${toPersianDigits(t.assigneeIds.length - 3)} نفر دیگر`}
               </span>
             )}
@@ -325,42 +455,115 @@ const TasksBoard: React.FC = () => {
     );
   };
 
+  /** a compact row (cartable, follow-up) */
+  const renderRow = (t: Task, extra?: React.ReactNode) => {
+    const overdue = isOverdue(t.dueDate, t.status === 'DONE');
+    const st = STATUSES.find((s) => s.id === t.status)!;
+    return (
+      <button key={t.id} type="button" onClick={() => openTask(t)} className="w-full text-right flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 hover:bg-[#FAF5F1]/70 cursor-pointer" data-task-row>
+        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${st.dot}`} title={st.label} />
+        <span className="flex-1 min-w-[150px]">
+          <span className="block font-black text-[12.5px] text-[#3A241F]">{stars.includes(t.id) && <Star className="w-3 h-3 inline ml-1 text-amber-500" fill="currentColor" />}{t.title}</span>
+          <span className="flex flex-wrap items-center gap-1 mt-0.5">{chips(t)}</span>
+        </span>
+        <span className={`text-[11px] font-bold ${overdue ? 'text-rose-600' : 'text-[#8C6F66]'}`}>{t.dueDate ? whenText(t.dueDate, t.dueTime) : 'بدون مهلت'}</span>
+        <span className={`text-[11px] font-bold ${st.head}`}>{st.label}</span>
+        {extra}
+      </button>
+    );
+  };
+
+  // ---- the three pages ----
+  const seen = useMemo(() => loadSeen(currentUser.id), [currentUser.id, seenTick, tasks]);
+  const cartable = useMemo(() => {
+    const groups: Record<CartableKey, Task[]> = { new: [], waitMe: [], late: [], today: [], current: [], noTime: [], waitOthers: [], future: [] };
+    const q = search.trim();
+    tasks.forEach((t) => {
+      const g = cartableGroup(t, currentUser.id, seen);
+      if (!g) return;
+      if (q && !matchesAll(t, q, t.assigneeIds.map(nameOf).join(' '), t.project || '', (t.tags || []).join(' '), t.customerName || '')) return;
+      groups[g].push(t);
+    });
+    (Object.keys(groups) as CartableKey[]).forEach((k) => groups[k].sort((a, b) => (a.dueDate || '9').localeCompare(b.dueDate || '9') || b.createdAt.localeCompare(a.createdAt)));
+    return groups;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks, seen, search, currentUser.id, userById]);
+
+  const follow = useMemo(() => {
+    const q = search.trim();
+    const mineAway = tasks.filter(
+      (t) => isOpen(t) && (t.creatorId === currentUser.id || t.approverId === currentUser.id) && t.assigneeIds.some((a) => a !== currentUser.id)
+    );
+    const byPerson = new Map<string, Task[]>();
+    mineAway.forEach((t) => {
+      if (q && !matchesAll(t, q, t.assigneeIds.map(nameOf).join(' '), t.project || '', (t.tags || []).join(' '), t.customerName || '')) return;
+      if (followFilter === 'late' && !isOverdue(t.dueDate, false)) return;
+      if (followFilter === 'waitMe' && !(t.status === 'REVIEW' && approvesIt(t, currentUser.id))) return;
+      t.assigneeIds.filter((a) => a !== currentUser.id).forEach((a) => byPerson.set(a, [...(byPerson.get(a) || []), t]));
+    });
+    const people = [...byPerson.entries()].map(([id, list]) => ({
+      id,
+      name: nameOf(id) || 'نامشخص',
+      list: list.sort((a, b) => (a.dueDate || '9').localeCompare(b.dueDate || '9')),
+      late: list.filter((t) => isOverdue(t.dueDate, false)).length,
+      wait: list.filter((t) => t.status === 'REVIEW' && approvesIt(t, currentUser.id)).length,
+    }));
+    people.sort((a, b) => b.late - a.late || b.list.length - a.list.length);
+    return {
+      people,
+      total: mineAway.length,
+      late: mineAway.filter((t) => isOverdue(t.dueDate, false)).length,
+      waitMe: mineAway.filter((t) => t.status === 'REVIEW' && approvesIt(t, currentUser.id)).length,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks, search, followFilter, currentUser.id, userById]);
+
+  const sel = 'px-3 py-2 bg-white border border-[#EBDBCE] rounded-xl text-[11px] font-black text-[#3A241F] outline-hidden cursor-pointer min-w-0';
+  const lab = 'block text-[10px] font-black text-[#8C6F66] mb-1';
+  const newButton = (
+    <button
+      onClick={() => setEditing({ task: emptyTask(currentUser), isNew: true })}
+      className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black shadow-md shadow-sky-600/25 transition-all active:scale-95 cursor-pointer"
+      data-task-new
+    >
+      <Plus className="w-4 h-4" />
+      <span>وظیفه جدید</span>
+    </button>
+  );
+
   return (
     <div className="flex-1 p-3.5 sm:p-8 space-y-4 sm:space-y-5 pb-32 sm:pb-8 select-none overflow-x-clip">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-black text-lg text-[#3A241F]">مدیریت وظایف</h2>
-          <p className="text-xs text-[#8C6F66] mt-0.5">تعریف وظیفه، واگذاری به همکاران و پیگیری وضعیت انجام کار</p>
+          <h2 className="font-black text-lg text-[#3A241F]">{mode === 'cartable' ? 'کارتابل من' : mode === 'follow' ? 'پیگیری از دیگران' : 'مدیریت وظایف'}</h2>
+          <p className="text-xs text-[#8C6F66] mt-0.5">
+            {mode === 'cartable' ? 'کارهای شما، خودکار گروه‌بندی‌شده: چه چیزی تازه است، چه چیزی منتظر شماست و چه چیزی دیر شده.' : mode === 'follow' ? 'کارهایی که شما سپرده‌اید یا باید تأیید کنید، به تفکیک هر همکار.' : 'تعریف وظیفه، واگذاری به همکاران و پیگیری وضعیت انجام کار'}
+          </p>
         </div>
-        <button
-          onClick={() => setEditing({ task: emptyTask(currentUser), isNew: true })}
-          className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black shadow-md shadow-sky-600/25 transition-all active:scale-95 cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>وظیفه جدید</span>
-        </button>
+        {newButton}
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-4 gap-2 sm:gap-3">
-        {[
-          { label: 'کل', value: stats.total, icon: ListChecks, cls: 'text-[#6E1B1B] bg-[#F6D9CD]/50' },
-          { label: 'در جریان', value: stats.active, icon: Clock, cls: 'text-sky-700 bg-sky-50' },
-          { label: 'تأخیر', value: stats.overdue, icon: AlertTriangle, cls: 'text-rose-700 bg-rose-50' },
-          { label: 'انجام‌شده', value: stats.done, icon: CheckCircle2, cls: 'text-emerald-700 bg-emerald-50' },
-        ].map((s) => (
-          <div key={s.label} className="bg-white border border-[#EBDBCE] rounded-2xl p-2 sm:p-3.5 flex flex-col sm:flex-row items-center gap-1 sm:gap-3 text-center sm:text-right min-w-0">
-            <span className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ${s.cls}`}>
-              <s.icon className="w-4 h-4 sm:w-5 sm:h-5" />
-            </span>
-            <div className="min-w-0">
-              <div className="text-base sm:text-lg font-black text-[#3A241F] leading-none">{toPersianDigits(s.value)}</div>
-              <div className="text-[9px] sm:text-[11px] font-bold text-[#8C6F66] mt-1 truncate">{s.label}</div>
+      {mode === 'tasks' && (
+        <div className="grid grid-cols-4 gap-2 sm:gap-3">
+          {[
+            { label: 'کل', value: stats.total, icon: ListChecks, cls: 'text-[#6E1B1B] bg-[#F6D9CD]/50' },
+            { label: 'در جریان', value: stats.active, icon: Clock, cls: 'text-sky-700 bg-sky-50' },
+            { label: 'تأخیر', value: stats.overdue, icon: AlertTriangle, cls: 'text-rose-700 bg-rose-50' },
+            { label: 'انجام‌شده', value: stats.done, icon: CheckCircle2, cls: 'text-emerald-700 bg-emerald-50' },
+          ].map((s) => (
+            <div key={s.label} className="bg-white border border-[#EBDBCE] rounded-2xl p-2 sm:p-3.5 flex flex-col sm:flex-row items-center gap-1 sm:gap-3 text-center sm:text-right min-w-0">
+              <span className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ${s.cls}`}>
+                <s.icon className="w-4 h-4 sm:w-5 sm:h-5" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-base sm:text-lg font-black text-[#3A241F] leading-none">{toPersianDigits(s.value)}</div>
+                <div className="text-[9px] sm:text-[11px] font-bold text-[#8C6F66] mt-1 truncate">{s.label}</div>
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center gap-3">
@@ -369,60 +572,196 @@ const TasksBoard: React.FC = () => {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="جستجو در همهٔ اطلاعات وظیفه: عنوان، توضیحات، سازنده، مسئول، تاریخ، یادداشت…"
+            placeholder="جستجو در همهٔ اطلاعات وظیفه: عنوان، توضیحات، سازنده، مسئول، برچسب، مشتری…"
             className="w-full pr-10 pl-4 py-2.5 bg-white border border-[#EBDBCE] rounded-2xl text-xs font-medium text-[#3A241F] outline-hidden focus:ring-2 focus:ring-sky-500/20"
           />
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex flex-wrap bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl p-1 w-full sm:w-auto">
-            {([
-              ['ALL', isAdmin ? 'همه' : 'همهٔ من'],
-              ['MINE', 'واگذار شده به من'],
-              ['CREATED', 'ساخته‌ام'],
-              ['ARCHIVE', 'بایگانی'],
-            ] as const).map(([id, label]) => (
-              <button
-                key={id}
-                onClick={() => setScope(id)}
-                className={`flex-1 sm:flex-initial whitespace-nowrap px-3 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
-                  scope === id ? 'bg-white text-sky-700 shadow-2xs' : 'text-[#8C6F66] hover:text-[#3A241F]'
-                }`}
-              >
-                {label}
+        {mode === 'tasks' && (
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex flex-wrap bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl p-1 w-full sm:w-auto">
+              {([
+                ['ALL', isAdmin ? 'همه' : 'همهٔ من'],
+                ['MINE', 'واگذار شده به من'],
+                ['CREATED', 'ساخته‌ام'],
+                ['STAR', 'نشان‌شده'],
+                ['ARCHIVE', 'بایگانی'],
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => setScope(id)}
+                  className={`flex-1 sm:flex-initial whitespace-nowrap px-3 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
+                    scope === id ? 'bg-white text-sky-700 shadow-2xs' : 'text-[#8C6F66] hover:text-[#3A241F]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={() => setShowFilters((v) => !v)} className={`${sel} inline-flex items-center gap-1.5 ${showFilters || activeFilterCount ? 'border-sky-300 text-sky-700' : ''}`} data-filter-toggle>
+              <Filter className="w-3.5 h-3.5" /> فیلتر{activeFilterCount ? ` (${toPersianDigits(activeFilterCount)})` : ''}
+            </button>
+            <div className="flex bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl p-1">
+              <button onClick={() => setView('board')} title="نمای کانبان" className={`p-1.5 rounded-xl cursor-pointer ${view === 'board' ? 'bg-white text-sky-700 shadow-2xs' : 'text-[#8C6F66]'}`}>
+                <LayoutGrid className="w-4 h-4" />
               </button>
-            ))}
-          </div>
-          <select
-            value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value as 'ALL' | TaskPriority)}
-            className="flex-1 sm:flex-initial min-w-0 px-3 py-2 bg-white border border-[#EBDBCE] rounded-2xl text-[11px] font-black text-[#3A241F] outline-hidden cursor-pointer"
-          >
-            <option value="ALL">همهٔ اولویت‌ها</option>
-            {PRIORITIES.map((p) => (
-              <option key={p.id} value={p.id}>اولویت {p.label}</option>
-            ))}
-          </select>
-          <div className="flex bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl p-1">
-            <button
-              onClick={() => setView('board')}
-              title="نمای کانبان"
-              className={`p-1.5 rounded-xl cursor-pointer ${view === 'board' ? 'bg-white text-sky-700 shadow-2xs' : 'text-[#8C6F66]'}`}
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setView('list')}
-              title="نمای لیست"
-              className={`p-1.5 rounded-xl cursor-pointer ${view === 'list' ? 'bg-white text-sky-700 shadow-2xs' : 'text-[#8C6F66]'}`}
-            >
-              <List className="w-4 h-4" />
+              <button onClick={() => setView('list')} title="نمای لیست" className={`p-1.5 rounded-xl cursor-pointer ${view === 'list' ? 'bg-white text-sky-700 shadow-2xs' : 'text-[#8C6F66]'}`}>
+                <List className="w-4 h-4" />
+              </button>
+            </div>
+            <button type="button" onClick={doPrint} title="چاپ فهرست (با همین فیلترها)" className={`${sel} inline-flex items-center gap-1.5`} data-task-print>
+              <Printer className="w-3.5 h-3.5" /> چاپ
             </button>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Board */}
-      {view === 'board' && (
+      {mode === 'tasks' && showFilters && (
+        <div className="bg-white border border-[#EBDBCE] rounded-3xl p-3.5 sm:p-4 space-y-3" data-filter-panel>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className={lab}>وضعیت</label>
+              <select className={sel + ' w-full'} value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value as Filters['status'] })}>
+                <option value="ALL">همه</option>
+                <option value="OPEN">باز (تمام‌نشده)</option>
+                <option value="LATE">تأخیردار</option>
+                {STATUSES.map((s) => (
+                  <option key={s.id} value={s.id}>{s.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={lab}>اولویت</label>
+              <select className={sel + ' w-full'} value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as 'ALL' | TaskPriority)}>
+                <option value="ALL">همه</option>
+                {PRIORITIES.map((p) => (
+                  <option key={p.id} value={p.id}>{p.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={lab}>مسئول</label>
+              <select className={sel + ' w-full'} value={filters.assignee} onChange={(e) => setFilters({ ...filters, assignee: e.target.value })}>
+                <option value="">همه</option>
+                {staffList.filter((u) => u.isActive).map((u) => (
+                  <option key={u.id} value={u.id}>{u.fullName}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={lab}>ایجادکننده</label>
+              <select className={sel + ' w-full'} value={filters.creator} onChange={(e) => setFilters({ ...filters, creator: e.target.value })}>
+                <option value="">همه</option>
+                {staffList.map((u) => (
+                  <option key={u.id} value={u.id}>{u.fullName}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={lab}>برچسب</label>
+              <select className={sel + ' w-full'} value={filters.tag} onChange={(e) => setFilters({ ...filters, tag: e.target.value })}>
+                <option value="">همه</option>
+                {known.tags.map((g) => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={lab}>دسته / پروژه</label>
+              <select className={sel + ' w-full'} value={filters.project} onChange={(e) => setFilters({ ...filters, project: e.target.value })}>
+                <option value="">همه</option>
+                {known.projects.map((g) => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
+              </select>
+            </div>
+            <div className="col-span-2">
+              <label className={lab}>مشتری</label>
+              <select className={sel + ' w-full'} value={filters.customer} onChange={(e) => setFilters({ ...filters, customer: e.target.value })}>
+                <option value="">همه</option>
+                {known.customers.map(([id, name]) => (
+                  <option key={id} value={id}>{name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className={lab}>مهلت از تاریخ</label>
+              <JalaliDateField value={filters.from} onChange={(from) => setFilters({ ...filters, from })} />
+            </div>
+            <div>
+              <label className={lab}>مهلت تا تاریخ</label>
+              <JalaliDateField value={filters.to} onChange={(to) => setFilters({ ...filters, to })} />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#EBDBCE]/60">
+            <ArrowDownUp className="w-3.5 h-3.5 text-[#8C6F66]" />
+            <span className="text-[11px] font-black text-[#3A241F]">مرتب‌سازی:</span>
+            <select className={sel} value={sort} onChange={(e) => setSort(e.target.value as SortKey)} data-task-sort>
+              <option value="updated">آخرین تغییر</option>
+              <option value="created">زمان ایجاد</option>
+              <option value="due">مهلت انجام</option>
+            </select>
+            <button type="button" onClick={() => setDesc((v) => !v)} className={sel}>{desc ? (sort === 'due' ? 'دورترین اول' : 'جدیدترین اول') : sort === 'due' ? 'نزدیک‌ترین اول' : 'قدیمی‌ترین اول'}</button>
+            <button type="button" onClick={() => { setFilters(NO_FILTERS); setPriorityFilter('ALL'); }} className="mr-auto text-[11px] font-black text-rose-600 hover:underline cursor-pointer">پاک‌کردن فیلترها</button>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- the cartable ---------- */}
+      {mode === 'cartable' && (
+        <div className="space-y-4" data-cartable>
+          <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
+            {CARTABLE.map((g) => (
+              <a key={g.id} href={`#cart-${g.id}`} onClick={(e) => { e.preventDefault(); document.getElementById('cart-' + g.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border text-[11px] font-black ${g.tone}`}>
+                {g.label}
+                <span className="bg-white/70 rounded-full px-1.5 text-[10px]">{toPersianDigits(cartable[g.id].length)}</span>
+              </a>
+            ))}
+          </div>
+          {CARTABLE.every((g) => cartable[g.id].length === 0) && (
+            <div className="text-center text-xs text-gray-400 font-bold py-12 bg-white border border-dashed border-[#EBDBCE] rounded-3xl">کارتابل شما خالی است؛ کاری به شما واگذار نشده یا همه‌چیز تمام شده است.</div>
+          )}
+          {CARTABLE.filter((g) => cartable[g.id].length > 0).map((g) => (
+            <section key={g.id} id={'cart-' + g.id} className="bg-white border border-[#EBDBCE] rounded-3xl overflow-hidden" data-cartable-group={g.id}>
+              <div className={`flex items-center justify-between gap-2 px-4 py-2.5 border-b border-[#EBDBCE]/70 ${g.tone}`}>
+                <div className="font-black text-xs">{g.label} <span className="opacity-70">({toPersianDigits(cartable[g.id].length)})</span></div>
+                <div className="text-[10px] font-bold opacity-80 hidden sm:block">{g.hint}</div>
+              </div>
+              <div className="divide-y divide-[#EBDBCE]/60">{cartable[g.id].map((t) => renderRow(t, <span className="text-[10px] font-bold text-[#8C6F66]">از: {t.creatorName}</span>))}</div>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {/* ---------- follow-up of other people ---------- */}
+      {mode === 'follow' && (
+        <div className="space-y-4" data-follow>
+          <div className="flex flex-wrap gap-1.5">
+            {([['all', `همه (${toPersianDigits(follow.total)})`], ['late', `تأخیردار (${toPersianDigits(follow.late)})`], ['waitMe', `منتظر تأیید من (${toPersianDigits(follow.waitMe)})`]] as const).map(([id, label]) => (
+              <button key={id} type="button" onClick={() => setFollowFilter(id)} className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer ${followFilter === id ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-[#8C6F66] border-[#EBDBCE]'}`}>{label}</button>
+            ))}
+          </div>
+          {follow.people.length === 0 && (
+            <div className="text-center text-xs text-gray-400 font-bold py-12 bg-white border border-dashed border-[#EBDBCE] rounded-3xl">کار بازی نزد دیگران ندارید.</div>
+          )}
+          {follow.people.map((p) => (
+            <section key={p.id} className="bg-white border border-[#EBDBCE] rounded-3xl overflow-hidden" data-follow-person={p.id}>
+              <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[#FAF5F1] border-b border-[#EBDBCE]/70">
+                <div className="font-black text-xs text-[#3A241F]">{p.name} <span className="text-[#8C6F66]">— {toPersianDigits(p.list.length)} کار باز</span></div>
+                <div className="flex items-center gap-1.5 text-[10px] font-black">
+                  {p.late > 0 && <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">{toPersianDigits(p.late)} تأخیر</span>}
+                  {p.wait > 0 && <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300">{toPersianDigits(p.wait)} منتظر تأیید من</span>}
+                </div>
+              </div>
+              <div className="divide-y divide-[#EBDBCE]/60">{p.list.map((t) => renderRow(t))}</div>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {/* ---------- board / list ---------- */}
+      {mode === 'tasks' && view === 'board' && (
         <div className="md:hidden flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
           {STATUSES.map((c) => {
             const n = visible.filter((t) => t.status === c.id).length;
@@ -444,7 +783,7 @@ const TasksBoard: React.FC = () => {
         </div>
       )}
 
-      {view === 'board' ? (
+      {mode === 'tasks' && view === 'board' && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch" data-kanban>
           {STATUSES.map((col) => {
             const items = visible.filter((t) => t.status === col.id);
@@ -488,7 +827,9 @@ const TasksBoard: React.FC = () => {
             );
           })}
         </div>
-      ) : (
+      )}
+
+      {mode === 'tasks' && view === 'list' && (
         <div className="bg-white border border-[#EBDBCE] rounded-3xl overflow-hidden">
           {visible.length === 0 ? (
             <div className="text-center text-xs text-gray-400 font-bold py-12">وظیفه‌ای برای نمایش وجود ندارد.</div>
@@ -499,23 +840,18 @@ const TasksBoard: React.FC = () => {
                 const st = STATUSES.find((s) => s.id === t.status)!;
                 const overdue = isOverdue(t.dueDate, t.status === 'DONE');
                 return (
-                  <div
-                    key={t.id}
-                    onClick={() => setEditing({ task: t, isNew: false })}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-[#FAF5F1]/60 cursor-pointer"
-                  >
+                  <div key={t.id} onClick={() => openTask(t)} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-[#FAF5F1]/60 cursor-pointer">
                     <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${st.dot}`} title={st.label} />
                     <div className="flex-1 min-w-[160px]">
-                      <div className="font-black text-[13px] text-[#3A241F]">{t.title}</div>
-                      <div className="text-[10px] text-[#8C6F66]">سازنده: {t.creatorName} · ثبت: {createdStamp(t.createdAt)}</div>
+                      <div className="font-black text-[13px] text-[#3A241F]">{stars.includes(t.id) && <Star className="w-3 h-3 inline ml-1 text-amber-500" fill="currentColor" />}{t.title}</div>
+                      <div className="flex flex-wrap items-center gap-1 mt-0.5">{chips(t)}</div>
+                      <div className="text-[10px] text-[#8C6F66] mt-0.5">سازنده: {t.creatorName} · ثبت: {createdStamp(t.createdAt)}</div>
                     </div>
                     <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${p.cls}`}>{p.label}</span>
                     <span className={`text-[11px] font-bold ${st.head}`}>{st.label}</span>
-                    <span className={`text-[11px] font-bold w-28 ${overdue ? 'text-rose-600' : 'text-[#8C6F66]'}`}>
-                      {t.dueDate ? formatTaskDate(t.dueDate) : '—'}
-                    </span>
+                    <span className={`text-[11px] font-bold w-32 ${overdue ? 'text-rose-600' : 'text-[#8C6F66]'}`}>{t.dueDate ? whenText(t.dueDate, t.dueTime) : '—'}</span>
                     <div className="min-w-[110px] max-w-[220px] text-[11px] font-bold text-[#503730] leading-5">
-                      {t.assigneeIds.length === 0 ? '—' : t.assigneeIds.map((id) => userById.get(id)?.fullName || '').filter(Boolean).join('، ')}
+                      {t.assigneeIds.length === 0 ? '—' : t.assigneeIds.map(nameOf).filter(Boolean).join('، ')}
                     </div>
                   </div>
                 );
@@ -527,6 +863,7 @@ const TasksBoard: React.FC = () => {
 
       {editing && (
         <TaskModal
+          key={editing.task.id}
           initial={editing.task}
           isNew={editing.isNew}
           staff={staffList.filter((u) => u.isActive)}
@@ -535,6 +872,15 @@ const TasksBoard: React.FC = () => {
           canMove={editing.isNew || canMove(editing.task)}
           canDelete={!editing.isNew && isSuper}
           canArchive={!editing.isNew && editing.task.status === 'DONE' && canMove(editing.task)}
+          starred={stars.includes(editing.task.id)}
+          templates={templates}
+          mayShareTemplate={mayShare}
+          knownTags={known.tags}
+          knownProjects={known.projects}
+          onStar={() => toggleStar(editing.task.id)}
+          onCopy={() => copyTask(editing.task)}
+          onCopyForPeople={(ids) => copyForPeople(editing.task, ids)}
+          onSaveTemplate={(name, shared, t) => saveTemplate(name, shared, t)}
           onArchive={(a) => archiveTask(editing.task, a)}
           onClose={() => setEditing(null)}
           onSave={(t) => {
@@ -549,280 +895,12 @@ const TasksBoard: React.FC = () => {
   );
 };
 
-interface TaskModalProps {
-  initial: Task;
-  isNew: boolean;
-  staff: User[];
-  me: User;
-  /** Creator/admin: may edit every field. Otherwise only status, checklist ticks and comments. */
-  fullEdit: boolean;
-  canMove: boolean;
-  canDelete: boolean;
-  canArchive: boolean;
-  onArchive: (archived: boolean) => void;
-  onClose: () => void;
-  onSave: (t: Task) => void;
-  onDelete: () => void;
-}
+type TabId = 'tasks' | 'cartable' | 'follow' | 'reports';
 
-const TaskModal: React.FC<TaskModalProps> = ({ initial, isNew, staff, me, fullEdit, canMove, canDelete, canArchive, onArchive, onClose, onSave, onDelete }) => {
-  const [t, setT] = useState<Task>(initial);
-  const [newItem, setNewItem] = useState('');
-  const [newComment, setNewComment] = useState('');
-  const patch = (u: Partial<Task>) => setT((prev) => ({ ...prev, ...u }));
-  // the description is written once, when the task is made; afterwards nobody changes it (only the system administrator), not the receiver and not even the maker
-  const canEditDesc = isNew || me.role === 'SUPER_ADMIN';
-  // a task needs someone responsible: without one the person is asked, in a window, who it should be
-  const [askWho, setAskWho] = useState(false);
-  const [whoQ, setWhoQ] = useState('');
-
-  useViewTracker('task', initial.id, !isNew);
-
-  const field =
-    'w-full px-3.5 py-2.5 bg-[#FAF5F1] border border-[#EBDBCE] rounded-xl text-xs font-medium text-[#3A241F] outline-hidden focus:ring-2 focus:ring-sky-500/20 disabled:opacity-70';
-  const label = 'block text-[11px] font-black text-[#3A241F] mb-1.5';
-
-  const addItem = () => {
-    const text = newItem.trim();
-    if (!text) return;
-    patch({ checklist: [...t.checklist, { id: uid('ci'), text, done: false }] });
-    setNewItem('');
-  };
-  const addComment = () => {
-    const text = newComment.trim();
-    if (!text) return;
-    patch({ comments: [...t.comments, { id: uid('cm'), userId: me.id, userName: me.fullName, text, createdAt: nowIso() }] });
-    setNewComment('');
-  };
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!t.title.trim()) return;
-    if (fullEdit && t.assigneeIds.length === 0) {
-      setAskWho(true);
-      return;
-    }
-    onSave(t);
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4" onMouseDown={onClose}>
-      <form
-        onSubmit={submit}
-        onMouseDown={(e) => e.stopPropagation()}
-        className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[92dvh] flex flex-col border border-[#EBDBCE] text-right"
-      >
-        {askWho && (
-          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-3" onMouseDown={() => setAskWho(false)} data-ask-assignee>
-            <div dir="rtl" onMouseDown={(e) => e.stopPropagation()} className="bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[80dvh] flex flex-col border border-rose-200">
-              <div className="px-5 py-4 border-b border-rose-100">
-                <div className="text-xs font-black text-rose-700">برای این وظیفه مسئولی انتخاب نشده است.</div>
-                <div className="text-[12px] font-black text-[#3A241F] mt-1">چه کسی را مسئول انجام کنیم؟ روی نام او کلیک کنید.</div>
-                <input autoFocus value={whoQ} onChange={(e) => setWhoQ(e.target.value)} placeholder="جستجوی نام…" className="mt-2.5 w-full px-3 py-2 bg-[#FAF5F1] border border-[#EBDBCE] rounded-xl text-xs font-bold outline-hidden" />
-              </div>
-              <div className="overflow-y-auto p-2 space-y-1">
-                {staff.filter((u) => !whoQ.trim() || `${u.fullName} ${u.departmentName || ''}`.includes(whoQ.trim())).map((u) => (
-                  <button key={u.id} type="button" onClick={() => { const next = { ...t, assigneeIds: [u.id] }; setT(next); setAskWho(false); onSave(next); }} className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[#EBDBCE] hover:bg-sky-50 hover:border-sky-300 text-right cursor-pointer" data-assignee-option>
-                    <span className="text-[12px] font-black text-[#3A241F]">{u.fullName}</span>
-                    <span className="text-[10px] font-bold text-[#8C6F66]">{u.departmentName || ''}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="px-5 py-3 border-t border-[#EBDBCE] text-left">
-                <button type="button" onClick={() => setAskWho(false)} className="px-4 py-2 rounded-xl text-xs font-black text-[#3A241F] bg-[#FAF5F1] border border-[#EBDBCE] cursor-pointer">بازگشت</button>
-              </div>
-            </div>
-          </div>
-        )}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#EBDBCE]">
-          <h3 className="font-black text-sm text-[#3A241F]">{isNew ? 'تعریف وظیفه جدید' : 'جزئیات وظیفه'}</h3>
-          <button type="button" onClick={onClose} className="p-1.5 text-[#8C6F66] hover:text-[#3A241F] rounded-xl cursor-pointer">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="p-5 space-y-4 overflow-y-auto">
-          {!fullEdit && (
-            <div className="text-[11px] font-bold text-sky-800 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2">
-              این وظیفه به شما واگذار شده است؛ می‌توانید وضعیت را تغییر دهید، موارد چک‌لیست را تیک بزنید و نظر بنویسید.
-            </div>
-          )}
-
-          <div>
-            <label className={label}>عنوان وظیفه</label>
-            <input className={field} value={t.title} disabled={!fullEdit} onChange={(e) => patch({ title: e.target.value })} placeholder="مثلاً: تهیه گزارش عملکرد ماهانه" autoFocus={isNew} />
-          </div>
-
-          <div>
-            <label className={label}>توضیحات</label>
-            <textarea className={`${field} min-h-[88px] leading-6`} value={t.description} disabled={!canEditDesc} title={canEditDesc ? undefined : 'توضیحات بعد از ساخته‌شدن وظیفه قابل ویرایش نیست (فقط مدیر کل سیستم). برای نکتهٔ تازه از «گفت‌وگو و گزارش پیشرفت» استفاده کنید.'} onChange={(e) => patch({ description: e.target.value })} placeholder="جزئیات کار، انتظارات و نکات مهم..." />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className={label}>وضعیت</label>
-              <select className={field} value={t.status} disabled={!canMove} onChange={(e) => patch({ status: e.target.value as TaskStatus })}>
-                {STATUSES.map((s) => (
-                  <option key={s.id} value={s.id}>{s.label}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className={label}>اولویت</label>
-              <select className={field} value={t.priority} disabled={!fullEdit} onChange={(e) => patch({ priority: e.target.value as TaskPriority })}>
-                {PRIORITIES.map((p) => (
-                  <option key={p.id} value={p.id}>{p.label}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className={label}>مهلت انجام</label>
-            <JalaliDateField value={t.dueDate} disabled={!fullEdit} onChange={(dueDate) => patch({ dueDate })} />
-          </div>
-
-          <div>
-            <label className={label}>مسئول(ان) انجام</label>
-            <PersonPickerMulti title="مسئول(ان) انجام" placeholder="انتخاب مسئول انجام…" items={staffItems(staff)} values={t.assigneeIds} disabled={!fullEdit} onChange={(ids) => patch({ assigneeIds: ids })} />
-            <div className="mt-2">
-              <PersonPickerMulti title="اطلاع‌رسانی هنگام بررسی" placeholder="افراد دیگری که با «در انتظار بررسی» شدن خبردار شوند…" items={staffItems(staff)} values={t.reviewerIds || []} disabled={!(fullEdit || canMove)} onChange={(ids) => patch({ reviewerIds: ids })} />
-              <div className="text-[10px] font-bold text-[#8C6F66] mt-1">وقتی وظیفه به «در انتظار بررسی» برود، سازندهٔ آن و این افراد اعلان می‌گیرند.</div>
-            </div>
-          </div>
-
-          <div>
-            <label className={label}>
-              چک‌لیست
-              {t.checklist.length > 0 && (
-                <span className="text-[#8C6F66] font-bold mr-2">
-                  ({toPersianDigits(t.checklist.filter((c) => c.done).length)} از {toPersianDigits(t.checklist.length)})
-                </span>
-              )}
-            </label>
-            <div className="space-y-1.5">
-              {t.checklist.map((c) => (
-                <div key={c.id} className="flex items-center gap-2 bg-[#FAF5F1] border border-[#EBDBCE] rounded-xl px-3 py-2">
-                  <input
-                    type="checkbox"
-                    checked={c.done}
-                    disabled={!canMove}
-                    onChange={(e) => patch({ checklist: t.checklist.map((x) => (x.id === c.id ? { ...x, done: e.target.checked } : x)) })}
-                    className="w-4 h-4 accent-sky-600 cursor-pointer"
-                  />
-                  <span className={`flex-1 text-xs font-medium ${c.done ? 'line-through text-gray-400' : 'text-[#3A241F]'}`}>{c.text}</span>
-                  {fullEdit && (
-                    <button type="button" onClick={() => patch({ checklist: t.checklist.filter((x) => x.id !== c.id) })} className="text-rose-500 hover:text-rose-700 cursor-pointer">
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
-              {fullEdit && (
-                <div className="flex gap-2">
-                  <input
-                    className={field}
-                    value={newItem}
-                    onChange={(e) => setNewItem(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addItem();
-                      }
-                    }}
-                    placeholder="افزودن مورد جدید و زدن Enter"
-                  />
-                  <button type="button" onClick={addItem} className="px-3 rounded-xl bg-[#3A241F] text-white text-xs font-black cursor-pointer shrink-0">
-                    افزودن
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <label className={label}>گفت‌وگو و گزارش پیشرفت <span className="font-medium text-[#8C6F66]">(عکس یا اسکرین‌شات را در همین پنجره Ctrl+V کنید تا به پیوست‌ها برود)</span></label>
-            <div className="space-y-2">
-              {t.comments.map((c) => (
-                <div key={c.id} className="bg-[#FAF5F1] border border-[#EBDBCE] rounded-2xl px-3.5 py-2.5">
-                  <div className="flex items-center justify-between text-[10px] font-bold text-[#8C6F66] mb-1">
-                    <span className="inline-flex items-center gap-1 text-[#3A241F]">
-                      <UserIcon className="w-3 h-3" />
-                      {c.userName}
-                    </span>
-                    <span>
-                      {formatTaskDate(c.createdAt.slice(0, 10))} – {toPersianDigits(new Date(c.createdAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }))}
-                    </span>
-                  </div>
-                  <p className="text-xs leading-6 text-[#3A241F] whitespace-pre-wrap">{c.text}</p>
-                </div>
-              ))}
-              <div className="flex gap-2">
-                <input
-                  className={field}
-                  value={newComment}
-                  onChange={(e) => setNewComment(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      addComment();
-                    }
-                  }}
-                  placeholder="نظر یا گزارش خود را بنویسید..."
-                />
-                <button type="button" onClick={addComment} className="px-3 rounded-xl bg-sky-600 text-white text-xs font-black cursor-pointer shrink-0">
-                  ارسال
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <CustomerFiles base="tasks" customerId={t.id} files={t.attachments || []} me={me.id} isAdmin={fullEdit} canAdd pasteAnywhere hint="فایلی روی این وظیفه نیست. هر فایلی (PDF، عکس، Word، Excel، فشرده، صوت، ویدیو و…) تا ۲۵ مگابایت را اینجا بگذارید؛ عکس یا اسکرین‌شات کپی‌شده را هم همین‌جا با Ctrl+V بچسبانید." onChange={(attachments) => patch({ attachments })} />
-
-          {!isNew && <ViewHistory kind="task" id={t.id} />}
-
-          {!isNew && (
-            <div className="text-[10px] font-bold text-[#8C6F66] flex flex-wrap gap-x-4 gap-y-1">
-              <span>سازنده: {t.creatorName}</span>
-              <span>ایجاد: {formatTaskDate(t.createdAt.slice(0, 10))} – {toPersianDigits(new Date(t.createdAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }))}</span>
-              {t.completedAt && <span>تکمیل: {formatTaskDate(t.completedAt.slice(0, 10))} – {toPersianDigits(new Date(t.completedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }))}</span>}
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between gap-2 px-5 py-4 border-t border-[#EBDBCE]">
-          <div className="flex items-center gap-1">
-            {canArchive && (
-              <button type="button" onClick={() => onArchive(!initial.archived)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black text-violet-700 hover:bg-violet-50 cursor-pointer" data-task-archive>
-                <Archive className="w-4 h-4" />
-                {initial.archived ? 'خروج از بایگانی' : 'بایگانی'}
-              </button>
-            )}
-            {canDelete && (
-              <button type="button" onClick={onDelete} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black text-rose-600 hover:bg-rose-50 cursor-pointer">
-                <Trash2 className="w-4 h-4" />
-                <span className="max-sm:sr-only">حذف وظیفه</span>
-              </button>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-black text-[#3A241F] bg-[#FAF5F1] border border-[#EBDBCE] hover:bg-white cursor-pointer">
-              انصراف
-            </button>
-            <button type="submit" disabled={!t.title.trim()} className="px-5 py-2 rounded-xl text-xs font-black text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 cursor-pointer">
-              {isNew ? 'ثبت وظیفه' : 'ذخیره'}
-            </button>
-          </div>
-        </div>
-      </form>
-    </div>
-  );
-};
-
-/** Tasks area: the task board and the daily report system, switched by tabs. */
+/** Tasks area: the task board, the cartable, the follow-up page and the daily report system, switched by tabs. */
 export const TasksView: React.FC = () => {
   const { currentUser: me } = useAppContext();
-  const [tab, setTab] = useState<'tasks' | 'reports'>(() => {
+  const [tab, setTab] = useState<TabId>(() => {
     try {
       return sessionStorage.getItem('tasks_subtab') === 'reports' ? 'reports' : 'tasks';
     } catch {
@@ -843,18 +921,34 @@ export const TasksView: React.FC = () => {
     }
   }, [tab]);
 
+  // a notification about a task goes to the board (the task opens there)
+  useEffect(() => {
+    const go = () => setTab((cur) => (cur === 'reports' ? 'tasks' : cur));
+    window.addEventListener('open-task-item', go);
+    return () => window.removeEventListener('open-task-item', go);
+  }, []);
+
+  const ALL: [TabId, string, React.ElementType, string][] = [
+    ['tasks', 'وظایف', ListChecks, 'tasks.list'],
+    ['cartable', 'کارتابل', Inbox, 'tasks.cartable'],
+    ['follow', 'پیگیری از دیگران', UserCheck, 'tasks.follow'],
+    ['reports', 'گزارش روزانه', FileText, 'tasks.reports'],
+  ];
+  const allowed = ALL.filter(([, , , perm]) => canSub(me, perm));
+  const current: TabId = allowed.some(([id]) => id === tab) ? tab : allowed[0]?.[0] ?? 'tasks';
+
   return (
     <div className="flex-1 flex flex-col min-w-0">
       <div className="px-3.5 sm:px-8 pt-4 sm:pt-6">
-        <SubTabs
-          menu="tasks"
-          tone="sky"
-          value={tab}
-          onChange={(k) => setTab(k as 'tasks' | 'reports')}
-          tabs={([['tasks', 'وظایف', ListChecks], ['reports', 'گزارش روزانه', FileText]] as const).filter(([id]) => canSub(me, id === 'tasks' ? 'tasks.list' : 'tasks.reports')).map(([id, label, Icon]) => ({ id, label, Icon }))}
-        />
+        <SubTabs menu="tasks" tone="sky" value={current} onChange={(k) => setTab(k as TabId)} tabs={allowed.map(([id, label, Icon]) => ({ id, label, Icon }))} />
       </div>
-      {tab === 'tasks' && canSub(me, 'tasks.list') ? <TasksBoard /> : tab === 'reports' && canSub(me, 'tasks.reports') ? <DailyReportsView /> : canSub(me, 'tasks.list') ? <TasksBoard /> : canSub(me, 'tasks.reports') ? <DailyReportsView /> : <div className="p-10 text-center text-xs font-bold text-[#8C6F66]">دسترسی شما به زیرمنوهای این بخش بسته است؛ از مدیر بخواهید در «جدول مجوزها» باز کند.</div>}
+      {allowed.length === 0 ? (
+        <div className="p-10 text-center text-xs font-bold text-[#8C6F66]">دسترسی شما به زیرمنوهای این بخش بسته است؛ از مدیر بخواهید در «جدول مجوزها» باز کند.</div>
+      ) : current === 'reports' ? (
+        <DailyReportsView />
+      ) : (
+        <TasksBoard key={current} mode={current} />
+      )}
     </div>
   );
 };

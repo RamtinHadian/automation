@@ -168,6 +168,21 @@ func putTask(w http.ResponseWriter, r *http.Request, me auth.User, id string, da
 		if v, ok := data["updatedAt"]; ok && v != nil {
 			doc["updatedAt"] = v
 		}
+	case me.ID() == jsonx.Str(before, "approverId") || jsonx.Contains(jsonx.Strings(before, "watcherIds"), me.ID()):
+		// the final approver decides (finish / send back) and everybody named in a comment may write in the task; nothing else
+		doc = jsonx.Copy(before)
+		keys := []string{"comments", "attachments"}
+		if me.ID() == jsonx.Str(before, "approverId") {
+			keys = append(keys, "status", "checklist")
+		}
+		for _, k := range keys {
+			if v, ok := data[k]; ok && v != nil {
+				doc[k] = v
+			}
+		}
+		if v, ok := data["updatedAt"]; ok && v != nil {
+			doc["updatedAt"] = v
+		}
 	default:
 		httpx.Forbidden(w)
 		return
@@ -187,6 +202,12 @@ func putTask(w http.ResponseWriter, r *http.Request, me auth.User, id string, da
 			}
 		}
 	}
+	// the rules only the server decides: history, comments, final approver, mentions, new fields
+	msg, after := taskApply(ctx, me, exists, before, data, doc)
+	if msg != "" {
+		httpx.Error(w, http.StatusBadRequest, msg)
+		return
+	}
 	if _, err := store.Pool.Exec(ctx,
 		`INSERT INTO tasks (id, creator_id, assignee_ids, data) VALUES ($1, $2, $3, $4::jsonb)
 		 ON CONFLICT (id) DO UPDATE SET assignee_ids = $3, data = $4::jsonb`,
@@ -194,6 +215,7 @@ func putTask(w http.ResponseWriter, r *http.Request, me auth.User, id string, da
 		internalError(w)
 		return
 	}
+	defer after() // reminders, the next turn of a repeating task, and the notifications of the rules
 
 	rf := ref("task", id)
 	title := jsonx.Str(doc, "title")

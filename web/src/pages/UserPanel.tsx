@@ -560,6 +560,30 @@ export default function UserPanel() {
   useEffect(() => {
     if (!canAccessTasksMenu && mainMenuTab === 'tasks') setMainMenuTab('files');
   }, [canAccessTasksMenu, mainMenuTab]);
+
+  // a link to one task (…?task=ID) opens the tasks menu on that task
+  useEffect(() => {
+    if (!canAccessTasksMenu) return;
+    let id = '';
+    try {
+      id = new URLSearchParams(window.location.search).get('task') || '';
+    } catch {
+      /* no query */
+    }
+    if (!id) return;
+    try {
+      sessionStorage.setItem('task_open', id);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('task');
+      window.history.replaceState(null, '', url.pathname + (url.search || '') + url.hash);
+    } catch {
+      /* storage unavailable */
+    }
+    setMainMenuTab('tasks');
+    const timer = window.setTimeout(() => window.dispatchEvent(new Event('open-task-item')), 400);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canAccessTasksMenu]);
   const activeRecipientId = recipientId || otherStaff[0]?.id || '';
   const activeLetterRecipientId = letterRecipientId || signatoriesList[0]?.id || otherStaff[0]?.id || '';
 

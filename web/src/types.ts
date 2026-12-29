@@ -117,6 +117,45 @@ export interface TaskComment {
   userName: string;
   text: string;
   createdAt: string;
+  /** people named with «@» in the text: they are told and may open the task */
+  mentions?: string[];
+  /** files put on this comment (the bytes are kept with the task) */
+  attachments?: CustomerFile[];
+}
+
+/** how a task repeats; the next turn is made when the current one is finished (weekdays: 0 = Saturday … 6 = Friday) */
+export interface TaskRecurrence {
+  freq: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  interval: number;
+  weekdays?: number[];
+  monthMode?: 'day' | 'nth';
+  monthDay?: number;
+  /** 1..4 = the first … fourth, -1 = the last */
+  nth?: number;
+  nthWeekday?: number;
+  endType: 'never' | 'count' | 'until';
+  count?: number;
+  until?: string;
+  /** which turn this task is (kept by the server) */
+  n?: number;
+}
+
+/** one line of the history that the server writes for every change; it can never be removed */
+export interface TaskHistoryEntry {
+  id: string;
+  at: string;
+  userId: string;
+  userName: string;
+  text: string;
+}
+
+/** the answer of the final approver (kept by the server) */
+export interface TaskApproval {
+  state: 'approved' | 'returned';
+  reason?: string;
+  at: string;
+  byId: string;
+  byName: string;
 }
 
 export type ReportItemStatus = 'DONE' | 'IN_PROGRESS' | 'BLOCKED';
@@ -605,6 +644,29 @@ export interface Task {
   archived?: boolean;
   /** files kept on the task (PDF, pictures…); the bytes are on the server */
   attachments?: CustomerFile[];
+  /** labels, and the category or project the task belongs to */
+  tags?: string[];
+  project?: string;
+  /** the customer file the task is about */
+  customerId?: string;
+  customerName?: string;
+  /** when it starts, when it is due (with a time of day), and the moment the person responsible is reminded: three separate things */
+  startDate?: string;
+  startTime?: string;
+  dueTime?: string;
+  remindDate?: string;
+  remindTime?: string;
+  recurrence?: TaskRecurrence;
+  /** the person who alone may finish the task; the others send it for approval */
+  approverId?: string;
+  approval?: TaskApproval;
+  /** written by the server: every change, never removable */
+  history?: TaskHistoryEntry[];
+  /** people named in a comment (written by the server) */
+  watcherIds?: string[];
+  /** the task this one was repeated from / the one made after it */
+  sourceTaskId?: string;
+  nextTaskId?: string;
 }
 
 export interface LetterReferral {

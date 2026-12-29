@@ -235,6 +235,7 @@ func Router(cfg config.Config) http.Handler {
 	registerWarehouse(mux)
 	registerClub(mux)
 	registerTaskViews(mux)
+	registerTaskPrefs(mux)
 	registerInvoiceReturn(mux)
 	registerCrmTools(mux)
 	registerCrmManage(mux)

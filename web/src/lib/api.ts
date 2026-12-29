@@ -886,6 +886,8 @@ leaveDecide: (id: string, status: 'APPROVED' | 'REJECTED', note: string, forward
   invoiceNumberingInfo: () => request<Record<'OFFICIAL' | 'UNOFFICIAL', { mode: 'counter' | 'sepidar' | 'year'; next: string }>>('GET', '/api/invoice-numbering/info'),
   invoiceNumbering: () => request<InvoiceNumberingState>('GET', '/api/invoice-numbering'),
   invoiceNumberingSave: (b: unknown) => request<{ ok: boolean }>('PUT', '/api/invoice-numbering', b),
+  taskPrefs: () => request<{ stars: string[]; templates: import('./taskKit').TaskTemplate[]; mayShare: boolean }>('GET', '/api/task-prefs'),
+  taskPrefsSave: (stars: string[], templates: import('./taskKit').TaskTemplate[]) => request<unknown>('PUT', '/api/task-prefs', { stars, templates }),
   standaloneInvoices: () => request<import('../types').Deal[]>('GET', '/api/invoice/standalone'),
   invoiceStandalone: (b: unknown) => request<{ ok: boolean; id: string; number: string }>('POST', '/api/invoice/standalone', b),
   invoiceDecide: (dealId: string, decision: 'approve' | 'reject', note = '') => request<{ ok: boolean }>('POST', '/api/invoice/decide', { dealId, decision, note }),

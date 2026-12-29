@@ -142,10 +142,13 @@ func taskFilePath(w http.ResponseWriter, r *http.Request, me auth.User) (string,
 		// who may see the task: its creator, those it is given to, and the manager of their unit; a task that is not saved yet belongs to whoever is making it
 		var creator string
 		var assignees []string
-		err := store.Pool.QueryRow(r.Context(), `SELECT COALESCE(creator_id, ''), assignee_ids FROM tasks WHERE id = $1`, tid).Scan(&creator, &assignees)
+		var raw []byte
+		err := store.Pool.QueryRow(r.Context(), `SELECT COALESCE(creator_id, ''), assignee_ids, data FROM tasks WHERE id = $1`, tid).Scan(&creator, &assignees, &raw)
 		if err == nil {
 			managed := managedStaff(r.Context(), me.ID())
-			ok := creator == me.ID() || jsonx.Contains(assignees, me.ID()) || isManagerOf(managed, append([]string{creator}, assignees...)...)
+			doc := jsonx.Decode(raw)
+			extra := append([]string{jsonx.Str(doc, "approverId")}, jsonx.Strings(doc, "watcherIds")...)
+			ok := creator == me.ID() || jsonx.Contains(assignees, me.ID()) || jsonx.Contains(extra, me.ID()) || isManagerOf(managed, append([]string{creator}, assignees...)...)
 			if !ok {
 				httpx.Error(w, http.StatusForbidden, "این وظیفه به شما مربوط نیست.")
 				return "", false

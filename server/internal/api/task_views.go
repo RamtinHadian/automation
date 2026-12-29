@@ -42,7 +42,10 @@ func taskViewAccess(r *http.Request, me auth.User, id string) (open, all bool) {
 		}
 	}
 	all = me.IsAdmin() || creator == me.ID() || isManagerOf(managedStaff(ctx, me.ID()), people...)
-	return all || jsonx.Contains(people, me.ID()), all
+	// the final approver and the people named in a comment may open the task too
+	doc := jsonx.Decode(raw)
+	extra := append([]string{jsonx.Str(doc, "approverId")}, jsonx.Strings(doc, "watcherIds")...)
+	return all || jsonx.Contains(people, me.ID()) || jsonx.Contains(extra, me.ID()), all
 }
 
 type viewAccessFn func(r *http.Request, me auth.User, id string) (open, all bool)
