@@ -3,7 +3,6 @@ Set sh = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 folder = fso.GetParentFolderName(WScript.ScriptFullName)
 node = "node"
-If fso.FileExists(folder & "
-ode.exe") Then node = """" & folder & "
-ode.exe"""
+nodeExe = fso.BuildPath(folder, "node.exe")
+If fso.FileExists(nodeExe) Then node = """" & nodeExe & """"
 sh.Run "cmd /c cd /d """ & folder & """ && " & node & " sepidar-sync.mjs watch --apply >> sepidar.log 2>&1", 0, False
