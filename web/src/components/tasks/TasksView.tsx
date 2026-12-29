@@ -532,7 +532,7 @@ const TasksBoard: React.FC<{ mode: Mode }> = ({ mode }) => {
   );
 
   return (
-    <div className="flex-1 p-3.5 sm:p-8 space-y-4 sm:space-y-5 pb-32 sm:pb-8 select-none overflow-x-clip">
+    <div className="flex-1 px-3.5 pt-3 sm:px-8 sm:pt-4 space-y-4 sm:space-y-5 pb-32 sm:pb-24 select-none overflow-x-clip">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -931,7 +931,7 @@ export const TasksView: React.FC = () => {
   const ALL: [TabId, string, React.ElementType, string][] = [
     ['tasks', 'وظایف', ListChecks, 'tasks.list'],
     ['cartable', 'کارتابل', Inbox, 'tasks.cartable'],
-    ['follow', 'پیگیری از دیگران', UserCheck, 'tasks.follow'],
+    ['follow', 'پیگیری', UserCheck, 'tasks.follow'],
     ['reports', 'گزارش روزانه', FileText, 'tasks.reports'],
   ];
   const allowed = ALL.filter(([, , , perm]) => canSub(me, perm));

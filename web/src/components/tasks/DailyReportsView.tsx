@@ -375,8 +375,24 @@ export const DailyReportsView: React.FC = () => {
               <span className="bg-white border border-[#EBDBCE] rounded-full px-3 py-1.5">{toPersianDigits(teamReports.length)} گزارش</span>
               <span className="bg-white border border-[#EBDBCE] rounded-full px-3 py-1.5">{fmtHours(teamHours)} ساعت کار</span>
               {isAdmin && missing.length > 0 && (
-                <span className="bg-amber-50 text-amber-800 border border-amber-200 rounded-full px-3 py-1.5">{toPersianDigits(missing.length)} نفر ثبت نکرده‌اند</span>
-              )}
+            <div className="rounded-3xl border border-amber-200 bg-gradient-to-b from-amber-50 to-white overflow-hidden" data-missing-reports>
+              <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-amber-200/70 bg-amber-100/50">
+                <div className="flex items-center gap-2 font-black text-xs text-amber-900">
+                  <span className="w-7 h-7 rounded-xl bg-amber-500/15 flex items-center justify-center"><AlertTriangle className="w-4 h-4 text-amber-600" /></span>
+                  گزارش این روز را ثبت نکرده‌اند
+                </div>
+                <span className="text-[11px] font-black text-amber-900 bg-white border border-amber-300 rounded-full px-2.5 py-0.5">{toPersianDigits(missing.length)} نفر</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 p-3">
+                {missing.map((u) => (
+                  <div key={u.id} className="flex items-center gap-2 min-w-0 px-2.5 py-2 rounded-2xl bg-white border border-amber-100 shadow-2xs">
+                    <span className="w-7 h-7 shrink-0 rounded-full bg-amber-100 text-amber-800 text-[11px] font-black flex items-center justify-center">{(u.fullName || '؟').trim().charAt(0)}</span>
+                    <span className="truncate text-[11.5px] font-black text-[#3A241F]">{u.fullName}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
             </div>
           </div>
 
