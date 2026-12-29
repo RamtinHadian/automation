@@ -1,3 +1,5 @@
+import vazirUrl from 'vazirmatn/fonts/webfonts/Vazirmatn[wght].woff2?url';
+import lalezarUrl from '../fonts/Lalezar-arabic.woff2?url';
 import { Task, TaskRecurrence, TaskStatus, TaskPriority } from '../types';
 import { toPersianDigits } from './jalali';
 import { formatTaskDate, isoToJalaliParts, jalaliPartsToIso, todayIso } from './taskDates';
@@ -111,18 +113,90 @@ export const jalaliMonthOf = (iso: string): string => {
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** a printable list of tasks in a new window (the person presses print there) */
+/** a printable list of tasks in a new window: a summary with charts on top, then the table (A4 landscape; the person presses print there) */
 export function printTaskList(title: string, rows: { title: string; assignees: string; creator: string; status: string; priority: string; due: string; project: string; customer: string }[], note = ''): void {
   const w = window.open('', '_blank');
   if (!w) return;
+  const fa = (n: number) => toPersianDigits(n);
+  const count = (pick: (r: (typeof rows)[number]) => string[]) => {
+    const m = new Map<string, number>();
+    rows.forEach((r) => pick(r).forEach((k) => k && m.set(k, (m.get(k) || 0) + 1)));
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  };
+  const STATUS_COLOR: Record<string, string> = { 'انجام شده': '#10b981', 'در حال انجام': '#0ea5e9', 'در انتظار بررسی': '#f59e0b', 'انجام نشده': '#94a3b8' };
+  const PRIO_COLOR: Record<string, string> = { فوری: '#e11d48', بالا: '#f59e0b', متوسط: '#0ea5e9', کم: '#94a3b8' };
+  const byStatus = count((r) => [r.status]);
+  const byPrio = count((r) => [r.priority]);
+  const byPerson = count((r) => r.assignees.split('،').map((x) => x.trim())).slice(0, 6);
+  const total = Math.max(1, rows.length);
+  const pill = (txt: string, color: string) => `<span class="pill" style="--c:${color}">${esc(txt)}</span>`;
+  const bars = (list: [string, number][], colors: Record<string, string>, fallback: string) =>
+    list
+      .map(([k, n]) => `<div class="bar"><span class="bl">${esc(k)}</span><span class="bt"><i style="width:${Math.round((n / (list[0]?.[1] || 1)) * 100)}%;background:${colors[k] || fallback}"></i></span><b>${fa(n)}</b></div>`)
+      .join('');
+  const stacked = byStatus.map(([k, n]) => `<i title="${esc(k)}" style="width:${(n / total) * 100}%;background:${STATUS_COLOR[k] || '#94a3b8'}"></i>`).join('');
+  const done = rows.filter((r) => r.status === 'انجام شده').length;
   const head = ['#', 'عنوان', 'مسئول', 'سازنده', 'وضعیت', 'اولویت', 'مهلت', 'پروژه', 'مشتری'];
+  const origin = location.origin;
   w.document.write(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>
-<style>body{font-family:Vazirmatn,Tahoma,sans-serif;margin:18px;color:#222}h1{font-size:16px;margin:0 0 4px}p{font-size:11px;color:#666;margin:0 0 10px}
-table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #bbb;padding:5px 6px;text-align:right;vertical-align:top}th{background:#eee}
-tr{page-break-inside:avoid}</style></head><body><h1>${esc(title)}</h1><p>${esc(note)}</p>
-<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows
-    .map((r, i) => `<tr><td>${toPersianDigits(i + 1)}</td><td>${esc(r.title)}</td><td>${esc(r.assignees)}</td><td>${esc(r.creator)}</td><td>${esc(r.status)}</td><td>${esc(r.priority)}</td><td>${esc(r.due)}</td><td>${esc(r.project)}</td><td>${esc(r.customer)}</td></tr>`)
-    .join('')}</tbody></table><script>window.onload=function(){setTimeout(function(){window.print()},300)}</script></body></html>`);
+<style>
+@font-face{font-family:'Vazirmatn';src:url('${origin}${vazirUrl}') format('woff2');font-weight:100 900}
+@font-face{font-family:'Lalezar';src:url('${origin}${lalezarUrl}') format('woff2')}
+@page{size:A4 landscape;margin:10mm}
+*{box-sizing:border-box}
+body{font-family:'Vazirmatn',Tahoma,sans-serif;margin:0;padding:18px;color:#1e293b;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:11px;line-height:1.8}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:3px solid #6E1B1B;padding-bottom:10px;margin-bottom:12px}
+h1{font-family:'Lalezar','Vazirmatn',sans-serif;font-weight:400;font-size:28px;margin:0;color:#6E1B1B;line-height:1.3}
+.note{color:#64748b;font-size:11px;margin:2px 0 0}
+.brand{font-family:'Lalezar','Vazirmatn',sans-serif;font-size:18px;color:#6E1B1B;opacity:.85}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.kpi{border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;background:#f8fafc}
+.kpi b{display:block;font-size:20px;color:#0f172a;line-height:1.3}.kpi span{color:#64748b;font-size:10.5px}
+.charts{display:grid;grid-template-columns:1.2fr 1fr 1.2fr;gap:8px;margin-bottom:12px}
+.card{border:1px solid #e2e8f0;border-radius:12px;padding:9px 12px;break-inside:avoid}
+.card h3{margin:0 0 6px;font-size:11.5px;color:#334155}
+.stack{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#e2e8f0;margin:4px 0 8px}.stack i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10px;color:#475569}.legend span{display:inline-flex;align-items:center;gap:4px}.legend em{width:8px;height:8px;border-radius:2px;display:inline-block}
+.bar{display:grid;grid-template-columns:70px 1fr 22px;align-items:center;gap:6px;margin:3px 0;font-size:10.5px}
+.bt{height:8px;border-radius:4px;background:#f1f5f9;overflow:hidden}.bt i{display:block;height:100%;border-radius:4px}
+.bar b{text-align:left;color:#0f172a}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:10.5px;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden}
+th{background:#6E1B1B;color:#fff;font-weight:700;padding:7px 8px;text-align:right}
+td{padding:6px 8px;border-top:1px solid #eef2f7;vertical-align:top}
+tr:nth-child(even) td{background:#f8fafc}
+tr{break-inside:avoid}
+.t{font-weight:700;color:#0f172a}
+.pill{display:inline-block;padding:0 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 15%,#fff);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,#fff);font-weight:700;font-size:10px;white-space:nowrap}
+.empty{text-align:center;color:#94a3b8;padding:24px}
+.foot{margin-top:10px;color:#94a3b8;font-size:9.5px;text-align:center}
+.pbtn{position:fixed;left:14px;bottom:14px;background:#6E1B1B;color:#fff;border:0;border-radius:12px;padding:10px 18px;font-family:inherit;font-weight:700;cursor:pointer}
+@media print{.pbtn{display:none}body{padding:0}}
+</style></head><body>
+<div class="top"><div><h1>${esc(title)}</h1><p class="note">${esc(note)}</p></div><div class="brand">هورمند</div></div>
+<div class="kpis">
+<div class="kpi"><b>${fa(rows.length)}</b><span>وظیفه در این فهرست</span></div>
+<div class="kpi"><b style="color:#059669">${fa(done)}</b><span>انجام‌شده</span></div>
+<div class="kpi"><b style="color:#0284c7">${fa(rows.filter((r) => r.status === 'در حال انجام').length)}</b><span>در حال انجام</span></div>
+<div class="kpi"><b style="color:#d97706">${fa(rows.filter((r) => r.status === 'در انتظار بررسی').length)}</b><span>در انتظار بررسی</span></div>
+</div>
+${rows.length ? `<div class="charts">
+<div class="card"><h3>وضعیت وظایف</h3><div class="stack">${stacked}</div><div class="legend">${byStatus.map(([k, n]) => `<span><em style="background:${STATUS_COLOR[k] || '#94a3b8'}"></em>${esc(k)} (${fa(n)})</span>`).join('')}</div></div>
+<div class="card"><h3>اولویت</h3>${bars(byPrio, PRIO_COLOR, '#94a3b8')}</div>
+<div class="card"><h3>بار کاری هر نفر</h3>${bars(byPerson, {}, '#6E1B1B') || '<div class="note">—</div>'}</div>
+</div>` : ''}
+<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${
+    rows.length
+      ? rows
+          .map(
+            (r, i) =>
+              `<tr><td>${fa(i + 1)}</td><td class="t">${esc(r.title)}</td><td>${esc(r.assignees)}</td><td>${esc(r.creator)}</td><td>${pill(r.status, STATUS_COLOR[r.status] || '#94a3b8')}</td><td>${pill(r.priority, PRIO_COLOR[r.priority] || '#94a3b8')}</td><td>${esc(r.due)}</td><td>${esc(r.project)}</td><td>${esc(r.customer)}</td></tr>`
+          )
+          .join('')
+      : `<tr><td colspan="9" class="empty">وظیفه‌ای برای چاپ نیست.</td></tr>`
+  }</tbody></table>
+<div class="foot">هورمند — سامانهٔ اتوماسیون اداری و مدیریت ارتباط با مشتری</div>
+<button class="pbtn" onclick="window.print()">چاپ</button>
+<script>document.fonts.ready.then(function(){setTimeout(function(){window.print()},300)})</script></body></html>`);
   w.document.close();
 }
 
