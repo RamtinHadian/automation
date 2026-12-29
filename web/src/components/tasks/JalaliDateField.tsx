@@ -4,12 +4,13 @@ import { CalendarButton } from '../common/JalaliCalendar';
 import { JALALI_MONTHS, isoToJalaliParts, jalaliPartsToIso, todayIso } from '../../lib/taskDates';
 
 /** Jalali date picker (day / month / year selects) that stores a Gregorian yyyy-mm-dd string. */
-export const JalaliDateField: React.FC<{ value?: string; onChange: (iso: string | undefined) => void; disabled?: boolean; minYear?: number; maxYear?: number }> = ({
+export const JalaliDateField: React.FC<{ value?: string; onChange: (iso: string | undefined) => void; disabled?: boolean; minYear?: number; maxYear?: number; noClear?: boolean }> = ({
   value,
   onChange,
   disabled,
   minYear,
   maxYear,
+  noClear,
 }) => {
   const parts = value ? isoToJalaliParts(value) : null;
   const today = isoToJalaliParts(todayIso())!;
@@ -47,7 +48,7 @@ export const JalaliDateField: React.FC<{ value?: string; onChange: (iso: string 
         ))}
       </select>
       <CalendarButton value={value} onPick={(iso) => onChange(iso)} disabled={disabled} />
-      {parts && !disabled && (
+      {parts && !disabled && !noClear && (
         <button type="button" onClick={() => onChange(undefined)} className="basis-full sm:basis-auto text-right text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">
           حذف تاریخ
         </button>
