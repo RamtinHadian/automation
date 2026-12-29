@@ -177,13 +177,13 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
       ) : (
         <div className="bg-white border border-[#EBDBCE] rounded-3xl overflow-hidden">
           <div className="flex" dir="rtl">
-            <div className="shrink-0 border-l border-[#EBDBCE] bg-[#FAF5F1]/60" style={{ width: wide ? LABEL_W : 120 }}>
+            <div className="shrink-0 border-l border-[#EBDBCE] bg-[#FAF5F1]/60 leading-none" style={{ width: wide ? LABEL_W : 120 }}>
               <div className="h-[52px] border-b border-[#EBDBCE]" />
               {rows.map((x, i) =>
                 x.kind === 'head' ? (
                   <div key={'h' + i} className="px-3 text-[11px] font-black text-sky-800 bg-sky-50 border-b border-sky-100 flex items-center" style={{ height: ROW }}>{x.name}</div>
                 ) : (
-                  <button key={x.r.t.id} type="button" onClick={() => onOpen(x.r.t)} className="w-full px-3 text-right border-b border-[#EBDBCE]/50 hover:bg-white cursor-pointer" style={{ height: ROW }} title={`${x.r.t.title} — ${x.r.t.assigneeIds.map(nameOf).filter(Boolean).join('، ')}`}>
+                  <button key={x.r.t.id} type="button" onClick={() => onOpen(x.r.t)} className={`block w-full overflow-hidden px-3 text-right border-b border-[#EBDBCE]/50 hover:bg-sky-50 cursor-pointer ${i % 2 ? 'bg-white/70' : 'bg-transparent'}`} style={{ height: ROW }} title={`${x.r.t.title} — ${x.r.t.assigneeIds.map(nameOf).filter(Boolean).join('، ')}`}>
                     <span className="block truncate text-[11.5px] font-black text-[#3A241F] leading-[18px] pt-[3px]">{x.r.t.title}</span>
                     <span className="block truncate text-[9.5px] font-bold text-[#8C6F66] leading-[12px]">{x.r.t.assigneeIds.map(nameOf).filter(Boolean).join('، ') || 'بدون مسئول'}</span>
                   </button>
@@ -191,7 +191,7 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
               )}
             </div>
             <div ref={boxRef} className="flex-1 min-w-0 overflow-x-auto" data-gantt-scroll>
-              <div className="relative" style={{ width: totalW, height: 52 + rows.length * ROW }}>
+              <div className="relative" style={{ width: totalW, height: 52 + rows.length * ROW, backgroundImage: 'linear-gradient(to left, rgba(203,213,225,.55) 1px, transparent 1px)', backgroundSize: `${dayW}px 100%` }}>
                 <div className="flex h-[26px] border-b border-[#EBDBCE]">
                   {heads.map((h) => (<div key={h.label} className="shrink-0 text-center text-[10px] font-black text-[#3A241F] bg-[#FAF5F1] border-l border-[#EBDBCE] leading-[26px]" style={{ width: h.w }}>{h.label}</div>))}
                 </div>
@@ -209,7 +209,7 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
                   x.kind === 'head' ? (
                     <div key={'hr' + i} className="absolute left-0 right-0 bg-sky-50/70 border-b border-sky-100" style={{ top: 52 + i * ROW, height: ROW }} />
                   ) : (
-                    <div key={x.r.t.id} className="absolute left-0 right-0 border-b border-[#EBDBCE]/50" style={{ top: 52 + i * ROW, height: ROW }}>
+                    <div key={x.r.t.id} className={`absolute left-0 right-0 border-b border-[#EBDBCE]/50 ${i % 2 ? 'bg-slate-50/70' : ''}`} style={{ top: 52 + i * ROW, height: ROW }}>
                       {(() => {
                         const { t, start, end } = x.r;
                         const r0 = Math.max(0, idx(start));
@@ -218,9 +218,9 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
                         const [bg, fg] = tone(t);
                         const pct = taskProgress(t, columns);
                         return (
-                          <button type="button" onClick={() => onOpen(t)} data-gantt-bar={t.id} className="absolute rounded-lg overflow-hidden cursor-pointer text-right" style={{ right: r0 * dayW + 1, width: wBar, top: 7, height: ROW - 14, background: bg, border: `1px solid ${fg}` }} title={`${t.title}\n${formatTaskDate(start)} تا ${formatTaskDate(end)} — پیشرفت ${toPersianDigits(pct)}٪`}>
+                          <button type="button" onClick={() => onOpen(t)} data-gantt-bar={t.id} className="absolute rounded-full overflow-hidden cursor-pointer text-right shadow-sm hover:shadow-md hover:brightness-95 transition-shadow" style={{ right: r0 * dayW + 1, width: wBar, top: 7, height: ROW - 14, background: bg, border: `1px solid ${fg}` }} title={`${t.title}\n${formatTaskDate(start)} تا ${formatTaskDate(end)} — پیشرفت ${toPersianDigits(pct)}٪`}>
                             <span className="absolute inset-y-0 right-0" style={{ width: `${pct}%`, background: fg, opacity: 0.55 }} />
-                            {wBar > 70 && <span className="relative px-1.5 text-[9.5px] font-black text-slate-900 leading-[20px] truncate block">{toPersianDigits(pct)}٪</span>}
+                            {wBar > 70 && <span className="relative px-2.5 text-[10px] font-black text-slate-900 leading-[20px] truncate block">{wBar > 190 ? t.title + ' · ' : ''}{toPersianDigits(pct)}٪</span>}
                           </button>
                         );
                       })()}
