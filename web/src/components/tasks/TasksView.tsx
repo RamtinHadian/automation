@@ -428,6 +428,7 @@ const TasksBoard: React.FC<{ mode: Mode; goTab: (t: string) => void }> = ({ mode
         creator: t.creatorName,
         status: STATUS_LABEL[t.status],
         priority: PRIORITY_LABEL[t.priority],
+        date: t.dueDate,
         due: whenText(t.dueDate, t.dueTime),
         project: t.project || '',
         customer: t.customerName || '',

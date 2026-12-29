@@ -2,7 +2,7 @@ import vazirUrl from 'vazirmatn/fonts/webfonts/Vazirmatn[wght].woff2?url';
 import lalezarUrl from '../fonts/Lalezar-arabic.woff2?url';
 import { Task, TaskRecurrence, TaskStatus, TaskPriority } from '../types';
 import { toPersianDigits } from './jalali';
-import { formatTaskDate, isoToJalaliParts, jalaliPartsToIso, todayIso } from './taskDates';
+import { JALALI_MONTHS, formatTaskDate, isoToJalaliParts, jalaliPartsToIso, todayIso } from './taskDates';
 
 /** Helpers of the task menu: dates, the groups of the cartable, the words of a repeat, the printed list. */
 
@@ -113,30 +113,31 @@ export const jalaliMonthOf = (iso: string): string => {
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** a printable list of tasks in a new window: a summary with charts on top, then the table (A4 landscape; the person presses print there) */
-export function printTaskList(title: string, rows: { title: string; assignees: string; creator: string; status: string; priority: string; due: string; project: string; customer: string }[], note = ''): void {
+export interface PrintRow { title: string; assignees: string; creator: string; status: string; priority: string; due: string; project: string; customer: string; /** the day the date filter looks at (yyyy-mm-dd) */ date?: string }
+
+/**
+ * A printable list of tasks in a new window: a date filter (from / to, Jalali) and quick buttons, a summary with charts, then the table
+ * (A4 landscape). Everything is drawn inside that window, so changing the dates redraws the numbers, the charts and the table at once.
+ */
+export function printTaskList(title: string, rows: PrintRow[], note = '', dateLabel = 'مهلت'): void {
   const w = window.open('', '_blank');
   if (!w) return;
-  const fa = (n: number) => toPersianDigits(n);
-  const count = (pick: (r: (typeof rows)[number]) => string[]) => {
-    const m = new Map<string, number>();
-    rows.forEach((r) => pick(r).forEach((k) => k && m.set(k, (m.get(k) || 0) + 1)));
-    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  const key = (iso?: string) => {
+    const p = iso ? isoToJalaliParts(iso.slice(0, 10)) : null;
+    return p ? p[0] * 10000 + p[1] * 100 + p[2] : 0;
   };
-  const STATUS_COLOR: Record<string, string> = { 'انجام شده': '#10b981', 'در حال انجام': '#0ea5e9', 'در انتظار بررسی': '#f59e0b', 'انجام نشده': '#94a3b8' };
-  const PRIO_COLOR: Record<string, string> = { فوری: '#e11d48', بالا: '#f59e0b', متوسط: '#0ea5e9', کم: '#94a3b8' };
-  const byStatus = count((r) => [r.status]);
-  const byPrio = count((r) => [r.priority]);
-  const byPerson = count((r) => r.assignees.split('،').map((x) => x.trim())).slice(0, 6);
-  const total = Math.max(1, rows.length);
-  const pill = (txt: string, color: string) => `<span class="pill" style="--c:${color}">${esc(txt)}</span>`;
-  const bars = (list: [string, number][], colors: Record<string, string>, fallback: string) =>
-    list
-      .map(([k, n]) => `<div class="bar"><span class="bl">${esc(k)}</span><span class="bt"><i style="width:${Math.round((n / (list[0]?.[1] || 1)) * 100)}%;background:${colors[k] || fallback}"></i></span><b>${fa(n)}</b></div>`)
-      .join('');
-  const stacked = byStatus.map(([k, n]) => `<i title="${esc(k)}" style="width:${(n / total) * 100}%;background:${STATUS_COLOR[k] || '#94a3b8'}"></i>`).join('');
-  const done = rows.filter((r) => r.status === 'انجام شده').length;
-  const head = ['#', 'عنوان', 'مسئول', 'سازنده', 'وضعیت', 'اولویت', 'مهلت', 'پروژه', 'مشتری'];
+  const today = todayIso();
+  const tp = isoToJalaliParts(today) || [1405, 1, 1];
+  const weekStart = addDays(today, -((new Date(today + 'T00:00:00Z').getUTCDay() + 1) % 7));
+  const presets = {
+    today: [key(today), key(today)],
+    week: [key(weekStart), key(addDays(weekStart, 6))],
+    month: [tp[0] * 10000 + tp[1] * 100 + 1, tp[0] * 10000 + tp[1] * 100 + 31],
+  };
+  const data = rows.map((r) => ({ ...r, k: key(r.date) }));
+  const years = data.map((r) => Math.floor(r.k / 10000)).filter(Boolean);
+  const y0 = Math.min(tp[0], ...(years.length ? years : [tp[0]])) - 1;
+  const y1 = Math.max(tp[0], ...(years.length ? years : [tp[0]])) + 1;
   const origin = location.origin;
   w.document.write(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
@@ -149,6 +150,13 @@ body{font-family:'Vazirmatn',Tahoma,sans-serif;margin:0;padding:18px;color:#1e29
 h1{font-family:'Lalezar','Vazirmatn',sans-serif;font-weight:400;font-size:28px;margin:0;color:#6E1B1B;line-height:1.3}
 .note{color:#64748b;font-size:11px;margin:2px 0 0}
 .brand{font-family:'Lalezar','Vazirmatn',sans-serif;font-size:18px;color:#6E1B1B;opacity:.85}
+.filter{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:8px 12px;margin-bottom:10px}
+.filter label{font-weight:700;color:#334155;font-size:11px}
+.filter select{font-family:inherit;font-size:11px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+.filter .g{display:flex;align-items:center;gap:5px}
+.filter button{font-family:inherit;font-size:11px;font-weight:700;border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:99px;padding:3px 12px;cursor:pointer}
+.filter button:hover{background:#6E1B1B;color:#fff;border-color:#6E1B1B}
+.range{margin-right:auto;font-weight:700;color:#6E1B1B}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
 .kpi{border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;background:#f8fafc}
 .kpi b{display:block;font-size:20px;color:#0f172a;line-height:1.3}.kpi span{color:#64748b;font-size:10.5px}
@@ -170,34 +178,95 @@ tr{break-inside:avoid}
 .empty{text-align:center;color:#94a3b8;padding:24px}
 .foot{margin-top:10px;color:#94a3b8;font-size:9.5px;text-align:center}
 .pbtn{position:fixed;left:14px;bottom:14px;background:#6E1B1B;color:#fff;border:0;border-radius:12px;padding:10px 18px;font-family:inherit;font-weight:700;cursor:pointer}
-@media print{.pbtn{display:none}body{padding:0}}
+@media print{.pbtn,.filter button,.filter select{display:none}.filter{border:0;background:none;padding:0}.filter label{display:none}.filter .g{display:none}body{padding:0}}
 </style></head><body>
-<div class="top"><div><h1>${esc(title)}</h1><p class="note">${esc(note)}</p></div><div class="brand">هورمند</div></div>
-<div class="kpis">
-<div class="kpi"><b>${fa(rows.length)}</b><span>وظیفه در این فهرست</span></div>
-<div class="kpi"><b style="color:#059669">${fa(done)}</b><span>انجام‌شده</span></div>
-<div class="kpi"><b style="color:#0284c7">${fa(rows.filter((r) => r.status === 'در حال انجام').length)}</b><span>در حال انجام</span></div>
-<div class="kpi"><b style="color:#d97706">${fa(rows.filter((r) => r.status === 'در انتظار بررسی').length)}</b><span>در انتظار بررسی</span></div>
-</div>
-${rows.length ? `<div class="charts">
-<div class="card"><h3>وضعیت وظایف</h3><div class="stack">${stacked}</div><div class="legend">${byStatus.map(([k, n]) => `<span><em style="background:${STATUS_COLOR[k] || '#94a3b8'}"></em>${esc(k)} (${fa(n)})</span>`).join('')}</div></div>
-<div class="card"><h3>اولویت</h3>${bars(byPrio, PRIO_COLOR, '#94a3b8')}</div>
-<div class="card"><h3>بار کاری هر نفر</h3>${bars(byPerson, {}, '#6E1B1B') || '<div class="note">—</div>'}</div>
-</div>` : ''}
-<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${
-    rows.length
-      ? rows
-          .map(
-            (r, i) =>
-              `<tr><td>${fa(i + 1)}</td><td class="t">${esc(r.title)}</td><td>${esc(r.assignees)}</td><td>${esc(r.creator)}</td><td>${pill(r.status, STATUS_COLOR[r.status] || '#94a3b8')}</td><td>${pill(r.priority, PRIO_COLOR[r.priority] || '#94a3b8')}</td><td>${esc(r.due)}</td><td>${esc(r.project)}</td><td>${esc(r.customer)}</td></tr>`
-          )
-          .join('')
-      : `<tr><td colspan="9" class="empty">وظیفه‌ای برای چاپ نیست.</td></tr>`
-  }</tbody></table>
+<div class="top"><div><h1 id="ttl"></h1><p class="note" id="nt"></p></div><div class="brand">هورمند</div></div>
+<div class="filter" id="flt"></div>
+<div id="out"></div>
 <div class="foot">هورمند — سامانهٔ اتوماسیون اداری و مدیریت ارتباط با مشتری</div>
-<button class="pbtn" onclick="window.print()">چاپ</button>
-<script>document.fonts.ready.then(function(){setTimeout(function(){window.print()},300)})</script></body></html>`);
+<button class="pbtn" id="pbtn">چاپ</button>
+</body></html>`);
   w.document.close();
+  initPrintPage(w, { rows: data, presets, months: JALALI_MONTHS, title, note, dateLabel, hasDates: years.length > 0, y0, y1 });
+  w.document.getElementById('pbtn')?.addEventListener('click', () => w.print());
+
+}
+
+interface PrintData { rows: (PrintRow & { k: number })[]; presets: Record<string, number[]>; months: string[]; title: string; note: string; dateLabel: string; hasDates: boolean; y0: number; y1: number }
+
+/** draws the print window (the app does not allow scripts inside that window, so all of it runs here and works on its document) */
+function initPrintPage(w: Window, D: PrintData): void {
+  const doc = w.document;
+  const fa = (n: number | string) => toPersianDigits(n);
+  const SC: Record<string, string> = { 'انجام شده': '#10b981', 'در حال انجام': '#0ea5e9', 'در انتظار بررسی': '#f59e0b', 'انجام نشده': '#94a3b8' };
+  const PC: Record<string, string> = { فوری: '#e11d48', بالا: '#f59e0b', متوسط: '#0ea5e9', کم: '#94a3b8' };
+  let from = 0;
+  let to = 0;
+  const $ = (id: string) => doc.getElementById(id) as HTMLElement;
+  $('ttl').textContent = D.title;
+  const opts = (max: number, min: number, label?: (i: number) => string) => {
+    let h = '<option value="0">—</option>';
+    for (let i = min; i <= max; i++) h += `<option value="${i}">${esc(label ? label(i) : String(fa(i)))}</option>`;
+    return h;
+  };
+  const group = (p: string, lbl: string) => `<div class="g"><label>${lbl}</label><select id="${p}d">${opts(31, 1)}</select><select id="${p}m">${opts(12, 1, (i) => D.months[i - 1])}</select><select id="${p}y">${opts(D.y1, D.y0)}</select></div>`;
+  const f = $('flt');
+  if (D.hasDates) f.innerHTML = group('f', 'از تاریخ') + group('t', 'تا تاریخ') + '<button data-p="all">همه</button><button data-p="today">امروز</button><button data-p="week">این هفته</button><button data-p="month">این ماه</button><span class="range" id="rg"></span>';
+  else f.style.display = 'none';
+  const val = (id: string) => Number((doc.getElementById(id) as HTMLSelectElement).value) || 0;
+  const setVal = (id: string, v: number) => { (doc.getElementById(id) as HTMLSelectElement).value = String(v); };
+  const setSel = (p: string, k: number) => { setVal(p + 'd', k ? k % 100 : 0); setVal(p + 'm', k ? Math.floor(k / 100) % 100 : 0); setVal(p + 'y', k ? Math.floor(k / 10000) : 0); };
+  const readFrom = (p: string) => (val(p + 'y') ? val(p + 'y') * 10000 + (val(p + 'm') || 1) * 100 + (val(p + 'd') || 1) : 0);
+  const readTo = (p: string) => (val(p + 'y') ? val(p + 'y') * 10000 + (val(p + 'm') || 12) * 100 + (val(p + 'd') || 31) : 0);
+  const txt = (k: number) => `${fa(k % 100)} ${D.months[(Math.floor(k / 100) % 100) - 1]} ${fa(Math.floor(k / 10000))}`;
+  const pill = (t: string, c: string) => `<span class="pill" style="--c:${c}">${esc(t)}</span>`;
+  const count = (rows: PrintRow[], pick: (r: PrintRow) => string[]) => {
+    const m = new Map<string, number>();
+    rows.forEach((r) => pick(r).forEach((k) => k && m.set(k, (m.get(k) || 0) + 1)));
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  };
+  const bars = (l: [string, number][], cols: Record<string, string>, fb: string) => {
+    const mx = l[0]?.[1] || 1;
+    return l.map(([k, n]) => `<div class="bar"><span>${esc(k)}</span><span class="bt"><i style="width:${Math.round((n / mx) * 100)}%;background:${cols[k] || fb}"></i></span><b>${fa(n)}</b></div>`).join('');
+  };
+  const draw = () => {
+    const rows = D.rows.filter((r) => (!from && !to) || (r.k && (!from || r.k >= from) && (!to || r.k <= to)));
+    let nt = D.note;
+    const rg = doc.getElementById('rg');
+    if (from || to) {
+      const rt = `${from ? 'از ' + txt(from) : ''}${from && to ? ' ' : ''}${to ? 'تا ' + txt(to) : ''}`;
+      if (rg) rg.textContent = `${D.dateLabel}: ${rt}`;
+      nt = `${fa(rows.length)} وظیفه، ${D.dateLabel} ${rt} — ${D.note.replace(/^[۰-۹0-9]+ وظیفه\s*[—-]\s*/, '')}`;
+    } else if (rg) rg.textContent = 'همهٔ تاریخ‌ها';
+    $('nt').textContent = nt;
+    const byS = count(rows, (r) => [r.status]);
+    const byP = count(rows, (r) => [r.priority]);
+    const byW = count(rows, (r) => r.assignees.split('،').map((x) => x.trim())).slice(0, 6);
+    const tot = Math.max(1, rows.length);
+    const c = (st: string) => rows.filter((r) => r.status === st).length;
+    let h = `<div class="kpis"><div class="kpi"><b>${fa(rows.length)}</b><span>وظیفه در این فهرست</span></div><div class="kpi"><b style="color:#059669">${fa(c('انجام شده'))}</b><span>انجام‌شده</span></div><div class="kpi"><b style="color:#0284c7">${fa(c('در حال انجام'))}</b><span>در حال انجام</span></div><div class="kpi"><b style="color:#d97706">${fa(c('در انتظار بررسی'))}</b><span>در انتظار بررسی</span></div></div>`;
+    if (rows.length) {
+      h += `<div class="charts"><div class="card"><h3>وضعیت وظایف</h3><div class="stack">${byS.map(([k, n]) => `<i style="width:${(n / tot) * 100}%;background:${SC[k] || '#94a3b8'}"></i>`).join('')}</div><div class="legend">${byS.map(([k, n]) => `<span><em style="background:${SC[k] || '#94a3b8'}"></em>${esc(k)} (${fa(n)})</span>`).join('')}</div></div><div class="card"><h3>اولویت</h3>${bars(byP, PC, '#94a3b8')}</div><div class="card"><h3>بار کاری هر نفر</h3>${bars(byW, {}, '#6E1B1B') || '—'}</div></div>`;
+    }
+    h += `<table><thead><tr>${['#', 'عنوان', 'مسئول', 'سازنده', 'وضعیت', 'اولویت', D.dateLabel, 'پروژه', 'مشتری'].map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>`;
+    h += rows.length
+      ? rows.map((r, i) => `<tr><td>${fa(i + 1)}</td><td class="t">${esc(r.title)}</td><td>${esc(r.assignees)}</td><td>${esc(r.creator)}</td><td>${pill(r.status, SC[r.status] || '#94a3b8')}</td><td>${pill(r.priority, PC[r.priority] || '#94a3b8')}</td><td>${esc(r.due)}</td><td>${esc(r.project)}</td><td>${esc(r.customer)}</td></tr>`).join('')
+      : '<tr><td colspan="9" class="empty">وظیفه‌ای در این بازه نیست.</td></tr>';
+    $('out').innerHTML = h + '</tbody></table>';
+  };
+  if (D.hasDates) {
+    f.addEventListener('change', () => { from = readFrom('f'); to = readTo('t'); draw(); });
+    f.addEventListener('click', (e) => {
+      const p = (e.target as HTMLElement).getAttribute?.('data-p');
+      if (!p) return;
+      if (p === 'all') { from = 0; to = 0; } else { [from, to] = D.presets[p]; }
+      setSel('f', from);
+      setSel('t', to);
+      draw();
+    });
+  }
+  draw();
+  void doc.fonts?.ready.then(() => w.print());
 }
 
 /** a saved task shape: what a new task starts with */
