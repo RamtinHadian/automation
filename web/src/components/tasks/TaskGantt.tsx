@@ -89,6 +89,13 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
   const xStart = (iso: string) => totalW - idx(iso) * dayW; // the right edge of that day (the week runs right to left)
   const xEnd = (iso: string) => totalW - (idx(iso) + 1) * dayW;
   const nameOf = (id: string) => staff.find((u) => u.id === id)?.fullName || '';
+  const rootRef = useRef<HTMLDivElement>(null);
+  // after any change of the month the chart goes back to its top, so the new days are in view instead of being scrolled away
+  useEffect(() => {
+    if (boxRef.current) boxRef.current.scrollLeft = 0;
+    const r = rootRef.current;
+    if (r && r.getBoundingClientRect().top < 0) r.scrollIntoView({ block: 'start' });
+  }, [ym, span, project, who, openOnly]);
   const go = (n: number) => {
     let y = ym[0];
     let m = ym[1] + n;
@@ -115,11 +122,18 @@ export const TaskGantt: React.FC<{ tasks: Task[]; staff: User[]; columns: TaskCo
   const sel = 'px-3 py-2 bg-white border border-[#EBDBCE] rounded-xl text-[11px] font-black text-[#3A241F] outline-hidden cursor-pointer min-w-0';
 
   return (
-    <div className="space-y-4" data-gantt>
+    <div ref={rootRef} className="space-y-4 scroll-mt-4" data-gantt>
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1 bg-white border border-[#EBDBCE] rounded-2xl p-1">
           <button type="button" onClick={() => go(-1)} className="p-2 rounded-xl hover:bg-[#FAF5F1] cursor-pointer" aria-label="ماه قبل"><ChevronRight className="w-4 h-4" /></button>
-          <div className="min-w-[110px] text-center font-black text-xs text-[#3A241F]">{JALALI_MONTHS[ym[1] - 1]} {toPersianDigits(ym[0])}</div>
+          <div className="flex items-center gap-1 px-1">
+            <select className="bg-transparent text-xs font-black text-[#3A241F] outline-hidden cursor-pointer" value={ym[1]} onChange={(e) => setYm([ym[0], Number(e.target.value)])} aria-label="ماه">
+              {JALALI_MONTHS.map((m, i) => (<option key={m} value={i + 1}>{m}</option>))}
+            </select>
+            <select className="bg-transparent text-xs font-black text-[#3A241F] outline-hidden cursor-pointer" value={ym[0]} onChange={(e) => setYm([Number(e.target.value), ym[1]])} aria-label="سال">
+              {Array.from({ length: 9 }, (_, i) => tp[0] - 3 + i).map((y) => (<option key={y} value={y}>{toPersianDigits(y)}</option>))}
+            </select>
+          </div>
           <button type="button" onClick={() => go(1)} className="p-2 rounded-xl hover:bg-[#FAF5F1] cursor-pointer" aria-label="ماه بعد"><ChevronLeft className="w-4 h-4" /></button>
         </div>
         <button type="button" onClick={() => setYm([tp[0], tp[1]])} className={sel}>امروز</button>
