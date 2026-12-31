@@ -4,6 +4,7 @@ import { ProductTitleInput } from './ProductTitleInput';
 import { CommissionView } from './CommissionView';
 import { CustomerCalls } from './CustomerCalls';
 import { CustomerTasks } from './CustomerTasks';
+import { DealWorkflows } from './DealWorkflows';
 import { matchesAll } from '../../lib/searchAll';
 import { isCustomerRecord } from '../../lib/contactTypes';
 import { placeCall } from '../../lib/callFrom';
@@ -1910,6 +1911,7 @@ export const DealForm: React.FC<{
             {d.createdAt && <span className="text-[#8C6F66] font-medium"> · {formatDateTime(d.createdAt)}</span>}
           </div>
         )}
+        {!isNew && <DealWorkflows dealId={d.id} />}
         {/* every opportunity is a card; the cards stand one under another: the title on its own line, the code and the amount under it */}
         <div className="space-y-3" data-deal-cards>
           <div className="rounded-2xl border border-[#EBDBCE] bg-white p-3.5 space-y-3 shadow-2xs" data-deal-card-main>

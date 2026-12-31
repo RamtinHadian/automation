@@ -320,6 +320,9 @@ export interface NoteEntry {
 export interface Deal {
   id: string;
   title: string;
+  /** made from a lead of this marketing campaign (id and name) */
+  fromCampaignId?: string;
+  fromCampaignName?: string;
   customerId: string;
   customerName: string;
   /** کد کالا: the code of the product / service this opportunity is about. */

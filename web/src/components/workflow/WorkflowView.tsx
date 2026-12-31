@@ -19,7 +19,7 @@ const ACTION: Record<string, { label: string; cls: string }> = {
 const EVENT: Record<string, string> = { start: 'شروع کرد', approve: 'تأیید کرد', reject: 'رد کرد', complete: 'انجام داد', cancel: 'لغو کرد' };
 
 /** One request: what was asked, where it is, who it waits for, and what has happened; the buttons are the ones this person may press. */
-const Card: React.FC<{ it: WfInstance; onChanged: () => void }> = ({ it, onChanged }) => {
+export const Card: React.FC<{ it: WfInstance; onChanged: () => void }> = ({ it, onChanged }) => {
   const { showToast } = useAppContext();
   const [open, setOpen] = useState(false);
   const [comment, setComment] = useState('');
@@ -113,7 +113,7 @@ const Card: React.FC<{ it: WfInstance; onChanged: () => void }> = ({ it, onChang
 };
 
 /** The form of a package (made from the file's «fields»). */
-const StartDialog: React.FC<{ pkg: WfStartable; onClose: () => void; onStarted: () => void }> = ({ pkg, onClose, onStarted }) => {
+export const StartDialog: React.FC<{ pkg: WfStartable; onClose: () => void; onStarted: () => void; dealId?: string }> = ({ pkg, onClose, onStarted, dealId }) => {
   const { staffList, showToast } = useAppContext();
   const [v, setV] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
@@ -135,7 +135,7 @@ const StartDialog: React.FC<{ pkg: WfStartable; onClose: () => void; onStarted: 
   const submit = async () => {
     setBusy(true);
     try {
-      await api.wfStart(pkg.id, v);
+      await api.wfStart(pkg.id, v, dealId);
       showToast('درخواست شما ثبت شد و به مرحلهٔ اول رفت.');
       onStarted();
     } catch (e) {

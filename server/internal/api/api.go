@@ -126,6 +126,7 @@ func Router(cfg config.Config) http.Handler {
 	mux.HandleFunc("POST /api/workflow/sign", auth.Require(wfSign))
 	mux.HandleFunc("GET /api/workflow/startable", auth.Require(wfStartable))
 	mux.HandleFunc("POST /api/workflow/start", auth.Require(wfStart))
+	mux.HandleFunc("GET /api/workflow/by-deal/{id}", auth.Require(wfByDeal))
 	mux.HandleFunc("GET /api/workflow/inbox", auth.Require(wfInbox))
 	mux.HandleFunc("GET /api/workflow/mine", auth.Require(wfMine))
 	mux.HandleFunc("GET /api/workflow/all", auth.Require(wfAll))

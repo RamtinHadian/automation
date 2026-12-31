@@ -17,6 +17,7 @@ import { JalaliDateField } from '../tasks/TasksView';
 import { CampaignDiscountMembers } from './CampaignDiscountMembers';
 import { CampaignPackagesEditor } from './CampaignPackagesEditor';
 import { PersonPickerMulti, customerItems } from '../common/PersonPicker';
+import { CampaignLeads } from './CampaignLeads';
 import { C, ChartCard, compact, Donut, HBars, SERIES } from '../admin/charts';
 
 /**
@@ -113,7 +114,7 @@ const DecimalInput: React.FC<{ value: number; onChange: (n: number) => void; cla
   );
 };
 
-const CampaignForm: React.FC<{ value: Campaign; customers: Customer[]; staff: User[]; onSave: (c: Campaign) => void; onClose: () => void }> = ({ value, customers, staff, onSave, onClose }) => {
+const CampaignForm: React.FC<{ value: Campaign; customers: Customer[]; deals: Deal[]; staff: User[]; onSave: (c: Campaign) => void; onClose: () => void }> = ({ value, customers, deals, staff, onSave, onClose }) => {
   const survey = value.kind === 'SURVEY';
   const [preview, setPreview] = useState(false);
   const [c, setC] = useState<Campaign>(value);
@@ -235,6 +236,7 @@ const CampaignForm: React.FC<{ value: Campaign; customers: Customer[]; staff: Us
             <label className={label}>مشتریان این کمپین ({toPersianDigits(chosen.size)} نفر)</label>
             <PersonPickerMulti title="انتخاب مشتریان این کمپین" placeholder="انتخاب از دفتر تلفن…" items={customerItems(customers)} values={[...chosen]} onChange={(ids) => p({ customerIds: ids, discountMembers: (c.discountMembers || []).filter((m) => ids.includes(m.customerId)) })} />
           </div>
+          {!survey && <CampaignLeads campaign={c} customers={customers} deals={deals} onChange={(ids) => p({ customerIds: ids, discountMembers: (c.discountMembers || []).filter((m) => ids.includes(m.customerId)) })} />}
         </div>
         <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-[#EBDBCE]">
           {survey && <button type="button" onClick={() => setPreview(true)} className="ml-auto px-4 py-2 rounded-xl text-xs font-black text-violet-700 bg-violet-50 hover:bg-violet-100 cursor-pointer">پیش‌نمایش</button>}
@@ -707,7 +709,7 @@ export const MarketingView: React.FC<{ customers: Customer[]; allContacts: Custo
 
       {viewCamp && <ReportDetail backLabel="بازگشت به کمپین‌ها" spec={campaignSpec(campaigns.find((x) => x.id === viewCamp.id) || viewCamp, customers)} onClose={() => setViewCamp(null)} />}
       {edit && edit.kind === 'MESSAGE' && <MessageWizard value={edit} customers={real} staff={staff} onSave={(c) => void save(c)} onClose={() => setEdit(null)} />}
-      {edit && edit.kind !== 'MESSAGE' && <CampaignForm value={edit} customers={real} staff={staff} onSave={(c) => void save(c)} onClose={() => setEdit(null)} />}
+      {edit && edit.kind !== 'MESSAGE' && <CampaignForm value={edit} customers={real} deals={deals} staff={staff} onSave={(c) => void save(c)} onClose={() => setEdit(null)} />}
     </div>
   );
 };

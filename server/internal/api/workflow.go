@@ -371,6 +371,19 @@ func wfStart(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	// started from an opportunity: the workflow is tied to it (the person must be able to see that opportunity)
+	if did := jsonx.Str(body, "dealId"); did != "" {
+		var cust string
+		if store.Pool.QueryRow(r.Context(), `SELECT customer_id FROM crm_deals WHERE id = $1`, did).Scan(&cust) != nil {
+			httpx.Error(w, http.StatusNotFound, "این فرصت پیدا نشد.")
+			return
+		}
+		if !canSeeCrmCustomer(r.Context(), me, cust) {
+			httpx.Forbidden(w)
+			return
+		}
+		values["dealId"] = did
+	}
 	names := map[string]string{}
 	for _, f := range p.Fields {
 		if f.Type != "person" {
@@ -779,4 +792,19 @@ func wfSign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, jsonx.M{"ok": true, "file": string(signed)})
+}
+
+// GET /api/workflow/by-deal/{id}: the workflow requests tied to one opportunity (for whoever may see its customer)
+func wfByDeal(w http.ResponseWriter, r *http.Request) {
+	me := auth.Current(r)
+	var cust string
+	if store.Pool.QueryRow(r.Context(), `SELECT customer_id FROM crm_deals WHERE id = $1`, r.PathValue("id")).Scan(&cust) != nil {
+		httpx.JSON(w, http.StatusOK, []jsonx.M{})
+		return
+	}
+	if !canSeeCrmCustomer(r.Context(), me, cust) {
+		httpx.Forbidden(w)
+		return
+	}
+	wfList(w, r, `state->'values'->>'dealId' = $1`, r.PathValue("id"))
 }
